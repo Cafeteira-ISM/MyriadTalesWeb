@@ -266,6 +266,11 @@
       - O aviso dourado surge no topo: `AREA CLEARED! NEXT WAYPOINT UNLOCKED ON WORLD MAP`. O jogador pode navegar diretamente para o Mapa através da aba `MAP` a qualquer momento para escolher a próxima área.
     - **Iluminação Dourada da Trilha do Mapa Mundi:**
       - O método `markZoneCleared()` propaga o destravamento para o próximo estágio. A trilha entre o nó completado e o recém-liberado acende em âmbar dourado (`#BA8E23`), enquanto as rotas de mapas bloqueados permanecem em sépia escuro tracejado (`#4a3b2a`).
+20. **Slots de Habilidades Passivas no Hotbar Inferior (`GameEngine.ts`):**
+    - Adicionado um espaçamento equivalente a 1 slot à direita dos 4 slots de skills ativas (`1, 2, 3, 4`).
+    - Implementados **2 slots de habilidades passivas** (`P1` e `P2`) desenhados com o mesmo padrão visual, moldura 9-slice, encaixe interno e badges dos slots de habilidades ativas, garantindo consistência total na interface.
+
+
 
 
 

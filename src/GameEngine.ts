@@ -2069,6 +2069,31 @@ export class GameEngine {
       this.ctx.fillText('SKILL', sx + 6, skillY + 26);
     }
 
+    // C. Passive Skill Slots (1-slot spacing gap, then 2 passive skill sockets identical to skill slots)
+    const passiveStartX = leftStartX + 4 * (skillSize + skillSpacing) + (skillSize + skillSpacing); // 1-slot gap
+    for (let p = 0; p < 2; p++) {
+      const psx = passiveStartX + p * (skillSize + skillSpacing);
+      const isHover = this.mouseX >= psx && this.mouseX <= psx + skillSize && this.mouseY >= skillY && this.mouseY <= skillY + skillSize;
+
+      this.draw9Slice(isHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', psx, skillY, skillSize, skillSize);
+
+      // Inner socket aesthetic (identical to skills)
+      this.ctx.fillStyle = 'rgba(15, 23, 42, 0.6)';
+      this.ctx.fillRect(psx + 5, skillY + 5, skillSize - 10, skillSize - 10);
+
+      // Keybind badge
+      this.ctx.fillStyle = '#0f172a';
+      this.ctx.fillRect(psx + 3, skillY + 3, 14, 11);
+      this.ctx.fillStyle = '#fef08a';
+      this.ctx.font = '7px PressStart2P, monospace';
+      this.ctx.fillText(`P${p + 1}`, psx + 4, skillY + 11);
+
+      // Label indicator
+      this.ctx.fillStyle = '#475569';
+      this.ctx.font = '6px PressStart2P, monospace';
+      this.ctx.fillText('PASSV', psx + 5, skillY + 26);
+    }
+
     // -------------------------------------------------------------
     // 2. UTILITY HUB (BOTTOM-RIGHT)
     // -------------------------------------------------------------
