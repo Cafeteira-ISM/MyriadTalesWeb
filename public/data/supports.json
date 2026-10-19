@@ -1,0 +1,37 @@
+[
+  {
+    "id": "greater_multiple_projectiles",
+    "name": "Greater Multiple Projectiles",
+    "requiredTags": ["projectile"],
+    "moreDamageMult": 0.74,
+    "additionalProjectiles": 3,
+    "manaCostMult": 1.4,
+    "description": "Supported skills fire 3 additional projectiles, but deal 26% Less Damage."
+  },
+  {
+    "id": "melee_splash",
+    "name": "Melee Splash Support",
+    "requiredTags": ["melee"],
+    "moreDamageMult": 0.85,
+    "areaMultiplier": 1.4,
+    "manaCostMult": 1.3,
+    "description": "Supported single-target melee strikes deal splash damage to surrounding foes."
+  },
+  {
+    "id": "combustion_support",
+    "name": "Combustion Support",
+    "requiredTags": ["fire"],
+    "moreDamageMult": 1.35,
+    "firePenetration": 15.0,
+    "manaCostMult": 1.25,
+    "description": "Supported skills deal 35% More Fire Damage and pierce 15% Fire Resistance."
+  },
+  {
+    "id": "minion_damage_support",
+    "name": "Minion Damage Support",
+    "requiredTags": ["minion"],
+    "moreDamageMult": 1.45,
+    "manaCostMult": 1.3,
+    "description": "Minions created by supported skills deal 45% More Damage."
+  }
+]

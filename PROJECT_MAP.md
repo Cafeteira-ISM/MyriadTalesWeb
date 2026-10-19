@@ -1,0 +1,271 @@
+└── src/
+    ├── main.ts                    # Entry point initializing GameEngine
+    ├── GameEngine.ts              # Main loop, UI, combat, render, inputs
+    ├── ItemGenerator.ts           # Procedural item generation, affixes, rarities
+    ├── ObjectPool.ts              # Object pooling for damage numbers and monsters
+    └── PassiveTree.ts             # Passive tree logic and constellation engine
+│
+└── tests/                         # Sandboxes and prototypes
+    ├── tree-sandbox.html          # Passive tree sandbox HTML
+    ├── SandboxPassiveTree.ts      # Prototype constellation tree logic
+    ├── sandboxTree.ts             # Sandbox navigation script
+    ├── studio.html                # UI slice viewer and inspector HTML
+    ├── studio.ts                  # Slice inspection logic
+    ├── counter.ts                 # Archived Vite boilerplate
+    └── style.css                  # Archived test stylesheet`
+
+---
+
+## 3. Subsistemas Implementados e Estado Atual
+
+### A. Barra Superior e NavegaÃ§Ã£o (`GameEngine.ts`)
+* **Visual:** Barra Ornate Dark Red persistente no topo da tela em todas as visÃµes.
+* **Abas Centrais:**
+  1. `COMBAT` (`activeView = 'game'`) - Retorna Ã  arena de combate em tempo real.
+  2. `ASCENDANCY` (`activeView = 'ascendancy'`) - Menu de seleÃ§Ã£o de atÃ© 2 subclasses ativas simultÃ¢neas.
+  *(A aba duplicada `PASSIVES` foi removida da barra superior para manter a interface limpa, sendo acessÃ­vel com exclusividade pelo botÃ£o `TREE` na hotbar inferior ou atalho `P`)*
+* **HUD do Jogador:**
+  - Painel de Vitals no canto superior esquerdo com barras arredondadas de HP e MP (3-slice).
+  - Indicador de Classe + AscensÃµes ativas logo abaixo da barra de Mana.
+
+### B. Hotbar Inferior e AÃ§Ãµes (HUD ErgonÃ´mico de Combate)
+* **Combat & Survival Hub (Canto Inferior Esquerdo):**
+  - **Fileira Superior (PoÃ§Ãµes de SobrevivÃªncia):**
+    - `Q`: Consome **PoÃ§Ã£o de Vida** (`LIFE / HP`).
+    - `E`: Consome **PoÃ§Ã£o de Mana** (`MANA / MP`).
+  - **Fileira Inferior (Magias de Classe):**
+    - `1`, `2`, `3`, `4`: 4 slots de habilidades ativas em linha com indicaÃ§Ã£o visual de socket.
+* **Utility Hub (Canto Inferior Direito):**
+  - `0`: Alterna **Combate AutomÃ¡tico** (`AUTO`) com feedback visual ligado/desligado.
+  - `P`: Alterna para a **Ãrvore de Passivas** (`TREE`).
+  - `I`: Abre e fecha o **InventÃ¡rio / Equipamentos** (`BAG`).
+
+### C. Sistema de Classes e AscendÃ¢ncias
+* **4 Classes Base:** Warrior, Mage, Hunter, Rogue.
+* **12 AscendÃ¢ncias (3 por classe):**
+  - **Warrior:** Vanguard, Berserker, Juggernaut.
+  - **Mage:** Pyromancer, Cryomancer, Stormcaller.
+  - **Hunter:** Deadeye, Beastmaster, Trapper.
+  - **Rogue:** Assassin, Trickster, Bloodweaver.
+* **Regra de SeleÃ§Ã£o:** O jogador pode escolher **atÃ© 2 AscendÃ¢ncias ativas simultaneamente de qualquer classe** (ex: Berserker + Trickster).
+* **Pasta de Assets Dedicada para Icones de Ascendancia:**
+  - Localizacao: `public/textures/ascendancy/`
+  - Sprites com nomes padronizados (32x32) prontos para substituicao por pixel art final:
+    - `vanguard.png` (Warrior)
+    - `berserker.png` (Warrior)
+    - `juggernaut.png` (Warrior)
+    - `pyromancer.png` (Mage)
+    - `cryomancer.png` (Mage)
+    - `stormcaller.png` (Mage)
+    - `deadeye.png` (Hunter)
+    - `beastmaster.png` (Hunter)
+    - `trapper.png` (Hunter)
+    - `assassin.png` (Rogue)
+    - `trickster.png` (Rogue)
+    - `bloodweaver.png` (Rogue)
+
+### D. InventÃ¡rio e Equipamentos (Paperdoll)
+* **Slots de Equipamento (11 slots ativos):**
+  - `HELM` (Elmo)
+  - `AMULET` (Amuleto)
+  - `WEAPON` (Arma)
+  - `CHEST` (Peitoral)
+  - `SHIELD` (Escudo/Offhand)
+  - `GLOVES` (Luvas)
+  - `BELT` (Cinto)
+  - `RING 1` (Anel 1)
+  - `RING 2` (Anel 2)
+  - `LEGS` (CalÃ§as)
+  - `BOOTS` (Botas)
+* **Mochila (Backpack):** 20 slots exibidos (capacidade interna para 30).
+* **InteraÃ§Ãµes:**
+  - Drag & Drop completo da mochila para qualquer slot vÃ¡lido de equipamento (incluindo slots `RING 1` e `RING 2`).
+  - Clique com botÃ£o direito abre menu de contexto (`Equip`, `Use`, `Unequip`, `Drop`).
+  - BotÃ£o de ordenar mochila (`SORT BAG`).
+  - Forja Corrompida (`TAINT FORGE`) para sacrificar itens Ãnicos e conceder poderes corrompidos a itens Raros.
+* **RecÃ¡lculo de Atributos:** Todos os afixos e implÃ­citos de itens equipados afetam imediatamente a vida mÃ¡xima, mana mÃ¡xima, velocidade e dano.
+
+---
+
+## 4. Registro de DecisÃµes e HistÃ³rico Recente
+
+1. **ReestruturaÃ§Ã£o de Texturas:**
+   - RemoÃ§Ã£o de pastas genÃ©ricas e criaÃ§Ã£o de subpastas claras em `public/textures/equipments/` com arquivos individuais numerados (ex: `armor_brigandine_1.png`).
+   - EliminaÃ§Ã£o da dependÃªncia de spritesheets de 16x16 para equipamentos; todos os 264 itens em `items.json` apontam para arquivos PNG dedicados.
+2. **RemoÃ§Ã£o de RedundÃ¢ncia da UI:**
+   - Removido o botÃ£o duplicado de `INVENTORY` da barra superior, mantendo os 3 botÃµes principais centralizados e o acesso ao inventÃ¡rio via tecla `I` ou botÃ£o `BAG` na hotbar.
+3. **Suporte a 2 AnÃ©is:**
+   - InclusÃ£o dos slots `ring1` e `ring2` no estado do jogador, no paperdoll e na lÃ³gica de equipar via menu de contexto e drag & drop.
+4. **Refinamentos de UI/UX e InformaÃ§Ãµes de Personagem:**
+   - **Tooltip com Altura DinÃ¢mica:** A janela de detalhes do item agora calcula a altura exata com base na quantidade de afixos e possui clamping automÃ¡tico para nÃ£o vazar a tela.
+   - **Abas no Painel Character Vitals:** O painel esquerdo do inventÃ¡rio agora possui 3 abas navegÃ¡veis (`OVERVIEW`, `OFFENSE`, `DEFENSE`), organizando dezenas de status do personagem.
+   - **Marcador de Raridade em TriÃ¢ngulo:** SubstituiÃ§Ã£o da linha inferior dos slots por um triÃ¢ngulo sutil no canto superior direito do slot (Normal, Magic, Rare, Unique).
+   - **Limpeza Visual na Ascendancy:** Removidos os retÃ¢ngulos de traÃ§ado (`strokeRect`) azul e laranja das cartas de ascensÃ£o, mantendo o visual ornamental limpo e integrado.
+5. **NavegaÃ§Ã£o Contextual no InventÃ¡rio:**
+   - Enquanto o InventÃ¡rio estiver aberto (`activeView === 'inventory'`), os botÃµes `PASSIVES` e `ASCENDANCY` da barra superior sÃ£o ocultados e seus cliques desativados, mantendo apenas `COMBAT` para fechar e retornar Ã  arena de combate de forma limpa.
+6. **Motor de Atributos em Tempo Real (`recalculateStats`):**
+   - Todos os atributos de combate, regeneraÃ§Ã£o e defesa (dano mÃ­nimo/mÃ¡ximo, % fÃ­sico, % elemental, velocidade de ataque, chance crÃ­tica, armadura total, mitigaÃ§Ã£o fÃ­sica, bloqueio e resistÃªncias a fogo/frio/raio/caos) sÃ£o recalculados em tempo real na hora exata em que qualquer equipamento Ã© colocado ou retirado (seja via Drag & Drop ou Menu de Contexto).
+   - As 3 abas de `Character Vitals` (`OVERVIEW`, `OFFENSE`, `DEFENSE`) refletem instantaneamente esses valores dinÃ¢micos.
+7. **EspecializaÃ§Ã£o Individual de Danos Elementais:**
+   - RemoÃ§Ã£o do aglomerado genÃ©rico `INC ELE DMG`.
+   - Agora a aba `OFFENSE` e o motor de cÃ¡lculo separam individualmente: `INC PHYSICAL` (branco/prata), `INC FIRE` (vermelho), `INC COLD` (azul celeste), `INC LIGHTNING` (amarelo) e `INC CHAOS` (roxo).
+   - Afixos de Fogo sÃ³ aumentam Fogo, de Gelo sÃ³ aumentam Gelo, e assim por diante, permitindo que o jogador construa e visualize builds elementais altamente focadas.
+8. **Fix de Limite de Mana e RegeneraÃ§Ã£o Ativa:**
+   - Adicionado clamping estrito `this.player.mana = Math.min(this.player.mana, this.player.maxMana)` no `recalculateStats()` para impedir que a mana atual ultrapasse a mana mÃ¡xima ao trocar ou retirar equipamentos ou classes.
+   - Implementada regeneraÃ§Ã£o contÃ­nua de vida (`lifeRegen * dt`) e mana (`manaRegen * dt`) no loop de atualizaÃ§Ã£o com limite superior em `maxHp` e `maxMana`.
+9. **EliminaÃ§Ã£o da Aba Redundante PASSIVES do Header Superior:**
+   - Removida a aba `PASSIVES` da barra superior (`drawTopHeader` e manipuladores de clique).
+   - O acesso Ã  Ãrvore de Passivas fica concentrado exclusivamente na hotbar inferior atravÃ©s do botÃ£o `TREE` ou pela tecla de atalho `P`.
+   - A barra superior agora exibe de forma centralizada e harmÃ´nica apenas `COMBAT` e `ASCENDANCY` na visÃ£o normal, e somente `COMBAT` quando o inventÃ¡rio estÃ¡ aberto.
+10. **Novo Layout ErgonÃ´mico de Combate (HUD Inferior Descentralizado):**
+   - **Combat & Survival Hub (Canto Inferior Esquerdo):**
+     - Linha de cima: PoÃ§Ãµes com atalhos `Q` (Life) e `E` (Mana).
+     - Linha de baixo: 4 slots de magias de classe organizados em linha com atalhos `1`, `2`, `3` e `4`.
+   - **Utility Hub (Canto Inferior Direito):**
+     - Ãcones de utilidade agrupados Ã  direita: `0` (Auto-Combat), `P` (Ãrvore de Passivas) e `I` (InventÃ¡rio / Mochila).
+   - Ãrea central de combate totalmente desimpedida.
+11. **Sandbox e ProtÃ³tipo da Nova Ãrvore de Passivas (`tree-sandbox.html`):**
+   - CriaÃ§Ã£o de ambiente dedicado de testes isolado para lapidaÃ§Ã£o da Passive Tree.
+   - Recursos prototipados:
+     - Feixes de energia dourada e incandescente para caminhos alocados.
+     - Linhas pontilhadas com pulso ciano para caminhos disponÃ­veis.
+     - NÃ³s ornamentados com aros e raios diferenciados (Keystones com pontas cÃ³smicas, Notables octogonais e Minors estelares).
+     - Zoom suave com roda do mouse (`wheel`) em direÃ§Ã£o ao cursor do mouse e panning arrastÃ¡vel com o botÃ£o esquerdo.
+     - AlocaÃ§Ã£o com botÃ£o esquerdo e reembolso (`refund`) com botÃ£o direito.
+     - Card de detalhes em 9-slice dinÃ¢mico mostrando descriÃ§Ã£o completa, afixos e status de conexÃ£o.
+     - Barra Superior Persistente oficial integrada com abas `COMBAT` e `ASCENDANCY`, contador de Ouro e nÃ­vel/tier.
+     - BotÃ£o `BACK` removido por redundÃ¢ncia (clicar na aba `COMBAT` do cabeÃ§alho jÃ¡ retorna Ã  arena).
+     - BotÃ£o `RESET POINTS` em 9-slice posicionado no topo direito do sub-painel de passivas, mantendo alinhamento e consistÃªncia com a interface do jogo.
+     - **EstÃ©tica Fiel em Pixel Art AutÃªntico (Baseada em ReferÃªncia de CÃ©u Noturno):**
+       - Fundo azul meia-noite (`#162b50`) com poeira estelar de pixels e constelaÃ§Ãµes distantes desenhadas com linhas sutis.
+       - Linhas de conexÃ£o estilo constelaÃ§Ã£o estelar em tons pastÃ©is de azul celeste e feixes dourados ao alocar.
+        - Sprites em Pixel Art dedicados e nitidos em `public/textures/passivetree/` (baseados na referencia visual de insignias de losango dourado e estrela de 8 pontas com fundo carmesim):
+          - `node_origin.png` (34x34): Brasao do nexo celestial central em losango com nucleo solar dourado.
+          - `node_minor.png` (18x18): Losango dourado com runa arcana central sobre fundo carmesim escuro.
+          - `node_notable.png` (28x28): Losango maior com borda dupla dourada e lamina de poder central.
+          - `node_keystone.png` (42x42): Moldura soberana estelar de 8 pontas douradas (octagrama) com interior carmesim.
+          - **Variacoes de Keystones com Emblemas Tematicos Proprios:**
+            - `keystone_titan.png`: Torre/escudo com coracao vital escarlate (Heart of the Titan).
+            - `keystone_flame.png`: Fenix solar e chamas ascendentes (Avatar of Flame).
+            - `keystone_storm.png`: Relampago arcano cortante com centelhas celestes (Stormcaller Apex).
+            - `keystone_acrobatics.png`: Laminas cruzadas ageis com silhueta de vento e esquiva (Acrobatics).
+            - `keystone_blood.png`: Gota/frasco de sangue sacrificial com brilho rubro (Blood Magic / Vital Sacrifice).
+            - `keystone_void.png`: Olho mistico do vazio e singularidade eterea violeta (Chaos Inoculation / Void Nexus).
+            - `keystone_aegis.png`: Escudo celestial dourado com cruz sagrada radiante (Divine Aegis / Glancing Blows).
+            - `keystone_frost.png`: Cristal de gelo / floco glacial hexagonal em ciano gelado (Absolute Zero / Ice Bite).
+            - `keystone_arcane.png`: Diamante runico com orbe espiritual pulsante (Eldritch Battery / Arcane Surge).
+            - `keystone_archer.png`: Arco curvado dourado com flecha perfurante luminosa (Point Blank / Deadeye).
+            - `keystone_venom.png`: Presas venenosas de serpente gotejando acido toxico (Toxic Catalyst / Noxious Strike).
+            - `keystone_war.png`: Machados de guerra duplos cruzados com laminas de sangue (Resolute Technique / Cleave).
+            - `keystone_eclipse.png`: Eclipse solar total com coroa dourada flamejante (Solar Corona / Umbral Nova).
+            - `keystone_chrono.png`: Ampulheta astral com fluxo temporal ciano brilhante (Temporal Distortion / Sands of Time).
+            - `keystone_reaper.png`: Foice nefasta com gume espectral de almas verde esmeralda (Soul Reaper / Dread Harvesting).
+            - `keystone_hammer.png`: Martelo de guerra titânico envolvido em raios trovejantes (Thor's Wrath / Seismic Slam).
+            - `keystone_dragon.png`: Silhueta do dragão carmesim ancestral com olho âmbar (Draconic Might / Dragon's Breath).
+            - `keystone_leviathan.png`: Vórtice abissal de maré com pérola oceânica (Leviathan's Call / Deep Tidal Maw).
+            - `keystone_prism.png`: Prisma cristalino sagrado refratando luz estelar pura (Prismatic Ward / Spectrum Aegis).
+            - `keystone_phantom.png`: Adaga estilete espectral furtiva com cabo rúnico (Phantom Assassin / Nightshade).
+        - Remocao de labels de texto flutuantes no canvas (como 'ORIGIN' e nomes dos nos) para uma visualizacao limpa de constelacao; os detalhes agora aparecem exclusivamente no card de tooltip ornate no topo direito ao passar o mouse.
+        - Remocao completa de imagens pesadas de pintura digital HD para preservar a identidade retro 2D.
+      - **Mapa Astral com Constelacoes Autonomas e Desconectadas (Estilo Devoção/Ceu Real):**
+        - Eliminado qualquer nexo central ou ponte unindo as constelacoes. As constelacoes agora flutuam livremente pelo ceu como no cosmos real.
+        - As linhas de conexao estelar existem **exclusivamente no interior de cada figura estelar**, ligando os nos ate a Keystone soberana.
+        - Cada constelacao possui uma **Estrela de Entrada (`isEntry: true`)** que pode ser iluminada a qualquer momento com pontos de passiva disponiveis, dando total liberdade de escolha.
+        - Regra de alocacao e estorno (BFS) por constelacao: o jogador pode reembolsar estrelas desde que nao isole outras estrelas ativas daquela mesma constelacao.
+        - Tooltip card no topo direito agora exibe o nome da constelacao e identifica a estrela de entrada (ex: `THE COLOSSUS • ENTRY STAR`).
+        - As 6 Constelacoes Independentes implementadas:
+          1. **The Colossus (Oeste):** Silhueta de escudo e martelo de titan. Keystones: `Heart of the Titan` (`keystone_titan`) e `Thor's Wrath` (`keystone_hammer`).
+          2. **The Solar Phoenix (Noroeste):** Asas estelares de fogo solar. Keystones: `Avatar of Flame` (`keystone_flame`) e `Solar Corona` (`keystone_eclipse`).
+          3. **The Storm Falcon (Nordeste):** Ave de rapina das tempestades eletricas. Keystones: `Stormcaller Apex` (`keystone_storm`) e `Eldritch Battery` (`keystone_arcane`).
+          4. **The Phantom Archer (Leste):** Arco recurvo com flecha perfurante. Keystones: `Point Blank` (`keystone_archer`) e `Acrobatics` (`keystone_acrobatics`).
+          5. **The Night Serpent (Sudeste):** Serpente espiral peconhenta do vazio. Keystones: `Toxic Catalyst` (`keystone_venom`) e `Chaos Inoculation` (`keystone_void`).
+          6. **The Blood Reaper (Sudoeste):** Foice nefasta e rito sacrificial de sangue. Keystones: `Blood Magic` (`keystone_blood`) e `Soul Reaper` (`keystone_reaper`).
+        - **14 Constelacoes Decorativas Estelares no Fundo Cosmico:** Expansao de 4 para 14 figuras astrais ao redor do firmamento (Ursa Major, Cassiopeia, Orion, Cygnus Cross, Pegasus Diamond, Corona Borealis, Crux Australis, Ophiuchus Serpent, Draco, Lyra Harp, Canis Major, Scorpius Stinger, Taurus Horns e Triangulo Central) com efeito sutil de twinkle (cintilacao suave) em seus vertices.
+        - Pontos disponiveis no sandbox aumentados para 25 com zoom dinamico expandido (0.35x a 2.2x) para visualizacao panoramica total.
+      - **Integracao Completa no Jogo Principal (`src/PassiveTree.ts` & `src/GameEngine.ts`):**
+        - O motor de constelacoes celestes foi completamente integrado ao `PassiveTree.ts` e conectado ao ciclo principal do `GameEngine.ts`.
+        - Alocacao com botao esquerdo e estorno (reembolso com validacao BFS) com botao direito direto na visualizacao de arvore do jogo (`activeView === 'tree'`).
+        - Botao `RESET POINTS` totalmente funcional para redefinir todas as estrelas alocadas e restaurar os pontos.
+        - Zoom dinamico e suave com mouse wheel focalizado na posicao do cursor (`0.35x` ate `2.2x`).
+        - Tooltip card agora acompanha dinamicamente a posicao do cursor do mouse (com clamping automatico nas bordas da tela) em vez de ficar fixo no canto da tela.
+        - Quando a arvore esta aberta (`activeView === 'tree'`), a barra superior exibe exclusivamente o botao `TOWN` (ou `COMBAT`) centralizado para retornar ao jogo, ocultando os botoes `MAP` e `ASCENDANCY`.
+        - O calculo de combate em `recalculateStats()` absorve 100% dos atributos passivos alocados (vida, mana, armadura, dano fisico, dano de fogo, raio, gelo, caos, velocidade de ataque, esquiva, chance de bloqueio e modificadores unicos de Keystones como Blood Magic, Avatar of Flame e Chaos Inoculation).
+12. **Organizacao do Painel de Inventario (Satchel):**
+    - Removido o botao de `TAINT FORGE` do inventario para simplificar a mochila e deixar a tela limpa.
+    - O conceito de corrupcao/fusao sacrificial de itens raros com unicos fica arquivado e guardado para ser integrado futuramente em um NPC dedicado de Forja / Ferreiro no hub da cidade.
+    - Botao `SORT BAG` agora fica perfeitamente alinhado e centralizado abaixo do grid de 20 slots da mochila.
+13. **Sistema de World Map e Zonas de Jogo (`src/WorldMapEngine.ts` & `src/GameEngine.ts`):**
+    - **Visual e Pergaminho:** Pergaminho widescreen estilo 16-bit com textura envelhecida e queimada (`act1_parchment_bg.png`), linhas de rota conectando waypoints (estritamente sepia escuro `#4a3b2a` para caminhos inativos/bloqueados; a trilha so se torna dourada/amarela `#BA8E23` se o mapa de origem tiver sido concluido/vencido pelo jogador (`cleared`)).
+    - **Navegacao e Topologias de Atos (Atos 1, 2 e 3):**
+      - **Ato 1 (The Forsaken Valley):** Curva suave em 'S' partindo do sudoeste (Oakhaven Town) ao nordeste (The Forsaken Keep).
+      - **Ato 2 (The Sunken Catacombs):** Rota sinuosa descendente por pantanos e deltas ate as catacumbas submersas (Drowned Bastion).
+      - **Ato 3 (The Crimson Peaks):** Escalada montanhosa íngreme em zigue-zague culminando na caldeira vulcânica (Dreadspire Citadel).
+      - Setas `<` e `>` no topo do mapa para alternar entre os atos.
+    - **Sprites e Dimensoes Exatas:**
+      - `waypoint_town.png` (16x16 px) para cidades.
+      - `waypoint_map.png` (8x8 px) para estagios comuns.
+      - `waypoint_boss.png` (32x32 px) para chefes de ato.
+      - Sem aneis procedurais ou raios de fallback, renderizacao direta de sprites.
+    - **Integracao com o Ciclo Principal (`GameEngine.ts`):**
+      - Jogador nasce por padrao em **Oakhaven Town** (zona segura, status `unlocked`, sem spawn de monstros).
+      - Como nenhum mapa foi concluido ainda (`cleared`), todas as trilhas entre mapas ficam apagadas em sepia escuro (`#4a3b2a`).
+      - Aba `MAP` na barra superior central (ou tecla de atalho `M`) alterna para o mapa mundi.
+      - Ao clicar em um waypoint liberado no mapa, o jogador e teleportado via `travelToZone(wp.id)` e retorna automaticamente para a tela de jogo.
+      - A aba superior se adapta dinamicamente (`TOWN` em cidades e `COMBAT` em areas de combate).
+      - O banner superior agora exibe o nome da zona atual e seu status/nivel (ex: `OAKHAVEN TOWN • SAFE ZONE` ou `DARKWOOD FOREST • AREA LVL 3`).
+14. **Migracao de Resolucao para 1920x1080 (Full HD Nativo):**
+    - Canvas real configurado para **`1920 x 1080`** com `max-width: 100vw; max-height: 100vh`.
+    - Barra superior persistente e abas de navegacao (`TOWN/COMBAT`, `MAP`, `ASCENDANCY`) centralizadas dinamicamente via `midX = Math.floor(canvas.width / 2)`.
+    - Sistema de cliques do mouse no header atualizado para acompanhar a nova posicao centralizada.
+    - Grid de tiles de masmorra e limites de movimentacao do heroi adaptados para cobrir toda a amplitude do Full HD.
+    - Fonte tipográfica atualizada para `Daydream.otf` (Daydream) com desenho retrô pixel art charmoso e expressivo.
+    - Barra superior polida: abas com largura uniforme (`150px`), espaçamento generoso e textos perfeitamente centralizados (`textAlign = 'center'`).
+    - Mini-painel de vitais (HP / MP / Classe + Ascensões) expandido para 340px com textos das barras e subclasses perfeitamente centralizados e legíveis.
+    - **Seleção de Classe na Gameplay:** Botões das 4 classes (Warrior, Mage, Hunter, Rogue) movidos para a tela principal de gameplay, empilhados verticalmente no lado esquerdo logo abaixo do painel de Vitals.
+    - **Tela de Ascendancy Panorâmica (12 Subclasses Simultâneas):** Organizada em 4 colunas verticais (1 por classe) com 3 cards de especialização cada, permitindo visualizar e selecionar até 2 Ascendências ativas de qualquer arquétipo sem necessidade de abas.
+15. **Sprite Studio & Generator (`tests/sprite-generator.html` & `tests/SpriteGenerator.ts`):**
+    - Aplicativo web interativo para navegador dedicado a fatiamento, inspeção, customização e exportação de sprites 16-bit chibi baseados na folha de referência (`public/textures/generator/reference_sheet.png`).
+    - Suporte a 21 arquétipos recortados (Guerreiros, Magos, Paladinos, Ladinos, Feras, Orcs, Goblins, Esqueletos e Ceifador).
+    - Modo duplo simplificado no painel esquerdo com apenas os dois botões principais no topo: `Sheet Slices` (sprites estáticos da folha) e `Animated GIFs` (visualização dos GIFs animados reais: Warrior, Archer, Knight, Paladin, Sword Maiden e Goblin).
+    - Seleção direta via galeria visual lateral direita de todos os bonecos e GIFs.
+    - Zoom em escala inteira (2x, 3x, 4x, 12x) com grid de pixels e sombra elíptica comutáveis.
+    - Exportação de PNG em 32x32 nativo ou 8x HD com transparência para uso direto no jogo, além de download dos GIFs.
+16. **Integração de Sprites Oficiais do Pacote de Personagens (`AssetsPack - 100x100`):**
+    - Extração e integração direta das spritesheets oficiais dos 20 personagens (padrão 100x100 por frame).
+    - **Visual Único para cada uma das 4 Classes:**
+      - `WARRIOR`: Modelo oficial **Knight** com armadura de placas, espada e animações de Idle (6 frames), Walk (8 frames) e Attack (7 frames).
+      - `MAGE`: Modelo oficial **Wizard** com manto, cajado mágico e animações completas.
+      - `HUNTER`: Modelo oficial **Archer** com manto verde, aljava e arco e flecha.
+      - `ROGUE`: Modelo oficial **Swordsman** com lâminas ágeis e vestimentas escuras.
+    - Troca dinâmica de classe em tempo de execução via botões da UI reflete imediatamente o sprite animado correspondente na gameplay.
+    - **Novos Monstros nas Masmorras:**
+      - Spawns agora incluem variedade de inimigos: `Skeleton Warrior`, `Toxic Slime`, `Feral Werewolf`, `Armored Orc`, `Blood Demon` e `Orc Berserker`.
+17. **Câmera com Zoom Dinâmico e Controles de Viewport (`GameEngine.ts`):**
+    - Zoom dinâmico implementado na arena de combate/cidade variando de `50%` (0.5x grande angular) a `200%` (2.0x close-up nos pixels).
+    - **Controle por Mouse Wheel:** Rolar a roda do mouse na gameplay aproxima ou afasta a visão suavemente em passos de 10%.
+    - **Dois Botões de Zoom Dedicados na UI (+ e -):** Empilhados verticalmente no painel esquerdo diretamente abaixo dos 4 botões de classes (`+ ZOOM IN` e `- ZOOM OUT`), acompanhados de um indicador de porcentagem atual (ex: `ZOOM: 100%`).
+    - **Câmera Travada no Jogador (Player Follow Camera):** A câmera de renderização do mundo agora fica perfeitamente ancorada no herói (`translate(screenCenterX, screenCenterY); scale(zoom); translate(-player.x, -player.y)`), mantendo o personagem sempre no centro exato da tela enquanto ele se desloca.
+    - **Área da Arena Quadrada Otimizada (`1400x1400`):** A dimensão padrão para todas as áreas de combate e cidades foi calibrada para `1400 x 1400` pixels simétricos, com paredes sólidas de perímetro nos 4 cantos. O jogador nasce no centro exato `(700, 700)`.
+    - **Camera Culling no Renderizador:** O loop de renderização calcula o bounding box visível na tela e só desenha os tiles e monstros dentro do viewport ativo (anti-alocação e máxima performance a 60fps).
+    - **Separação Estrita entre Mundo e UI:** Apenas as entidades e tiles do jogo (piso, paredes, monstros, herói, números de dano) recebem a transformação do zoom e perseguição; toda a interface (HUD superior, vitais, botões, slots de habilidades, inventário e modal) permanece 1:1 estritamente nítida, sem deformações.
+    - **Cálculo de Orientação do Mouse (Facing):** A fórmula de projeção inversa `screenToWorldX` foi alinhada com o pivô central do canvas (`centerX`), garantindo que o personagem vire para a esquerda e para a direita acompanhando com precisão milimétrica a posição do ponteiro do mouse em qualquer nível de zoom.
+18. **World Map Full HD (1920x1080) & Seletor de Atos Destravado (`WorldMapEngine.ts`):**
+    - **Alinhamento dos Waypoints ao Pergaminho Ilustrado:**
+      - Os waypoints do **Ato 1** foram posicionados nos marcos da arte de pergaminho: Vila inicial (**Oakhaven Town**) nas casas à esquerda `(480, 770)`, floresta densa (**Whispering Woods**) nos pinheiros `(430, 530)`, mina de ferro nos contrafortes `(620, 470)`, fazenda e ponte do moinho (**Windmill Farmlands**) no moinho de vento `(1040, 560)`, e a fortaleza final (**The Forsaken Keep**) no topo da torre gótica à direita `(1650, 280)`.
+    - **Escala de Ícones e Hit-testing:**
+      - Ícones reduzidos pela metade para manter a estética clássica de pixel art sem esticar a arte: Cidades em `20x20px`, Masmorras/Campos em `12x12px`, e Chefes em `32x32px`. Raio de clique calibrado proporcionalmente para seleção precisa.
+    - **Seletor de Atos Desbloqueado e Visível:**
+      - O ribbon central de navegação entre Atos (`< ACT I: THE FORSAKEN VALLEY >`) foi reposicionado para `Y = 74..118` (logo abaixo da barra persistente de navegação do jogo em `Y = 10..62`), permitindo alternar livremente entre os Atos 1, 2 e 3 sem sobreposição com a aba MAP do HUD.
+19. **Sistema de Progressão de Zona por Mini-Boss & Iluminação de Trilha (`GameEngine.ts` & `WorldMapEngine.ts`):**
+    - **Contador Oculto de Eliminações:** Cada inimigo derrotado acumula um contador interno (`zoneKillCount`) invisível ao jogador, mantendo a imersão sem poluir a interface.
+    - **Invocação do Mini-Boss:**
+      - Ao atingir a meta interna de eliminações (15 monstros), surge o Mini-Chefe da área com **sprite em tamanho 2x**, barra de vida reforçada e nome destacado (`Gorefang the Behemoth`, `Ironcrusher Warlord` ou `Malakor Voidstalker`), sem aura no chão para preservar o visual dos pixels.
+      - Em zonas de Chefe (`boss`), o Boss de Ato já surge na arena.
+    - **Conclusão de Área e Desbloqueio Direto:**
+      - Ao derrotar o Mini-Boss/Chefe, o status da zona é alterado para **`cleared`**, garantindo drop de item Raro/Único e 250 de ouro.
+      - O aviso dourado surge no topo: `AREA CLEARED! NEXT WAYPOINT UNLOCKED ON WORLD MAP`. O jogador pode navegar diretamente para o Mapa através da aba `MAP` a qualquer momento para escolher a próxima área.
+    - **Iluminação Dourada da Trilha do Mapa Mundi:**
+      - O método `markZoneCleared()` propaga o destravamento para o próximo estágio. A trilha entre o nó completado e o recém-liberado acende em âmbar dourado (`#BA8E23`), enquanto as rotas de mapas bloqueados permanecem em sépia escuro tracejado (`#4a3b2a`).
+
+
+

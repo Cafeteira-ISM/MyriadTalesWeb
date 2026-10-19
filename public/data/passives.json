@@ -1,0 +1,52 @@
+[
+  {
+    "id": 1,
+    "name": "Heart of the Titan",
+    "type": "keystone",
+    "x": 0.0,
+    "y": -120.0,
+    "connections": [2, 3],
+    "description": "Increases Maximum Life by 150. Reduces Mana by 50%.",
+    "stats": { "maxLife": 150.0, "manaMult": 0.5 }
+  },
+  {
+    "id": 2,
+    "name": "Brawn & Might",
+    "type": "minor",
+    "x": -90.0,
+    "y": -60.0,
+    "connections": [1, 4],
+    "description": "+14% Increased Physical Damage, +25 Maximum Life.",
+    "stats": { "incPhysical": 0.14, "maxLife": 25.0 }
+  },
+  {
+    "id": 3,
+    "name": "Elemental Conduit",
+    "type": "minor",
+    "x": 90.0,
+    "y": -60.0,
+    "connections": [1, 5],
+    "description": "+16% Increased Elemental Damage, +20 Maximum Mana.",
+    "stats": { "incElemental": 0.16, "maxMana": 20.0 }
+  },
+  {
+    "id": 4,
+    "name": "Avatar of Flame",
+    "type": "keystone",
+    "x": -180.0,
+    "y": -120.0,
+    "connections": [2],
+    "description": "50% of Physical and Cold Damage converted to Fire. 30% More Fire Damage.",
+    "stats": { "fireConvert": 0.5, "moreFire": 0.3 }
+  },
+  {
+    "id": 5,
+    "name": "Static Overload",
+    "type": "notable",
+    "x": 180.0,
+    "y": -120.0,
+    "connections": [3],
+    "description": "+30% Critical Strike Multiplier for Lightning and Prismatic spells.",
+    "stats": { "critMulti": 0.3 }
+  }
+]

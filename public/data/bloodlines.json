@@ -1,0 +1,101 @@
+[
+  {
+    "id": "ironclad",
+    "name": "Ironclad (Vanguard)",
+    "description": "Masters of heavy armor and devastating physical strikes.",
+    "baseLife": 300.0,
+    "baseMana": 80.0,
+    "lifeRegen": 4.5,
+    "manaRegen": 1.5,
+    "baseArmor": 65.0,
+    "damageAffinities": { "physical": 1.3, "fire": 1.0, "cold": 1.0, "lightning": 1.0, "chaos": 0.8, "holy": 1.1, "prismatic": 1.0, "feral": 1.1 }
+  },
+  {
+    "id": "pyromancer",
+    "name": "Pyromancer",
+    "description": "Ignites screens in fiery conflagrations with deep fire penetration.",
+    "baseLife": 180.0,
+    "baseMana": 220.0,
+    "lifeRegen": 1.5,
+    "manaRegen": 6.0,
+    "baseArmor": 15.0,
+    "damageAffinities": { "physical": 0.8, "fire": 1.45, "cold": 0.9, "lightning": 1.1, "chaos": 1.0, "holy": 1.0, "prismatic": 1.2, "feral": 0.7 }
+  },
+  {
+    "id": "frostborn",
+    "name": "Frostborn",
+    "description": "Controls the battlefield through chills, freezes and impenetrable ice wards.",
+    "baseLife": 200.0,
+    "baseMana": 200.0,
+    "lifeRegen": 2.0,
+    "manaRegen": 5.5,
+    "baseArmor": 25.0,
+    "damageAffinities": { "physical": 0.9, "fire": 0.8, "cold": 1.45, "lightning": 1.0, "chaos": 1.0, "holy": 1.1, "prismatic": 1.1, "feral": 0.8 }
+  },
+  {
+    "id": "stormcaller",
+    "name": "Stormcaller",
+    "description": "Harnesses volatile lightning arcs with immense critical strike multiplier.",
+    "baseLife": 190.0,
+    "baseMana": 210.0,
+    "lifeRegen": 1.8,
+    "manaRegen": 5.8,
+    "baseArmor": 18.0,
+    "damageAffinities": { "physical": 0.9, "fire": 1.0, "cold": 1.0, "lightning": 1.5, "chaos": 0.9, "holy": 1.0, "prismatic": 1.2, "feral": 0.8 }
+  },
+  {
+    "id": "voidstalker",
+    "name": "Voidstalker",
+    "description": "Weaves dark chaos magic that erodes targets from within, ignoring standard armor.",
+    "baseLife": 210.0,
+    "baseMana": 190.0,
+    "lifeRegen": 2.2,
+    "manaRegen": 4.5,
+    "baseArmor": 30.0,
+    "damageAffinities": { "physical": 1.0, "fire": 0.9, "cold": 0.9, "lightning": 0.9, "chaos": 1.5, "holy": 0.6, "prismatic": 1.0, "feral": 1.2 }
+  },
+  {
+    "id": "dawnwarden",
+    "name": "Dawnwarden",
+    "description": "Radiant defender imbued with holy light, unmatched regeneration and party auras.",
+    "baseLife": 260.0,
+    "baseMana": 140.0,
+    "lifeRegen": 5.0,
+    "manaRegen": 3.0,
+    "baseArmor": 50.0,
+    "damageAffinities": { "physical": 1.1, "fire": 1.1, "cold": 1.0, "lightning": 1.0, "chaos": 0.7, "holy": 1.45, "prismatic": 1.1, "feral": 0.9 }
+  },
+  {
+    "id": "beastmaster",
+    "name": "Beastmaster (Summoner)",
+    "description": "Commands endless hordes of loyal minions that inherit personal battle stats.",
+    "baseLife": 220.0,
+    "baseMana": 180.0,
+    "lifeRegen": 3.0,
+    "manaRegen": 4.0,
+    "baseArmor": 35.0,
+    "damageAffinities": { "physical": 1.1, "fire": 1.0, "cold": 1.0, "lightning": 1.0, "chaos": 1.0, "holy": 1.0, "prismatic": 1.0, "feral": 1.5 }
+  },
+  {
+    "id": "prism_warden",
+    "name": "Prism Warden",
+    "description": "Harmonizes all elemental energies into unpredictable cascading prismatic bursts.",
+    "baseLife": 220.0,
+    "baseMana": 200.0,
+    "lifeRegen": 2.5,
+    "manaRegen": 5.0,
+    "baseArmor": 30.0,
+    "damageAffinities": { "physical": 0.9, "fire": 1.2, "cold": 1.2, "lightning": 1.2, "chaos": 1.0, "holy": 1.1, "prismatic": 1.6, "feral": 0.9 }
+  },
+  {
+    "id": "bloodweaver",
+    "name": "Bloodweaver",
+    "description": "Casts spells with pure life force, draining vitality and recovering health on impact.",
+    "baseLife": 340.0,
+    "baseMana": 0.0,
+    "lifeRegen": 8.0,
+    "manaRegen": 0.0,
+    "baseArmor": 40.0,
+    "damageAffinities": { "physical": 1.3, "fire": 1.0, "cold": 1.0, "lightning": 0.9, "chaos": 1.2, "holy": 0.5, "prismatic": 1.0, "feral": 1.3 }
+  }
+]

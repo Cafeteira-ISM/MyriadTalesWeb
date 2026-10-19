@@ -1,0 +1,2642 @@
+﻿[
+    {
+        "id":  "amulet_1",
+        "name":  "Amulet #1",
+        "slot":  "amulet",
+        "implicit":  {
+                         "type":  "all_attributes",
+                         "value":  10
+                     },
+        "icon":  "/textures/equipments/amulets/amulet_1.png"
+    },
+    {
+        "id":  "amulet_10",
+        "name":  "Amulet #10",
+        "slot":  "amulet",
+        "implicit":  {
+                         "type":  "all_attributes",
+                         "value":  10
+                     },
+        "icon":  "/textures/equipments/amulets/amulet_10.png"
+    },
+    {
+        "id":  "amulet_11",
+        "name":  "Amulet #11",
+        "slot":  "amulet",
+        "implicit":  {
+                         "type":  "all_attributes",
+                         "value":  10
+                     },
+        "icon":  "/textures/equipments/amulets/amulet_11.png"
+    },
+    {
+        "id":  "amulet_12",
+        "name":  "Amulet #12",
+        "slot":  "amulet",
+        "implicit":  {
+                         "type":  "all_attributes",
+                         "value":  10
+                     },
+        "icon":  "/textures/equipments/amulets/amulet_12.png"
+    },
+    {
+        "id":  "amulet_13",
+        "name":  "Amulet #13",
+        "slot":  "amulet",
+        "implicit":  {
+                         "type":  "all_attributes",
+                         "value":  10
+                     },
+        "icon":  "/textures/equipments/amulets/amulet_13.png"
+    },
+    {
+        "id":  "amulet_14",
+        "name":  "Amulet #14",
+        "slot":  "amulet",
+        "implicit":  {
+                         "type":  "all_attributes",
+                         "value":  10
+                     },
+        "icon":  "/textures/equipments/amulets/amulet_14.png"
+    },
+    {
+        "id":  "amulet_15",
+        "name":  "Amulet #15",
+        "slot":  "amulet",
+        "implicit":  {
+                         "type":  "all_attributes",
+                         "value":  10
+                     },
+        "icon":  "/textures/equipments/amulets/amulet_15.png"
+    },
+    {
+        "id":  "amulet_16",
+        "name":  "Amulet #16",
+        "slot":  "amulet",
+        "implicit":  {
+                         "type":  "all_attributes",
+                         "value":  10
+                     },
+        "icon":  "/textures/equipments/amulets/amulet_16.png"
+    },
+    {
+        "id":  "amulet_17",
+        "name":  "Amulet #17",
+        "slot":  "amulet",
+        "implicit":  {
+                         "type":  "all_attributes",
+                         "value":  10
+                     },
+        "icon":  "/textures/equipments/amulets/amulet_17.png"
+    },
+    {
+        "id":  "amulet_2",
+        "name":  "Amulet #2",
+        "slot":  "amulet",
+        "implicit":  {
+                         "type":  "all_attributes",
+                         "value":  10
+                     },
+        "icon":  "/textures/equipments/amulets/amulet_2.png"
+    },
+    {
+        "id":  "amulet_3",
+        "name":  "Amulet #3",
+        "slot":  "amulet",
+        "implicit":  {
+                         "type":  "all_attributes",
+                         "value":  10
+                     },
+        "icon":  "/textures/equipments/amulets/amulet_3.png"
+    },
+    {
+        "id":  "amulet_4",
+        "name":  "Amulet #4",
+        "slot":  "amulet",
+        "implicit":  {
+                         "type":  "all_attributes",
+                         "value":  10
+                     },
+        "icon":  "/textures/equipments/amulets/amulet_4.png"
+    },
+    {
+        "id":  "amulet_5",
+        "name":  "Amulet #5",
+        "slot":  "amulet",
+        "implicit":  {
+                         "type":  "all_attributes",
+                         "value":  10
+                     },
+        "icon":  "/textures/equipments/amulets/amulet_5.png"
+    },
+    {
+        "id":  "amulet_6",
+        "name":  "Amulet #6",
+        "slot":  "amulet",
+        "implicit":  {
+                         "type":  "all_attributes",
+                         "value":  10
+                     },
+        "icon":  "/textures/equipments/amulets/amulet_6.png"
+    },
+    {
+        "id":  "amulet_7",
+        "name":  "Amulet #7",
+        "slot":  "amulet",
+        "implicit":  {
+                         "type":  "all_attributes",
+                         "value":  10
+                     },
+        "icon":  "/textures/equipments/amulets/amulet_7.png"
+    },
+    {
+        "id":  "amulet_8",
+        "name":  "Amulet #8",
+        "slot":  "amulet",
+        "implicit":  {
+                         "type":  "all_attributes",
+                         "value":  10
+                     },
+        "icon":  "/textures/equipments/amulets/amulet_8.png"
+    },
+    {
+        "id":  "amulet_9",
+        "name":  "Amulet #9",
+        "slot":  "amulet",
+        "implicit":  {
+                         "type":  "all_attributes",
+                         "value":  10
+                     },
+        "icon":  "/textures/equipments/amulets/amulet_9.png"
+    },
+    {
+        "id":  "armor_brigandine_1",
+        "name":  "Brigandine Armor #1",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Brigandine/armor_brigandine_1.png"
+    },
+    {
+        "id":  "armor_brigandine_10",
+        "name":  "Brigandine Armor #10",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Brigandine/armor_brigandine_10.png"
+    },
+    {
+        "id":  "armor_brigandine_11",
+        "name":  "Brigandine Armor #11",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Brigandine/armor_brigandine_11.png"
+    },
+    {
+        "id":  "armor_brigandine_12",
+        "name":  "Brigandine Armor #12",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Brigandine/armor_brigandine_12.png"
+    },
+    {
+        "id":  "armor_brigandine_13",
+        "name":  "Brigandine Armor #13",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Brigandine/armor_brigandine_13.png"
+    },
+    {
+        "id":  "armor_brigandine_14",
+        "name":  "Brigandine Armor #14",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Brigandine/armor_brigandine_14.png"
+    },
+    {
+        "id":  "armor_brigandine_15",
+        "name":  "Brigandine Armor #15",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Brigandine/armor_brigandine_15.png"
+    },
+    {
+        "id":  "armor_brigandine_16",
+        "name":  "Brigandine Armor #16",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Brigandine/armor_brigandine_16.png"
+    },
+    {
+        "id":  "armor_brigandine_17",
+        "name":  "Brigandine Armor #17",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Brigandine/armor_brigandine_17.png"
+    },
+    {
+        "id":  "armor_brigandine_18",
+        "name":  "Brigandine Armor #18",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Brigandine/armor_brigandine_18.png"
+    },
+    {
+        "id":  "armor_brigandine_19",
+        "name":  "Brigandine Armor #19",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Brigandine/armor_brigandine_19.png"
+    },
+    {
+        "id":  "armor_brigandine_2",
+        "name":  "Brigandine Armor #2",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Brigandine/armor_brigandine_2.png"
+    },
+    {
+        "id":  "armor_brigandine_20",
+        "name":  "Brigandine Armor #20",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Brigandine/armor_brigandine_20.png"
+    },
+    {
+        "id":  "armor_brigandine_3",
+        "name":  "Brigandine Armor #3",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Brigandine/armor_brigandine_3.png"
+    },
+    {
+        "id":  "armor_brigandine_4",
+        "name":  "Brigandine Armor #4",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Brigandine/armor_brigandine_4.png"
+    },
+    {
+        "id":  "armor_brigandine_5",
+        "name":  "Brigandine Armor #5",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Brigandine/armor_brigandine_5.png"
+    },
+    {
+        "id":  "armor_brigandine_6",
+        "name":  "Brigandine Armor #6",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Brigandine/armor_brigandine_6.png"
+    },
+    {
+        "id":  "armor_brigandine_7",
+        "name":  "Brigandine Armor #7",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Brigandine/armor_brigandine_7.png"
+    },
+    {
+        "id":  "armor_brigandine_8",
+        "name":  "Brigandine Armor #8",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Brigandine/armor_brigandine_8.png"
+    },
+    {
+        "id":  "armor_brigandine_9",
+        "name":  "Brigandine Armor #9",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Brigandine/armor_brigandine_9.png"
+    },
+    {
+        "id":  "armor_chest_1",
+        "name":  "Chest Armor #1",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Chest/armor_chest_1.png"
+    },
+    {
+        "id":  "armor_chest_2",
+        "name":  "Chest Armor #2",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Chest/armor_chest_2.png"
+    },
+    {
+        "id":  "armor_chest_3",
+        "name":  "Chest Armor #3",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Chest/armor_chest_3.png"
+    },
+    {
+        "id":  "armor_chest_4",
+        "name":  "Chest Armor #4",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Chest/armor_chest_4.png"
+    },
+    {
+        "id":  "armor_chest_5",
+        "name":  "Chest Armor #5",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Chest/armor_chest_5.png"
+    },
+    {
+        "id":  "armor_chest_6",
+        "name":  "Chest Armor #6",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Chest/armor_chest_6.png"
+    },
+    {
+        "id":  "armor_chest_7",
+        "name":  "Chest Armor #7",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Chest/armor_chest_7.png"
+    },
+    {
+        "id":  "armor_robe_1",
+        "name":  "Robe Armor #1",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_1.png"
+    },
+    {
+        "id":  "armor_robe_10",
+        "name":  "Robe Armor #10",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_10.png"
+    },
+    {
+        "id":  "armor_robe_11",
+        "name":  "Robe Armor #11",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_11.png"
+    },
+    {
+        "id":  "armor_robe_12",
+        "name":  "Robe Armor #12",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_12.png"
+    },
+    {
+        "id":  "armor_robe_13",
+        "name":  "Robe Armor #13",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_13.png"
+    },
+    {
+        "id":  "armor_robe_14",
+        "name":  "Robe Armor #14",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_14.png"
+    },
+    {
+        "id":  "armor_robe_15",
+        "name":  "Robe Armor #15",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_15.png"
+    },
+    {
+        "id":  "armor_robe_16",
+        "name":  "Robe Armor #16",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_16.png"
+    },
+    {
+        "id":  "armor_robe_17",
+        "name":  "Robe Armor #17",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_17.png"
+    },
+    {
+        "id":  "armor_robe_18",
+        "name":  "Robe Armor #18",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_18.png"
+    },
+    {
+        "id":  "armor_robe_19",
+        "name":  "Robe Armor #19",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_19.png"
+    },
+    {
+        "id":  "armor_robe_2",
+        "name":  "Robe Armor #2",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_2.png"
+    },
+    {
+        "id":  "armor_robe_20",
+        "name":  "Robe Armor #20",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_20.png"
+    },
+    {
+        "id":  "armor_robe_21",
+        "name":  "Robe Armor #21",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_21.png"
+    },
+    {
+        "id":  "armor_robe_22",
+        "name":  "Robe Armor #22",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_22.png"
+    },
+    {
+        "id":  "armor_robe_23",
+        "name":  "Robe Armor #23",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_23.png"
+    },
+    {
+        "id":  "armor_robe_24",
+        "name":  "Robe Armor #24",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_24.png"
+    },
+    {
+        "id":  "armor_robe_25",
+        "name":  "Robe Armor #25",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_25.png"
+    },
+    {
+        "id":  "armor_robe_26",
+        "name":  "Robe Armor #26",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_26.png"
+    },
+    {
+        "id":  "armor_robe_27",
+        "name":  "Robe Armor #27",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_27.png"
+    },
+    {
+        "id":  "armor_robe_28",
+        "name":  "Robe Armor #28",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_28.png"
+    },
+    {
+        "id":  "armor_robe_29",
+        "name":  "Robe Armor #29",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_29.png"
+    },
+    {
+        "id":  "armor_robe_3",
+        "name":  "Robe Armor #3",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_3.png"
+    },
+    {
+        "id":  "armor_robe_30",
+        "name":  "Robe Armor #30",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_30.png"
+    },
+    {
+        "id":  "armor_robe_31",
+        "name":  "Robe Armor #31",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_31.png"
+    },
+    {
+        "id":  "armor_robe_32",
+        "name":  "Robe Armor #32",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_32.png"
+    },
+    {
+        "id":  "armor_robe_33",
+        "name":  "Robe Armor #33",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_33.png"
+    },
+    {
+        "id":  "armor_robe_34",
+        "name":  "Robe Armor #34",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_34.png"
+    },
+    {
+        "id":  "armor_robe_4",
+        "name":  "Robe Armor #4",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_4.png"
+    },
+    {
+        "id":  "armor_robe_5",
+        "name":  "Robe Armor #5",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_5.png"
+    },
+    {
+        "id":  "armor_robe_6",
+        "name":  "Robe Armor #6",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_6.png"
+    },
+    {
+        "id":  "armor_robe_7",
+        "name":  "Robe Armor #7",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_7.png"
+    },
+    {
+        "id":  "armor_robe_8",
+        "name":  "Robe Armor #8",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_8.png"
+    },
+    {
+        "id":  "armor_robe_9",
+        "name":  "Robe Armor #9",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Robe/armor_robe_9.png"
+    },
+    {
+        "id":  "armor_vest_1",
+        "name":  "Vest Armor #1",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Vest/armor_vest_1.png"
+    },
+    {
+        "id":  "armor_vest_10",
+        "name":  "Vest Armor #10",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Vest/armor_vest_10.png"
+    },
+    {
+        "id":  "armor_vest_11",
+        "name":  "Vest Armor #11",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Vest/armor_vest_11.png"
+    },
+    {
+        "id":  "armor_vest_12",
+        "name":  "Vest Armor #12",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Vest/armor_vest_12.png"
+    },
+    {
+        "id":  "armor_vest_13",
+        "name":  "Vest Armor #13",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Vest/armor_vest_13.png"
+    },
+    {
+        "id":  "armor_vest_14",
+        "name":  "Vest Armor #14",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Vest/armor_vest_14.png"
+    },
+    {
+        "id":  "armor_vest_15",
+        "name":  "Vest Armor #15",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Vest/armor_vest_15.png"
+    },
+    {
+        "id":  "armor_vest_16",
+        "name":  "Vest Armor #16",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Vest/armor_vest_16.png"
+    },
+    {
+        "id":  "armor_vest_17",
+        "name":  "Vest Armor #17",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Vest/armor_vest_17.png"
+    },
+    {
+        "id":  "armor_vest_18",
+        "name":  "Vest Armor #18",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Vest/armor_vest_18.png"
+    },
+    {
+        "id":  "armor_vest_19",
+        "name":  "Vest Armor #19",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Vest/armor_vest_19.png"
+    },
+    {
+        "id":  "armor_vest_2",
+        "name":  "Vest Armor #2",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Vest/armor_vest_2.png"
+    },
+    {
+        "id":  "armor_vest_20",
+        "name":  "Vest Armor #20",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Vest/armor_vest_20.png"
+    },
+    {
+        "id":  "armor_vest_21",
+        "name":  "Vest Armor #21",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Vest/armor_vest_21.png"
+    },
+    {
+        "id":  "armor_vest_22",
+        "name":  "Vest Armor #22",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Vest/armor_vest_22.png"
+    },
+    {
+        "id":  "armor_vest_3",
+        "name":  "Vest Armor #3",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Vest/armor_vest_3.png"
+    },
+    {
+        "id":  "armor_vest_4",
+        "name":  "Vest Armor #4",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Vest/armor_vest_4.png"
+    },
+    {
+        "id":  "armor_vest_5",
+        "name":  "Vest Armor #5",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Vest/armor_vest_5.png"
+    },
+    {
+        "id":  "armor_vest_6",
+        "name":  "Vest Armor #6",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Vest/armor_vest_6.png"
+    },
+    {
+        "id":  "armor_vest_7",
+        "name":  "Vest Armor #7",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Vest/armor_vest_7.png"
+    },
+    {
+        "id":  "armor_vest_8",
+        "name":  "Vest Armor #8",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Vest/armor_vest_8.png"
+    },
+    {
+        "id":  "armor_vest_9",
+        "name":  "Vest Armor #9",
+        "slot":  "chest",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  35
+                     },
+        "icon":  "/textures/equipments/armors/Vest/armor_vest_9.png"
+    },
+    {
+        "id":  "belt_1",
+        "name":  "Belt #1",
+        "slot":  "belt",
+        "implicit":  {
+                         "type":  "max_life",
+                         "value":  30
+                     },
+        "icon":  "/textures/equipments/belts/belt_1.png"
+    },
+    {
+        "id":  "belt_2",
+        "name":  "Belt #2",
+        "slot":  "belt",
+        "implicit":  {
+                         "type":  "max_life",
+                         "value":  30
+                     },
+        "icon":  "/textures/equipments/belts/belt_2.png"
+    },
+    {
+        "id":  "belt_3",
+        "name":  "Belt #3",
+        "slot":  "belt",
+        "implicit":  {
+                         "type":  "max_life",
+                         "value":  30
+                     },
+        "icon":  "/textures/equipments/belts/belt_3.png"
+    },
+    {
+        "id":  "boots_1",
+        "name":  "Boots #1",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_1.png"
+    },
+    {
+        "id":  "boots_10",
+        "name":  "Boots #10",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_10.png"
+    },
+    {
+        "id":  "boots_11",
+        "name":  "Boots #11",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_11.png"
+    },
+    {
+        "id":  "boots_12",
+        "name":  "Boots #12",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_12.png"
+    },
+    {
+        "id":  "boots_13",
+        "name":  "Boots #13",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_13.png"
+    },
+    {
+        "id":  "boots_14",
+        "name":  "Boots #14",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_14.png"
+    },
+    {
+        "id":  "boots_15",
+        "name":  "Boots #15",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_15.png"
+    },
+    {
+        "id":  "boots_16",
+        "name":  "Boots #16",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_16.png"
+    },
+    {
+        "id":  "boots_17",
+        "name":  "Boots #17",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_17.png"
+    },
+    {
+        "id":  "boots_18",
+        "name":  "Boots #18",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_18.png"
+    },
+    {
+        "id":  "boots_19",
+        "name":  "Boots #19",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_19.png"
+    },
+    {
+        "id":  "boots_2",
+        "name":  "Boots #2",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_2.png"
+    },
+    {
+        "id":  "boots_20",
+        "name":  "Boots #20",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_20.png"
+    },
+    {
+        "id":  "boots_21",
+        "name":  "Boots #21",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_21.png"
+    },
+    {
+        "id":  "boots_22",
+        "name":  "Boots #22",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_22.png"
+    },
+    {
+        "id":  "boots_23",
+        "name":  "Boots #23",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_23.png"
+    },
+    {
+        "id":  "boots_24",
+        "name":  "Boots #24",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_24.png"
+    },
+    {
+        "id":  "boots_25",
+        "name":  "Boots #25",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_25.png"
+    },
+    {
+        "id":  "boots_26",
+        "name":  "Boots #26",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_26.png"
+    },
+    {
+        "id":  "boots_27",
+        "name":  "Boots #27",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_27.png"
+    },
+    {
+        "id":  "boots_28",
+        "name":  "Boots #28",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_28.png"
+    },
+    {
+        "id":  "boots_29",
+        "name":  "Boots #29",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_29.png"
+    },
+    {
+        "id":  "boots_3",
+        "name":  "Boots #3",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_3.png"
+    },
+    {
+        "id":  "boots_30",
+        "name":  "Boots #30",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_30.png"
+    },
+    {
+        "id":  "boots_31",
+        "name":  "Boots #31",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_31.png"
+    },
+    {
+        "id":  "boots_32",
+        "name":  "Boots #32",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_32.png"
+    },
+    {
+        "id":  "boots_33",
+        "name":  "Boots #33",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_33.png"
+    },
+    {
+        "id":  "boots_34",
+        "name":  "Boots #34",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_34.png"
+    },
+    {
+        "id":  "boots_35",
+        "name":  "Boots #35",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_35.png"
+    },
+    {
+        "id":  "boots_36",
+        "name":  "Boots #36",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_36.png"
+    },
+    {
+        "id":  "boots_37",
+        "name":  "Boots #37",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_37.png"
+    },
+    {
+        "id":  "boots_38",
+        "name":  "Boots #38",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_38.png"
+    },
+    {
+        "id":  "boots_39",
+        "name":  "Boots #39",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_39.png"
+    },
+    {
+        "id":  "boots_4",
+        "name":  "Boots #4",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_4.png"
+    },
+    {
+        "id":  "boots_40",
+        "name":  "Boots #40",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_40.png"
+    },
+    {
+        "id":  "boots_41",
+        "name":  "Boots #41",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_41.png"
+    },
+    {
+        "id":  "boots_42",
+        "name":  "Boots #42",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_42.png"
+    },
+    {
+        "id":  "boots_43",
+        "name":  "Boots #43",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_43.png"
+    },
+    {
+        "id":  "boots_44",
+        "name":  "Boots #44",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_44.png"
+    },
+    {
+        "id":  "boots_45",
+        "name":  "Boots #45",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_45.png"
+    },
+    {
+        "id":  "boots_46",
+        "name":  "Boots #46",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_46.png"
+    },
+    {
+        "id":  "boots_47",
+        "name":  "Boots #47",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_47.png"
+    },
+    {
+        "id":  "boots_48",
+        "name":  "Boots #48",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_48.png"
+    },
+    {
+        "id":  "boots_49",
+        "name":  "Boots #49",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_49.png"
+    },
+    {
+        "id":  "boots_5",
+        "name":  "Boots #5",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_5.png"
+    },
+    {
+        "id":  "boots_50",
+        "name":  "Boots #50",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_50.png"
+    },
+    {
+        "id":  "boots_51",
+        "name":  "Boots #51",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_51.png"
+    },
+    {
+        "id":  "boots_52",
+        "name":  "Boots #52",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_52.png"
+    },
+    {
+        "id":  "boots_53",
+        "name":  "Boots #53",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_53.png"
+    },
+    {
+        "id":  "boots_54",
+        "name":  "Boots #54",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_54.png"
+    },
+    {
+        "id":  "boots_55",
+        "name":  "Boots #55",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_55.png"
+    },
+    {
+        "id":  "boots_56",
+        "name":  "Boots #56",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_56.png"
+    },
+    {
+        "id":  "boots_57",
+        "name":  "Boots #57",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_57.png"
+    },
+    {
+        "id":  "boots_58",
+        "name":  "Boots #58",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_58.png"
+    },
+    {
+        "id":  "boots_59",
+        "name":  "Boots #59",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_59.png"
+    },
+    {
+        "id":  "boots_6",
+        "name":  "Boots #6",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_6.png"
+    },
+    {
+        "id":  "boots_60",
+        "name":  "Boots #60",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_60.png"
+    },
+    {
+        "id":  "boots_61",
+        "name":  "Boots #61",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_61.png"
+    },
+    {
+        "id":  "boots_7",
+        "name":  "Boots #7",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_7.png"
+    },
+    {
+        "id":  "boots_8",
+        "name":  "Boots #8",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_8.png"
+    },
+    {
+        "id":  "boots_9",
+        "name":  "Boots #9",
+        "slot":  "boots",
+        "implicit":  {
+                         "type":  "evasion",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/boots/boots_9.png"
+    },
+    {
+        "id":  "gloves_bracers_1",
+        "name":  "Bracers Gloves #1",
+        "slot":  "gloves",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  12
+                     },
+        "icon":  "/textures/equipments/gloves/Bracers/gloves_bracers_1.png"
+    },
+    {
+        "id":  "gloves_bracers_2",
+        "name":  "Bracers Gloves #2",
+        "slot":  "gloves",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  12
+                     },
+        "icon":  "/textures/equipments/gloves/Bracers/gloves_bracers_2.png"
+    },
+    {
+        "id":  "gloves_bracers_3",
+        "name":  "Bracers Gloves #3",
+        "slot":  "gloves",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  12
+                     },
+        "icon":  "/textures/equipments/gloves/Bracers/gloves_bracers_3.png"
+    },
+    {
+        "id":  "gloves_bracers_4",
+        "name":  "Bracers Gloves #4",
+        "slot":  "gloves",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  12
+                     },
+        "icon":  "/textures/equipments/gloves/Bracers/gloves_bracers_4.png"
+    },
+    {
+        "id":  "gloves_bracers_5",
+        "name":  "Bracers Gloves #5",
+        "slot":  "gloves",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  12
+                     },
+        "icon":  "/textures/equipments/gloves/Bracers/gloves_bracers_5.png"
+    },
+    {
+        "id":  "gloves_leather_1",
+        "name":  "Leather Gloves #1",
+        "slot":  "gloves",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  12
+                     },
+        "icon":  "/textures/equipments/gloves/Leather/gloves_leather_1.png"
+    },
+    {
+        "id":  "gloves_studded_1",
+        "name":  "Studded Gloves #1",
+        "slot":  "gloves",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  12
+                     },
+        "icon":  "/textures/equipments/gloves/Studded/gloves_studded_1.png"
+    },
+    {
+        "id":  "gloves_studded_2",
+        "name":  "Studded Gloves #2",
+        "slot":  "gloves",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  12
+                     },
+        "icon":  "/textures/equipments/gloves/Studded/gloves_studded_2.png"
+    },
+    {
+        "id":  "helmet_bascinet_1",
+        "name":  "Bascinet Helmet #1",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Bascinet/helmet_bascinet_1.png"
+    },
+    {
+        "id":  "helmet_bascinet_10",
+        "name":  "Bascinet Helmet #10",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Bascinet/helmet_bascinet_10.png"
+    },
+    {
+        "id":  "helmet_bascinet_11",
+        "name":  "Bascinet Helmet #11",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Bascinet/helmet_bascinet_11.png"
+    },
+    {
+        "id":  "helmet_bascinet_12",
+        "name":  "Bascinet Helmet #12",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Bascinet/helmet_bascinet_12.png"
+    },
+    {
+        "id":  "helmet_bascinet_13",
+        "name":  "Bascinet Helmet #13",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Bascinet/helmet_bascinet_13.png"
+    },
+    {
+        "id":  "helmet_bascinet_14",
+        "name":  "Bascinet Helmet #14",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Bascinet/helmet_bascinet_14.png"
+    },
+    {
+        "id":  "helmet_bascinet_15",
+        "name":  "Bascinet Helmet #15",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Bascinet/helmet_bascinet_15.png"
+    },
+    {
+        "id":  "helmet_bascinet_16",
+        "name":  "Bascinet Helmet #16",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Bascinet/helmet_bascinet_16.png"
+    },
+    {
+        "id":  "helmet_bascinet_17",
+        "name":  "Bascinet Helmet #17",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Bascinet/helmet_bascinet_17.png"
+    },
+    {
+        "id":  "helmet_bascinet_18",
+        "name":  "Bascinet Helmet #18",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Bascinet/helmet_bascinet_18.png"
+    },
+    {
+        "id":  "helmet_bascinet_19",
+        "name":  "Bascinet Helmet #19",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Bascinet/helmet_bascinet_19.png"
+    },
+    {
+        "id":  "helmet_bascinet_2",
+        "name":  "Bascinet Helmet #2",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Bascinet/helmet_bascinet_2.png"
+    },
+    {
+        "id":  "helmet_bascinet_20",
+        "name":  "Bascinet Helmet #20",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Bascinet/helmet_bascinet_20.png"
+    },
+    {
+        "id":  "helmet_bascinet_21",
+        "name":  "Bascinet Helmet #21",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Bascinet/helmet_bascinet_21.png"
+    },
+    {
+        "id":  "helmet_bascinet_22",
+        "name":  "Bascinet Helmet #22",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Bascinet/helmet_bascinet_22.png"
+    },
+    {
+        "id":  "helmet_bascinet_23",
+        "name":  "Bascinet Helmet #23",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Bascinet/helmet_bascinet_23.png"
+    },
+    {
+        "id":  "helmet_bascinet_24",
+        "name":  "Bascinet Helmet #24",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Bascinet/helmet_bascinet_24.png"
+    },
+    {
+        "id":  "helmet_bascinet_3",
+        "name":  "Bascinet Helmet #3",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Bascinet/helmet_bascinet_3.png"
+    },
+    {
+        "id":  "helmet_bascinet_4",
+        "name":  "Bascinet Helmet #4",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Bascinet/helmet_bascinet_4.png"
+    },
+    {
+        "id":  "helmet_bascinet_5",
+        "name":  "Bascinet Helmet #5",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Bascinet/helmet_bascinet_5.png"
+    },
+    {
+        "id":  "helmet_bascinet_6",
+        "name":  "Bascinet Helmet #6",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Bascinet/helmet_bascinet_6.png"
+    },
+    {
+        "id":  "helmet_bascinet_7",
+        "name":  "Bascinet Helmet #7",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Bascinet/helmet_bascinet_7.png"
+    },
+    {
+        "id":  "helmet_bascinet_8",
+        "name":  "Bascinet Helmet #8",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Bascinet/helmet_bascinet_8.png"
+    },
+    {
+        "id":  "helmet_bascinet_9",
+        "name":  "Bascinet Helmet #9",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Bascinet/helmet_bascinet_9.png"
+    },
+    {
+        "id":  "helmet_hood_1",
+        "name":  "Hood Helmet #1",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Hood/helmet_hood_1.png"
+    },
+    {
+        "id":  "helmet_hood_10",
+        "name":  "Hood Helmet #10",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Hood/helmet_hood_10.png"
+    },
+    {
+        "id":  "helmet_hood_11",
+        "name":  "Hood Helmet #11",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Hood/helmet_hood_11.png"
+    },
+    {
+        "id":  "helmet_hood_12",
+        "name":  "Hood Helmet #12",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Hood/helmet_hood_12.png"
+    },
+    {
+        "id":  "helmet_hood_13",
+        "name":  "Hood Helmet #13",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Hood/helmet_hood_13.png"
+    },
+    {
+        "id":  "helmet_hood_14",
+        "name":  "Hood Helmet #14",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Hood/helmet_hood_14.png"
+    },
+    {
+        "id":  "helmet_hood_15",
+        "name":  "Hood Helmet #15",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Hood/helmet_hood_15.png"
+    },
+    {
+        "id":  "helmet_hood_16",
+        "name":  "Hood Helmet #16",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Hood/helmet_hood_16.png"
+    },
+    {
+        "id":  "helmet_hood_17",
+        "name":  "Hood Helmet #17",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Hood/helmet_hood_17.png"
+    },
+    {
+        "id":  "helmet_hood_18",
+        "name":  "Hood Helmet #18",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Hood/helmet_hood_18.png"
+    },
+    {
+        "id":  "helmet_hood_19",
+        "name":  "Hood Helmet #19",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Hood/helmet_hood_19.png"
+    },
+    {
+        "id":  "helmet_hood_2",
+        "name":  "Hood Helmet #2",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Hood/helmet_hood_2.png"
+    },
+    {
+        "id":  "helmet_hood_20",
+        "name":  "Hood Helmet #20",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Hood/helmet_hood_20.png"
+    },
+    {
+        "id":  "helmet_hood_21",
+        "name":  "Hood Helmet #21",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Hood/helmet_hood_21.png"
+    },
+    {
+        "id":  "helmet_hood_22",
+        "name":  "Hood Helmet #22",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Hood/helmet_hood_22.png"
+    },
+    {
+        "id":  "helmet_hood_23",
+        "name":  "Hood Helmet #23",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Hood/helmet_hood_23.png"
+    },
+    {
+        "id":  "helmet_hood_24",
+        "name":  "Hood Helmet #24",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Hood/helmet_hood_24.png"
+    },
+    {
+        "id":  "helmet_hood_25",
+        "name":  "Hood Helmet #25",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Hood/helmet_hood_25.png"
+    },
+    {
+        "id":  "helmet_hood_26",
+        "name":  "Hood Helmet #26",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Hood/helmet_hood_26.png"
+    },
+    {
+        "id":  "helmet_hood_27",
+        "name":  "Hood Helmet #27",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Hood/helmet_hood_27.png"
+    },
+    {
+        "id":  "helmet_hood_3",
+        "name":  "Hood Helmet #3",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Hood/helmet_hood_3.png"
+    },
+    {
+        "id":  "helmet_hood_4",
+        "name":  "Hood Helmet #4",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Hood/helmet_hood_4.png"
+    },
+    {
+        "id":  "helmet_hood_5",
+        "name":  "Hood Helmet #5",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Hood/helmet_hood_5.png"
+    },
+    {
+        "id":  "helmet_hood_6",
+        "name":  "Hood Helmet #6",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Hood/helmet_hood_6.png"
+    },
+    {
+        "id":  "helmet_hood_7",
+        "name":  "Hood Helmet #7",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Hood/helmet_hood_7.png"
+    },
+    {
+        "id":  "helmet_hood_8",
+        "name":  "Hood Helmet #8",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Hood/helmet_hood_8.png"
+    },
+    {
+        "id":  "helmet_hood_9",
+        "name":  "Hood Helmet #9",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Hood/helmet_hood_9.png"
+    },
+    {
+        "id":  "helmet_mask_1",
+        "name":  "Mask Helmet #1",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Mask/helmet_mask_1.png"
+    },
+    {
+        "id":  "helmet_mask_10",
+        "name":  "Mask Helmet #10",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Mask/helmet_mask_10.png"
+    },
+    {
+        "id":  "helmet_mask_11",
+        "name":  "Mask Helmet #11",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Mask/helmet_mask_11.png"
+    },
+    {
+        "id":  "helmet_mask_12",
+        "name":  "Mask Helmet #12",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Mask/helmet_mask_12.png"
+    },
+    {
+        "id":  "helmet_mask_13",
+        "name":  "Mask Helmet #13",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Mask/helmet_mask_13.png"
+    },
+    {
+        "id":  "helmet_mask_2",
+        "name":  "Mask Helmet #2",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Mask/helmet_mask_2.png"
+    },
+    {
+        "id":  "helmet_mask_3",
+        "name":  "Mask Helmet #3",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Mask/helmet_mask_3.png"
+    },
+    {
+        "id":  "helmet_mask_4",
+        "name":  "Mask Helmet #4",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Mask/helmet_mask_4.png"
+    },
+    {
+        "id":  "helmet_mask_5",
+        "name":  "Mask Helmet #5",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Mask/helmet_mask_5.png"
+    },
+    {
+        "id":  "helmet_mask_6",
+        "name":  "Mask Helmet #6",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Mask/helmet_mask_6.png"
+    },
+    {
+        "id":  "helmet_mask_7",
+        "name":  "Mask Helmet #7",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Mask/helmet_mask_7.png"
+    },
+    {
+        "id":  "helmet_mask_8",
+        "name":  "Mask Helmet #8",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Mask/helmet_mask_8.png"
+    },
+    {
+        "id":  "helmet_mask_9",
+        "name":  "Mask Helmet #9",
+        "slot":  "helm",
+        "implicit":  {
+                         "type":  "armor",
+                         "value":  15
+                     },
+        "icon":  "/textures/equipments/helmets/Mask/helmet_mask_9.png"
+    },
+    {
+        "id":  "ring_1",
+        "name":  "Ring #1",
+        "slot":  "ring",
+        "implicit":  {
+                         "type":  "max_life",
+                         "value":  25
+                     },
+        "icon":  "/textures/equipments/rings/ring_1.png"
+    },
+    {
+        "id":  "ring_10",
+        "name":  "Ring #10",
+        "slot":  "ring",
+        "implicit":  {
+                         "type":  "max_life",
+                         "value":  25
+                     },
+        "icon":  "/textures/equipments/rings/ring_10.png"
+    },
+    {
+        "id":  "ring_11",
+        "name":  "Ring #11",
+        "slot":  "ring",
+        "implicit":  {
+                         "type":  "max_life",
+                         "value":  25
+                     },
+        "icon":  "/textures/equipments/rings/ring_11.png"
+    },
+    {
+        "id":  "ring_12",
+        "name":  "Ring #12",
+        "slot":  "ring",
+        "implicit":  {
+                         "type":  "max_life",
+                         "value":  25
+                     },
+        "icon":  "/textures/equipments/rings/ring_12.png"
+    },
+    {
+        "id":  "ring_13",
+        "name":  "Ring #13",
+        "slot":  "ring",
+        "implicit":  {
+                         "type":  "max_life",
+                         "value":  25
+                     },
+        "icon":  "/textures/equipments/rings/ring_13.png"
+    },
+    {
+        "id":  "ring_14",
+        "name":  "Ring #14",
+        "slot":  "ring",
+        "implicit":  {
+                         "type":  "max_life",
+                         "value":  25
+                     },
+        "icon":  "/textures/equipments/rings/ring_14.png"
+    },
+    {
+        "id":  "ring_15",
+        "name":  "Ring #15",
+        "slot":  "ring",
+        "implicit":  {
+                         "type":  "max_life",
+                         "value":  25
+                     },
+        "icon":  "/textures/equipments/rings/ring_15.png"
+    },
+    {
+        "id":  "ring_2",
+        "name":  "Ring #2",
+        "slot":  "ring",
+        "implicit":  {
+                         "type":  "max_life",
+                         "value":  25
+                     },
+        "icon":  "/textures/equipments/rings/ring_2.png"
+    },
+    {
+        "id":  "ring_3",
+        "name":  "Ring #3",
+        "slot":  "ring",
+        "implicit":  {
+                         "type":  "max_life",
+                         "value":  25
+                     },
+        "icon":  "/textures/equipments/rings/ring_3.png"
+    },
+    {
+        "id":  "ring_4",
+        "name":  "Ring #4",
+        "slot":  "ring",
+        "implicit":  {
+                         "type":  "max_life",
+                         "value":  25
+                     },
+        "icon":  "/textures/equipments/rings/ring_4.png"
+    },
+    {
+        "id":  "ring_5",
+        "name":  "Ring #5",
+        "slot":  "ring",
+        "implicit":  {
+                         "type":  "max_life",
+                         "value":  25
+                     },
+        "icon":  "/textures/equipments/rings/ring_5.png"
+    },
+    {
+        "id":  "ring_6",
+        "name":  "Ring #6",
+        "slot":  "ring",
+        "implicit":  {
+                         "type":  "max_life",
+                         "value":  25
+                     },
+        "icon":  "/textures/equipments/rings/ring_6.png"
+    },
+    {
+        "id":  "ring_7",
+        "name":  "Ring #7",
+        "slot":  "ring",
+        "implicit":  {
+                         "type":  "max_life",
+                         "value":  25
+                     },
+        "icon":  "/textures/equipments/rings/ring_7.png"
+    },
+    {
+        "id":  "ring_8",
+        "name":  "Ring #8",
+        "slot":  "ring",
+        "implicit":  {
+                         "type":  "max_life",
+                         "value":  25
+                     },
+        "icon":  "/textures/equipments/rings/ring_8.png"
+    },
+    {
+        "id":  "ring_9",
+        "name":  "Ring #9",
+        "slot":  "ring",
+        "implicit":  {
+                         "type":  "max_life",
+                         "value":  25
+                     },
+        "icon":  "/textures/equipments/rings/ring_9.png"
+    },
+    {
+        "id":  "shield_1",
+        "name":  "Shield #1",
+        "slot":  "shield",
+        "implicit":  {
+                         "type":  "block",
+                         "value":  18
+                     },
+        "icon":  "/textures/equipments/shields/shield_1.png"
+    },
+    {
+        "id":  "shield_10",
+        "name":  "Shield #10",
+        "slot":  "shield",
+        "implicit":  {
+                         "type":  "block",
+                         "value":  18
+                     },
+        "icon":  "/textures/equipments/shields/shield_10.png"
+    },
+    {
+        "id":  "shield_11",
+        "name":  "Shield #11",
+        "slot":  "shield",
+        "implicit":  {
+                         "type":  "block",
+                         "value":  18
+                     },
+        "icon":  "/textures/equipments/shields/shield_11.png"
+    },
+    {
+        "id":  "shield_12",
+        "name":  "Shield #12",
+        "slot":  "shield",
+        "implicit":  {
+                         "type":  "block",
+                         "value":  18
+                     },
+        "icon":  "/textures/equipments/shields/shield_12.png"
+    },
+    {
+        "id":  "shield_13",
+        "name":  "Shield #13",
+        "slot":  "shield",
+        "implicit":  {
+                         "type":  "block",
+                         "value":  18
+                     },
+        "icon":  "/textures/equipments/shields/shield_13.png"
+    },
+    {
+        "id":  "shield_2",
+        "name":  "Shield #2",
+        "slot":  "shield",
+        "implicit":  {
+                         "type":  "block",
+                         "value":  18
+                     },
+        "icon":  "/textures/equipments/shields/shield_2.png"
+    },
+    {
+        "id":  "shield_3",
+        "name":  "Shield #3",
+        "slot":  "shield",
+        "implicit":  {
+                         "type":  "block",
+                         "value":  18
+                     },
+        "icon":  "/textures/equipments/shields/shield_3.png"
+    },
+    {
+        "id":  "shield_4",
+        "name":  "Shield #4",
+        "slot":  "shield",
+        "implicit":  {
+                         "type":  "block",
+                         "value":  18
+                     },
+        "icon":  "/textures/equipments/shields/shield_4.png"
+    },
+    {
+        "id":  "shield_5",
+        "name":  "Shield #5",
+        "slot":  "shield",
+        "implicit":  {
+                         "type":  "block",
+                         "value":  18
+                     },
+        "icon":  "/textures/equipments/shields/shield_5.png"
+    },
+    {
+        "id":  "shield_6",
+        "name":  "Shield #6",
+        "slot":  "shield",
+        "implicit":  {
+                         "type":  "block",
+                         "value":  18
+                     },
+        "icon":  "/textures/equipments/shields/shield_6.png"
+    },
+    {
+        "id":  "shield_7",
+        "name":  "Shield #7",
+        "slot":  "shield",
+        "implicit":  {
+                         "type":  "block",
+                         "value":  18
+                     },
+        "icon":  "/textures/equipments/shields/shield_7.png"
+    },
+    {
+        "id":  "shield_8",
+        "name":  "Shield #8",
+        "slot":  "shield",
+        "implicit":  {
+                         "type":  "block",
+                         "value":  18
+                     },
+        "icon":  "/textures/equipments/shields/shield_8.png"
+    },
+    {
+        "id":  "shield_9",
+        "name":  "Shield #9",
+        "slot":  "shield",
+        "implicit":  {
+                         "type":  "block",
+                         "value":  18
+                     },
+        "icon":  "/textures/equipments/shields/shield_9.png"
+    }
+]

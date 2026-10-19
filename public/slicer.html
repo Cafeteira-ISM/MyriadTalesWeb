@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Spritesheet Visual Slicer & Inspector</title>
+  <style>
+    body { background: #0f172a; color: #f8fafc; font-family: monospace; margin: 0; padding: 20px; }
+    h1 { color: #38bdf8; margin-bottom: 8px; }
+    .controls { margin-bottom: 16px; display: flex; gap: 12px; align-items: center; }
+    select, button { background: #1e293b; color: #f8fafc; border: 1px solid #475569; padding: 6px 12px; font-family: monospace; border-radius: 4px; cursor: pointer; }
+    #canvas-container { position: relative; display: inline-block; border: 2px solid #334155; background: #000; overflow: auto; max-width: 95vw; max-height: 75vh; }
+    canvas { display: block; image-rendering: pixelated; }
+    #info { margin-top: 10px; color: #facc15; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <h1>Spritesheet Visual Slicer & Inspector</h1>
+  <div class="controls">
+    <label>Choose Sheet:
+      <select id="sheetSelect">
+        <option value="/textures/ui/ornate/BrownFantasyUISheet.png">Ornate UI - BrownFantasyUISheet (500x234)</option>
+        <option value="/textures/ui/ornate/RoyalBlueUISheet.png">Ornate UI - RoyalBlueUISheet (500x234)</option>
+        <option value="/textures/ui/ornate/DarkRedUISheet.png">Ornate UI - DarkRedUISheet (500x234)</option>
+        <option value="/textures/cryo/armor.png">Cryo's Mini Items - Armor (56x64)</option>
+        <option value="/textures/cryo/bottles.png">Cryo's Mini Items - Bottles (32x72)</option>
+        <option value="/textures/cryo/items.png">Cryo's Mini Items - Items (64x64)</option>
+      </select>
+    </label>
+    <label>Zoom:
+      <select id="zoomSelect">
+        <option value="1">1x</option>
+        <option value="2">2x</option>
+        <option value="3" selected>3x</option>
+        <option value="4">4x</option>
+        <option value="6">6x</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="gridToggle" checked> Show 16x16 / 8x8 Grid</label>
+  </div>
+  <div id="canvas-container">
+    <canvas id="viewCanvas"></canvas>
+  </div>
+  <div id="info">Hover or click and drag over the image to inspect coordinates & slice rect!</div>
+
+  <script>
+    const canvas = document.getElementById('viewCanvas');
+    const ctx = canvas.getContext('2d');
+    const select = document.getElementById('sheetSelect');
+    const zoomSelect = document.getElementById('zoomSelect');
+    const gridToggle = document.getElementById('gridToggle');
+    const info = document.getElementById('info');
+
+    let currentImg = new Image();
+    let zoom = 3;
+    let startX = -1, startY = -1, selW = 0, selH = 0;
+    let isDragging = false;
+
+    function render() {
+      if (!currentImg.complete || currentImg.naturalWidth === 0) return;
+      canvas.width = currentImg.naturalWidth * zoom;
+      canvas.height = currentImg.naturalHeight * zoom;
+      ctx.imageSmoothingEnabled = false;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(currentImg, 0, 0, canvas.width, canvas.height);
+
+      if (gridToggle.checked) {
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+        ctx.lineWidth = 1;
+        const step = (currentImg.naturalWidth <= 64 ? 8 : 16) * zoom;
+        for (let x = 0; x <= canvas.width; x += step) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+        }
+        for (let y = 0; y <= canvas.height; y += step) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+        }
+      }
+
+      if (selW > 0 && selH > 0) {
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(startX * zoom, startY * zoom, selW * zoom, selH * zoom);
+      }
+    }
+
+    function loadImg(src) {
+      currentImg = new Image();
+      currentImg.src = src;
+      currentImg.onload = () => {
+        startX = startY = -1; selW = selH = 0;
+        render();
+        info.innerText = `Loaded: ${src} (${currentImg.naturalWidth} x ${currentImg.naturalHeight})`;
+      };
+    }
+
+    select.addEventListener('change', () => loadImg(select.value));
+    zoomSelect.addEventListener('change', () => { zoom = parseInt(zoomSelect.value); render(); });
+    gridToggle.addEventListener('change', render);
+
+    canvas.addEventListener('mousedown', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      startX = Math.floor((e.clientX - rect.left) / zoom);
+      startY = Math.floor((e.clientY - rect.top) / zoom);
+      selW = 0; selH = 0;
+      isDragging = true;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const curX = Math.floor((e.clientX - rect.left) / zoom);
+      const curY = Math.floor((e.clientY - rect.top) / zoom);
+
+      if (isDragging) {
+        selW = Math.max(1, curX - startX);
+        selH = Math.max(1, curY - startY);
+        render();
+        info.innerText = `Selection: x: ${startX}, y: ${startY}, w: ${selW}, h: ${selH} | Code: ctx.drawImage(tex, ${startX}, ${startY}, ${selW}, ${selH}, dx, dy, dw, dh)`;
+      } else if (curX >= 0 && curX < currentImg.naturalWidth && curY >= 0 && curY < currentImg.naturalHeight) {
+        info.innerText = `Pointer: x: ${curX}, y: ${curY}`;
+      }
+    });
+
+    window.addEventListener('mouseup', () => { isDragging = false; });
+
+    loadImg(select.value);
+  </script>
+</body>
+</html>

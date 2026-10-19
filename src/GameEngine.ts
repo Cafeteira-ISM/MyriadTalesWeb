@@ -1,0 +1,2641 @@
+import { ObjectPool } from './ObjectPool';
+import { ItemGenerator, type EquipmentItem } from './ItemGenerator';
+import { PassiveTree, type PassiveNode } from './PassiveTree';
+import { WorldMapEngine } from './WorldMapEngine';
+
+export interface Ascendancy {
+  id: string;
+  name: string;
+  title: string;
+  description: string;
+  icon: string;
+  bonusStats: Record<string, number>;
+  primaryElement: string;
+}
+
+export interface CharacterClass {
+  id: string;
+  name: string;
+  role: string;
+  baseLife: number;
+  baseMana: number;
+  lifeRegen: number;
+  manaRegen: number;
+  baseArmor: number;
+  damageAffinities: Record<string, number>;
+  ascendancies: Ascendancy[];
+}
+
+export interface Bloodline {
+  id: string;
+  name: string;
+  baseLife: number;
+  baseMana: number;
+  lifeRegen: number;
+  manaRegen: number;
+  baseArmor: number;
+  damageAffinities: Record<string, number>;
+}
+
+export class DamageNumber {
+  public active: boolean = false;
+  public x: number = 0;
+  public y: number = 0;
+  public amount: number = 0;
+  public lifeTime: number = 0;
+  public color: string = '#ffffff';
+}
+
+export class Monster {
+  public active: boolean = false;
+  public id: string = '';
+  public name: string = '';
+  public x: number = 0;
+  public y: number = 0;
+  public hp: number = 100;
+  public maxHp: number = 100;
+  public speed: number = 100;
+  public animPrefix: string = 'orc';
+  public state: 'Idle' | 'Walk' | 'Attack01' = 'Idle';
+  public animTimer: number = 0;
+  public facingLeft: boolean = false;
+  public attackCooldown: number = 0;
+  public hitFlash: number = 0;
+  public isMiniBoss: boolean = false;
+  public isBoss: boolean = false;
+  public scale: number = 1.0;
+}
+
+export class GameEngine {
+  private canvas: HTMLCanvasElement;
+  private ctx: CanvasRenderingContext2D;
+
+  private textures: Map<string, HTMLImageElement> = new Map();
+  public bloodlines: Bloodline[] = [];
+  public selectedBloodlineIndex: number = 0;
+
+  // Ornate Retro Dark Red UI Slices & Sheet
+  public uiSlices: Record<string, {
+    canvasRect: { x: number; y: number; w: number; h: number };
+    border: { left: number; top: number; right: number; bottom: number };
+  }> = {};
+  public ornateSheet: HTMLImageElement | null = null;
+
+  // Active Screen state
+  public activeView: 'game' | 'tree' | 'inventory' | 'ascendancy' | 'map' = 'game';
+  public vitalsTab: 'overview' | 'offense' | 'defense' = 'overview';
+
+  // Gameplay World Camera Zoom (Only affects gameplay arena, UI stays 1:1)
+  public cameraZoom: number = 1.0;
+  public readonly minCameraZoom: number = 0.5;
+  public readonly maxCameraZoom: number = 2.0;
+
+  public screenToWorldX(screenX: number): number {
+    return this.player.x + (screenX - this.canvas.width / 2) / this.cameraZoom;
+  }
+
+  public screenToWorldY(screenY: number): number {
+    return this.player.y + (screenY - this.canvas.height / 2) / this.cameraZoom;
+  }
+
+  // Current World Zone State
+  public currentZone: {
+    id: string;
+    name: string;
+    act: number;
+    type: 'town' | 'field' | 'dungeon' | 'boss';
+    levelReq: number;
+    isTown: boolean;
+  } = {
+    id: 'act1_stage1',
+    name: 'Oakhaven Town',
+    act: 1,
+    type: 'town',
+    levelReq: 1,
+    isTown: true
+  };
+
+  // Stage Progression and Mini-Boss / Clear State
+  public zoneKillCount: number = 0;
+  public zoneKillsRequired: number = 15;
+  public miniBossSpawned: boolean = false;
+  public isZoneCleared: boolean = false;
+  public victoryBannerTimer: number = 0;
+
+  public worldMap: WorldMapEngine = new WorldMapEngine();
+
+  // Classes & Ascendancies
+  public characterClasses: CharacterClass[] = [
+    {
+      id: 'warrior',
+      name: 'Warrior',
+      role: 'Melee / Frontline Tank',
+      baseLife: 350.0,
+      baseMana: 80.0,
+      lifeRegen: 4.5,
+      manaRegen: 1.5,
+      baseArmor: 70.0,
+      damageAffinities: { 'physical': 1.35, 'fire': 1.0, 'cold': 1.0, 'lightning': 0.9, 'chaos': 0.8 },
+      ascendancies: [
+        {
+          id: 'vanguard',
+          name: 'Vanguard',
+          title: 'Unstoppable Shield',
+          description: 'Fortifies armor, mitigates all incoming physical blows, and counters attackers.',
+          icon: '/textures/ascendancy/vanguard.png',
+          primaryElement: 'Physical',
+          bonusStats: { 'baseArmor': 50, 'max_life': 120, 'inc_physical_damage': 15 }
+        },
+        {
+          id: 'berserker',
+          name: 'Berserker',
+          title: 'Fury Unbound',
+          description: 'Unleashes devastating critical swings with explosive attack and movement speed.',
+          icon: '/textures/ascendancy/berserker.png',
+          primaryElement: 'Physical / Fire',
+          bonusStats: { 'damage': 35, 'move_speed': 25, 'inc_physical_damage': 30 }
+        },
+        {
+          id: 'juggernaut',
+          name: 'Juggernaut',
+          title: 'Colossus of Iron',
+          description: 'Unshakable titan with maximum health regeneration and element endurance.',
+          icon: '/textures/ascendancy/juggernaut.png',
+          primaryElement: 'Earth / Physical',
+          bonusStats: { 'max_life': 200, 'lifeRegen': 6.0, 'baseArmor': 60 }
+        }
+      ]
+    },
+    {
+      id: 'mage',
+      name: 'Mage',
+      role: 'Arcane & Elemental Specialist',
+      baseLife: 190.0,
+      baseMana: 240.0,
+      lifeRegen: 1.5,
+      manaRegen: 7.0,
+      baseArmor: 20.0,
+      damageAffinities: { 'physical': 0.8, 'fire': 1.4, 'cold': 1.4, 'lightning': 1.4, 'chaos': 1.1 },
+      ascendancies: [
+        {
+          id: 'pyromancer',
+          name: 'Pyromancer',
+          title: 'Lord of Conflagration',
+          description: 'Immolates legions of foes with scorched earth and penetrating fire spikes.',
+          icon: '/textures/ascendancy/pyromancer.png',
+          primaryElement: 'Fire',
+          bonusStats: { 'damage': 40, 'manaRegen': 4.0, 'inc_fire_damage': 35 }
+        },
+        {
+          id: 'cryomancer',
+          name: 'Cryomancer',
+          title: 'Frost Monarch',
+          description: 'Encases targets in permanent frost, shattering frozen enemies into ice fragments.',
+          icon: '/textures/ascendancy/cryomancer.png',
+          primaryElement: 'Cold',
+          bonusStats: { 'baseArmor': 30, 'maxMana': 100, 'inc_cold_damage': 30 }
+        },
+        {
+          id: 'stormcaller',
+          name: 'Stormcaller',
+          title: 'Thunder Sovereign',
+          description: 'Calls down cascading lightning strikes with massive critical shock waves.',
+          icon: '/textures/ascendancy/stormcaller.png',
+          primaryElement: 'Lightning',
+          bonusStats: { 'damage': 30, 'move_speed': 15, 'inc_lightning_damage': 35 }
+        }
+      ]
+    },
+    {
+      id: 'hunter',
+      name: 'Hunter',
+      role: 'Ranged Marksmanship & Traps',
+      baseLife: 240.0,
+      baseMana: 160.0,
+      lifeRegen: 2.8,
+      manaRegen: 3.5,
+      baseArmor: 40.0,
+      damageAffinities: { 'physical': 1.25, 'fire': 1.0, 'cold': 1.2, 'lightning': 1.0, 'chaos': 1.1 },
+      ascendancies: [
+        {
+          id: 'deadeye',
+          name: 'Deadeye',
+          title: 'Eagle of the Reaches',
+          description: 'Pinpoint accuracy with ricocheting arrows and incredible attack velocity.',
+          icon: '/textures/ascendancy/deadeye.png',
+          primaryElement: 'Physical / Wind',
+          bonusStats: { 'damage': 30, 'move_speed': 35, 'inc_physical_damage': 20 }
+        },
+        {
+          id: 'beastmaster',
+          name: 'Beastmaster',
+          title: 'Alpha of the Wild',
+          description: 'Commands companion beasts that charge into combat and protect their master.',
+          icon: '/textures/ascendancy/beastmaster.png',
+          primaryElement: 'Feral',
+          bonusStats: { 'max_life': 100, 'lifeRegen': 4.0, 'damage': 20 }
+        },
+        {
+          id: 'trapper',
+          name: 'Trapper',
+          title: 'Sapper Saboteur',
+          description: 'Litters the floor with explosive cluster traps that decimate approaching groups.',
+          icon: '/textures/ascendancy/trapper.png',
+          primaryElement: 'Elemental / Chaos',
+          bonusStats: { 'damage': 35, 'maxMana': 60, 'inc_elemental_damage': 25 }
+        }
+      ]
+    },
+    {
+      id: 'rogue',
+      name: 'Rogue',
+      role: 'Shadow Assassin & Poison',
+      baseLife: 220.0,
+      baseMana: 140.0,
+      lifeRegen: 2.5,
+      manaRegen: 3.0,
+      baseArmor: 35.0,
+      damageAffinities: { 'physical': 1.2, 'fire': 0.9, 'cold': 1.1, 'lightning': 1.0, 'chaos': 1.45 },
+      ascendancies: [
+        {
+          id: 'assassin',
+          name: 'Assassin',
+          title: 'Shadow Executioner',
+          description: 'Lethal ambushes with guaranteed critical strikes against vulnerable targets.',
+          icon: '/textures/ascendancy/assassin.png',
+          primaryElement: 'Chaos / Physical',
+          bonusStats: { 'damage': 45, 'move_speed': 25, 'inc_physical_damage': 25 }
+        },
+        {
+          id: 'trickster',
+          name: 'Trickster',
+          title: 'Ghostwalker',
+          description: 'Weaves ethereal evasions, regenerating mana and shield with every phantom step.',
+          icon: '/textures/ascendancy/trickster.png',
+          primaryElement: 'Chaos / Cold',
+          bonusStats: { 'baseArmor': 25, 'move_speed': 30, 'manaRegen': 5.0 }
+        },
+        {
+          id: 'bloodweaver',
+          name: 'Bloodweaver',
+          title: 'Crimson Siphon',
+          description: 'Consumes the lifeblood of targets, healing through vampiric life leach on hit.',
+          icon: '/textures/ascendancy/bloodweaver.png',
+          primaryElement: 'Blood / Physical',
+          bonusStats: { 'max_life': 150, 'lifeRegen': 7.0, 'damage': 25 }
+        }
+      ]
+    }
+  ];
+
+  public selectedClassIndex: number = 0; // Default: Warrior (Defined at character creation)
+  public selectedAscendancyIds: string[] = ['vanguard']; // Max 2 active ascendancies allowed
+
+  // Subsystems
+  public passiveTree: PassiveTree = new PassiveTree();
+  public inventory: (EquipmentItem | null)[] = [];
+  public equipment: {
+    helm: EquipmentItem | null;
+    amulet: EquipmentItem | null;
+    weapon: EquipmentItem | null;
+    chest: EquipmentItem | null;
+    shield: EquipmentItem | null;
+    gloves: EquipmentItem | null;
+    ring1: EquipmentItem | null;
+    ring2: EquipmentItem | null;
+    belt: EquipmentItem | null;
+    legs: EquipmentItem | null;
+    boots: EquipmentItem | null;
+  } = {
+    helm: null,
+    amulet: null,
+    weapon: null,
+    chest: null,
+    shield: null,
+    gloves: null,
+    ring1: null,
+    ring2: null,
+    belt: null,
+    legs: null,
+    boots: null
+  };
+
+  // Drag & Drop State
+  public draggedItem: { item: EquipmentItem; source: 'inventory' | 'equipment'; index?: number; slot?: string } | null = null;
+
+  // Context Menu State (Equip, Unequip, Use, Drop)
+  public contextMenu: {
+    visible: boolean;
+    x: number;
+    y: number;
+    item: EquipmentItem;
+    source: 'inventory' | 'equipment';
+    index?: number;
+    slot?: string;
+    options: { label: string; action: () => void }[];
+  } | null = null;
+
+  // Hovered item / node tooltip state
+  public hoveredItem: EquipmentItem | null = null;
+  public hoveredNode: PassiveNode | null = null;
+
+  // Hero Player State
+  public player = {
+    x: 480,
+    y: 270,
+    hp: 350,
+    maxHp: 350,
+    mana: 140,
+    maxMana: 140,
+    speed: 180,
+    facingLeft: false,
+    state: 'Idle' as 'Idle' | 'Walk' | 'Attack01',
+    animTimer: 0,
+    attackCooldown: 0,
+    gold: 350,
+    level: 42,
+    worldTier: 1,
+    autoCombat: false,
+    // Dynamic Combat & Defense stats (recalculated in real-time)
+    minDamage: 25,
+    maxDamage: 40,
+    incPhysDmg: 0,
+    incFireDmg: 0,
+    incColdDmg: 0,
+    incLightningDmg: 0,
+    incChaosDmg: 0,
+    attackSpeed: 1.25,
+    critChance: 5.0,
+    critMultiplier: 150.0,
+    totalArmor: 40,
+    physMitigation: 15.0,
+    blockChance: 0,
+    lifeRegen: 2.0,
+    manaRegen: 4.0,
+    resists: {
+      fire: 0,
+      cold: 0,
+      lightning: 0,
+      chaos: 0
+    }
+  };
+
+  public damageNumberPool: ObjectPool<DamageNumber>;
+  public monsterPool: ObjectPool<Monster>;
+
+  private lastTime: number = 0;
+  private keys: Set<string> = new Set();
+  private mouseX: number = 480;
+  private mouseY: number = 270;
+  private isMouseDown: boolean = false;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d')!;
+
+    this.damageNumberPool = new ObjectPool<DamageNumber>(128, () => new DamageNumber(), (d) => { d.active = true; d.lifeTime = 0; });
+    this.monsterPool = new ObjectPool<Monster>(48, () => new Monster(), (m) => { m.active = true; m.hitFlash = 0; m.attackCooldown = 0; });
+
+    // Inventory 30 slots
+    for (let i = 0; i < 30; i++) this.inventory.push(null);
+
+    this.setupInputs();
+  }
+
+  public async init() {
+    await ItemGenerator.load();
+    await this.passiveTree.load();
+    await this.worldMap.init();
+    await this.loadData();
+    await this.loadPackTextures();
+    await this.loadOrnateUI();
+
+    // Give player starting equipment & drops
+    this.equipment.weapon = ItemGenerator.generateDrop(1, 'Magic');
+    this.equipment.helm = ItemGenerator.generateDrop(1, 'Normal');
+    this.inventory[0] = ItemGenerator.generateDrop(1, 'Rare');
+    this.inventory[1] = ItemGenerator.generateDrop(1, 'Unique'); // Test Unique for Taint Forge!
+
+    // Start in peaceful town Oakhaven Town (Act 1)
+    this.travelToZone('act1_stage1');
+
+    this.recalculateStats();
+    this.lastTime = performance.now();
+    requestAnimationFrame(this.loop.bind(this));
+  }
+
+  public travelToZone(waypointId: string) {
+    const wp = this.worldMap.waypoints.get(waypointId);
+    if (!wp) return;
+
+    this.currentZone = {
+      id: wp.id,
+      name: wp.name,
+      act: wp.act,
+      type: wp.type,
+      levelReq: wp.levelReq,
+      isTown: wp.type === 'town'
+    };
+
+    this.worldMap.currentWaypointId = wp.id;
+    this.worldMap.selectedWaypointId = wp.id;
+
+    // Reset player position to safe center / entrance (1400x1400)
+    this.player.x = 700;
+    this.player.y = 700;
+
+    // Reset zone progression state
+    this.zoneKillCount = 0;
+    this.zoneKillsRequired = this.currentZone.type === 'boss' ? 0 : 15;
+    this.miniBossSpawned = false;
+    this.isZoneCleared = this.worldMap.clearedWaypoints.has(wp.id);
+    this.victoryBannerTimer = 0;
+
+    // Clear active monsters
+    for (let i = this.monsterPool.count - 1; i >= 0; i--) {
+      this.monsterPool.release(i);
+    }
+
+    // Only spawn monsters if NOT in a safe town
+    if (!this.currentZone.isTown) {
+      this.spawnMonsters();
+    }
+  }
+
+  public recalculateStats() {
+    const currentClass = this.characterClasses[this.selectedClassIndex] || this.characterClasses[0];
+
+    const passiveTotals = this.passiveTree.getTotalPassiveStats();
+
+    // Base attributes from Class
+    let baseMaxHp = currentClass.baseLife;
+    let baseMaxMana = currentClass.baseMana;
+    let baseSpeed = 180.0;
+    let bonusDamagePct = 0.0;
+    let baseMinDmg = 20.0;
+    let baseMaxDmg = 35.0;
+    let incFirePct = 0.0;
+    let incColdPct = 0.0;
+    let incLightningPct = 0.0;
+    let incChaosPct = 0.0;
+    let atkSpeed = 1.25;
+    let critChance = 5.0;
+    let critMulti = 150.0;
+    let totalArmor = currentClass.baseArmor || 40.0;
+    let blockChance = 0.0;
+    let lifeRegen = currentClass.lifeRegen || 2.0;
+    let manaRegen = currentClass.manaRegen || 4.0;
+    let resistFire = 0.0;
+    let resistCold = 0.0;
+    let resistLightning = 0.0;
+    let resistChaos = 0.0;
+
+    // Apply bonuses from up to 2 active Ascendancies
+    for (const ascId of this.selectedAscendancyIds) {
+      let asc: Ascendancy | undefined;
+      for (const cls of this.characterClasses) {
+        asc = cls.ascendancies.find(a => a.id === ascId);
+        if (asc) break;
+      }
+      if (asc && asc.bonusStats) {
+        for (const [k, v] of Object.entries(asc.bonusStats)) {
+          if (k === 'max_life' || k === 'flat_life') baseMaxHp += v;
+          if (k === 'maxMana') baseMaxMana += v;
+          if (k === 'move_speed') baseSpeed += v;
+          if (k === 'damage' || k === 'inc_physical_damage') bonusDamagePct += v;
+          if (k === 'baseArmor') totalArmor += v;
+          if (k === 'lifeRegen') lifeRegen += v;
+          if (k === 'manaRegen') manaRegen += v;
+          if (k === 'inc_fire_damage') incFirePct += v;
+          if (k === 'inc_cold_damage') incColdPct += v;
+          if (k === 'inc_lightning_damage') incLightningPct += v;
+          if (k === 'inc_chaos_damage') incChaosPct += v;
+          if (k === 'inc_elemental_damage') {
+            incFirePct += v;
+            incColdPct += v;
+            incLightningPct += v;
+          }
+        }
+      }
+    }
+
+    // Collect gear stats across all equipped slots
+    const gearList = Object.values(this.equipment);
+    for (const item of gearList) {
+      if (!item) continue;
+      const allAffixes = [...item.prefixes, ...item.suffixes];
+      for (const affix of allAffixes) {
+        const s = affix.stat.toLowerCase();
+        const v = affix.value;
+        if (s === 'max_life' || s === 'flat_life') baseMaxHp += v;
+        if (s === 'damage' || s === 'physical_damage_pct' || s === 'inc_phys') bonusDamagePct += v;
+        if (s === 'move_speed') baseSpeed += v;
+        if (s === 'armor' || s === 'flat_armor') totalArmor += v;
+        if (s === 'block' || s === 'block_chance') blockChance += v;
+        if (s === 'attack_speed') atkSpeed += v;
+        if (s === 'crit_chance') critChance += v;
+        if (s === 'crit_multi' || s === 'crit_multiplier') critMulti += v;
+        if (s === 'fire_damage' || s === 'inc_fire_damage') incFirePct += v;
+        if (s === 'cold_damage' || s === 'inc_cold_damage') incColdPct += v;
+        if (s === 'lightning_damage' || s === 'inc_lightning_damage') incLightningPct += v;
+        if (s === 'chaos_damage' || s === 'inc_chaos_damage') incChaosPct += v;
+        if (s === 'elemental_damage' || s === 'inc_elemental_damage') {
+          incFirePct += v;
+          incColdPct += v;
+          incLightningPct += v;
+        }
+        if (s === 'fire_resist') resistFire += v;
+        if (s === 'cold_resist') resistCold += v;
+        if (s === 'lightning_resist') resistLightning += v;
+        if (s === 'chaos_resist') resistChaos += v;
+        if (s === 'all_attributes') {
+          baseMaxHp += v * 2;
+          baseMaxMana += v * 2;
+          totalArmor += v;
+        }
+      }
+    }
+
+    // Apply passives from Constellations
+    if (passiveTotals['maxLife']) baseMaxHp += passiveTotals['maxLife'];
+    if (passiveTotals['flat_life']) baseMaxHp += passiveTotals['flat_life'];
+    if (passiveTotals['max_life_pct']) baseMaxHp *= (1.0 + passiveTotals['max_life_pct'] / 100.0);
+    if (passiveTotals['moreLife']) baseMaxHp *= (1.0 + passiveTotals['moreLife']);
+
+    if (passiveTotals['maxMana']) baseMaxMana += passiveTotals['maxMana'];
+    if (passiveTotals['manaMult']) baseMaxMana *= passiveTotals['manaMult'];
+
+    if (passiveTotals['armor']) totalArmor += passiveTotals['armor'];
+    if (passiveTotals['lifeRegen']) lifeRegen += passiveTotals['lifeRegen'];
+    if (passiveTotals['manaRegen']) manaRegen += passiveTotals['manaRegen'];
+    if (passiveTotals['blockChance']) blockChance += passiveTotals['blockChance'];
+    if (passiveTotals['moveSpeed']) baseSpeed += (baseSpeed * (passiveTotals['moveSpeed'] / 100.0));
+    if (passiveTotals['atkSpeed']) atkSpeed += (atkSpeed * passiveTotals['atkSpeed']);
+    if (passiveTotals['critChance']) critChance += passiveTotals['critChance'];
+    if (passiveTotals['spellCritMulti']) critMulti += (passiveTotals['spellCritMulti'] * 100.0);
+
+    // Physical damage
+    if (passiveTotals['incPhys']) bonusDamagePct += (passiveTotals['incPhys'] * 100.0);
+    if (passiveTotals['inc_physical_damage']) bonusDamagePct += passiveTotals['inc_physical_damage'];
+
+    // Elemental damage
+    if (passiveTotals['incFire']) incFirePct += (passiveTotals['incFire'] * 100.0);
+    if (passiveTotals['inc_fire_damage']) incFirePct += passiveTotals['inc_fire_damage'];
+    if (passiveTotals['moreFire']) incFirePct += (passiveTotals['moreFire'] * 100.0);
+
+    if (passiveTotals['incLightning']) incLightningPct += (passiveTotals['incLightning'] * 100.0);
+    if (passiveTotals['inc_lightning_damage']) incLightningPct += passiveTotals['inc_lightning_damage'];
+
+    if (passiveTotals['incCold']) incColdPct += (passiveTotals['incCold'] * 100.0);
+    if (passiveTotals['inc_cold_damage']) incColdPct += passiveTotals['inc_cold_damage'];
+
+    if (passiveTotals['inc_elemental_damage']) {
+      incFirePct += passiveTotals['inc_elemental_damage'];
+      incColdPct += passiveTotals['inc_elemental_damage'];
+      incLightningPct += passiveTotals['inc_elemental_damage'];
+    }
+
+    // Chaos & resistances
+    if (passiveTotals['incChaos']) incChaosPct += (passiveTotals['incChaos'] * 100.0);
+    if (passiveTotals['inc_chaos_damage']) incChaosPct += passiveTotals['inc_chaos_damage'];
+
+    if (passiveTotals['fireResist']) resistFire += passiveTotals['fireResist'];
+    if (passiveTotals['chaosResist']) resistChaos += passiveTotals['chaosResist'];
+
+    // Keystones special modifiers
+    if (passiveTotals['bloodMagic']) {
+      baseMaxMana = 0;
+    }
+    if (passiveTotals['maxLifeOverride']) {
+      baseMaxHp = passiveTotals['maxLifeOverride'];
+    }
+    if (passiveTotals['chaosImmune']) {
+      resistChaos = 100;
+    }
+
+
+    // Final computed stats
+    this.player.maxHp = Math.round(baseMaxHp);
+    this.player.hp = Math.min(this.player.hp, this.player.maxHp);
+    this.player.maxMana = Math.round(baseMaxMana);
+    this.player.mana = Math.min(this.player.mana, this.player.maxMana);
+    this.player.speed = baseSpeed;
+
+    const physMult = 1.0 + bonusDamagePct / 100.0;
+    this.player.minDamage = Math.round(baseMinDmg * physMult);
+    this.player.maxDamage = Math.round(baseMaxDmg * physMult);
+    this.player.incPhysDmg = Math.round(bonusDamagePct);
+    this.player.incFireDmg = Math.round(incFirePct);
+    this.player.incColdDmg = Math.round(incColdPct);
+    this.player.incLightningDmg = Math.round(incLightningPct);
+    this.player.incChaosDmg = Math.round(incChaosPct);
+    this.player.attackSpeed = parseFloat(atkSpeed.toFixed(2));
+    this.player.critChance = parseFloat(critChance.toFixed(1));
+    this.player.critMultiplier = Math.round(critMulti);
+    this.player.totalArmor = Math.round(totalArmor);
+    this.player.physMitigation = parseFloat(Math.min(75, totalArmor / (totalArmor + 200) * 100).toFixed(1));
+    this.player.blockChance = Math.min(75, Math.round(blockChance));
+    this.player.lifeRegen = parseFloat(lifeRegen.toFixed(1));
+    this.player.manaRegen = parseFloat(manaRegen.toFixed(1));
+    this.player.resists = {
+      fire: Math.min(75, Math.round(resistFire)),
+      cold: Math.min(75, Math.round(resistCold)),
+      lightning: Math.min(75, Math.round(resistLightning)),
+      chaos: Math.min(75, Math.round(resistChaos))
+    };
+  }
+
+  private async loadData() {
+    try {
+      const bRes = await fetch('/data/bloodlines.json');
+      this.bloodlines = await bRes.json();
+    } catch (e) {
+      console.error('Error loading game data', e);
+    }
+  }
+
+  private async loadPackTextures() {
+    const list = [
+      // Hero classes (Knight, Wizard, Archer, Swordsman)
+      ['warrior_idle', '/textures/hero/warrior_Idle.png'],
+      ['warrior_walk', '/textures/hero/warrior_Walk.png'],
+      ['warrior_attack', '/textures/hero/warrior_Attack01.png'],
+      ['mage_idle', '/textures/hero/mage_Idle.png'],
+      ['mage_walk', '/textures/hero/mage_Walk.png'],
+      ['mage_attack', '/textures/hero/mage_Attack01.png'],
+      ['hunter_idle', '/textures/hero/hunter_Idle.png'],
+      ['hunter_walk', '/textures/hero/hunter_Walk.png'],
+      ['hunter_attack', '/textures/hero/hunter_Attack01.png'],
+      ['rogue_idle', '/textures/hero/rogue_Idle.png'],
+      ['rogue_walk', '/textures/hero/rogue_Walk.png'],
+      ['rogue_attack', '/textures/hero/rogue_Attack01.png'],
+
+      // Fallback soldier
+      ['hero_idle', '/textures/hero/warrior_Idle.png'],
+      ['hero_walk', '/textures/hero/warrior_Walk.png'],
+      ['hero_attack', '/textures/hero/warrior_Attack01.png'],
+
+      // Monsters
+      ['orc_idle', '/textures/monsters/Orc_Idle.png'],
+      ['orc_walk', '/textures/monsters/Orc_Walk.png'],
+      ['orc_attack', '/textures/monsters/Orc_Attack01.png'],
+      ['demon_idle', '/textures/monsters/Demon_A_Idle.png'],
+      ['demon_walk', '/textures/monsters/Demon_A_Walk.png'],
+      ['demon_attack', '/textures/monsters/Demon_A_Attack01.png'],
+      ['skeleton_idle', '/textures/monsters/skeleton_Idle.png'],
+      ['skeleton_walk', '/textures/monsters/skeleton_Walk.png'],
+      ['skeleton_attack', '/textures/monsters/skeleton_Attack01.png'],
+      ['slime_idle', '/textures/monsters/slime_Idle.png'],
+      ['slime_walk', '/textures/monsters/slime_Walk.png'],
+      ['slime_attack', '/textures/monsters/slime_Attack01.png'],
+      ['werewolf_idle', '/textures/monsters/werewolf_Idle.png'],
+      ['werewolf_walk', '/textures/monsters/werewolf_Walk.png'],
+      ['werewolf_attack', '/textures/monsters/werewolf_Attack01.png'],
+      ['armored_orc_idle', '/textures/monsters/armored_orc_Idle.png'],
+      ['armored_orc_walk', '/textures/monsters/armored_orc_Walk.png'],
+      ['armored_orc_attack', '/textures/monsters/armored_orc_Attack01.png'],
+
+      ['env_floor', '/textures/environment/floor.png'],
+      ['env_wall', '/textures/environment/wall.png'],
+      // Action icons
+      ['icon_auto_on', '/textures/icons/actions/auto_combat_on.png'],
+      ['icon_auto_off', '/textures/icons/actions/auto_combat_off.png'],
+      ['icon_bag', '/textures/icons/actions/bag.png'],
+      ['icon_tree', '/textures/icons/actions/passive_tree.png'],
+      // Consumables & Currency
+      ['icon_potion_hp', '/textures/icons/consumables/potion_health.png'],
+      ['icon_potion_mana', '/textures/icons/consumables/potion_mana.png'],
+      ['icon_gold', '/textures/icons/currency/gold_coin.png']
+    ];
+
+    const promises = list.map(([key, src]) => {
+      return new Promise<void>((resolve) => {
+        const img = new Image();
+        img.src = src;
+        img.onload = () => { this.textures.set(key, img); resolve(); };
+        img.onerror = () => resolve();
+      });
+    });
+    await Promise.all(promises);
+  }
+
+  private async loadOrnateUI() {
+    try {
+      const res = await fetch('/textures/ui/ornate/slices.json');
+      this.uiSlices = await res.json();
+      this.ornateSheet = new Image();
+      this.ornateSheet.src = '/textures/ui/ornate/DarkRedUISheet.png';
+      await new Promise<void>((resolve) => {
+        if (!this.ornateSheet) return resolve();
+        if (this.ornateSheet.complete) return resolve();
+        this.ornateSheet.onload = () => resolve();
+        this.ornateSheet.onerror = () => resolve();
+      });
+    } catch (e) {
+      console.error('Failed to load Ornate UI', e);
+    }
+  }
+
+  public draw9Slice(sliceName: string, dx: number, dy: number, dw: number, dh: number) {
+    if (!this.ornateSheet || !this.ornateSheet.complete) return;
+    const s = this.uiSlices[sliceName];
+    if (!s) return;
+
+    const sx = s.canvasRect.x;
+    const sy = s.canvasRect.y;
+    const sw = s.canvasRect.w;
+    const sh = s.canvasRect.h;
+
+    const bL = s.border.left;
+    const bT = s.border.top;
+    const bR = s.border.right;
+    const bB = s.border.bottom;
+
+    const cW = sw - bL - bR;
+    const cH = sh - bT - bB;
+    const targetCW = Math.max(0, dw - bL - bR);
+    const targetCH = Math.max(0, dh - bT - bB);
+
+    // 4 corners
+    this.ctx.drawImage(this.ornateSheet, sx, sy, bL, bT, dx, dy, bL, bT);
+    this.ctx.drawImage(this.ornateSheet, sx + sw - bR, sy, bR, bT, dx + dw - bR, dy, bR, bT);
+    this.ctx.drawImage(this.ornateSheet, sx, sy + sh - bB, bL, bB, dx, dy + dh - bB, bL, bB);
+    this.ctx.drawImage(this.ornateSheet, sx + sw - bR, sy + sh - bB, bR, bB, dx + dw - bR, dy + dh - bB, bR, bB);
+
+    // Edges
+    if (targetCW > 0) {
+      this.ctx.drawImage(this.ornateSheet, sx + bL, sy, cW, bT, dx + bL, dy, targetCW, bT);
+      this.ctx.drawImage(this.ornateSheet, sx + bL, sy + sh - bB, cW, bB, dx + bL, dy + dh - bB, targetCW, bB);
+    }
+    if (targetCH > 0) {
+      this.ctx.drawImage(this.ornateSheet, sx, sy + bT, bL, cH, dx, dy + bT, bL, targetCH);
+      this.ctx.drawImage(this.ornateSheet, sx + sw - bR, sy + bT, bR, cH, dx + dw - bR, dy + bT, bR, targetCH);
+    }
+
+    // Center fill
+    if (targetCW > 0 && targetCH > 0) {
+      this.ctx.drawImage(this.ornateSheet, sx + bL, sy + bT, cW, cH, dx + bL, dy + bT, targetCW, targetCH);
+    }
+  }
+
+  public draw3SliceHorizontal(sliceName: string, dx: number, dy: number, dw: number, dh: number) {
+    if (!this.ornateSheet || !this.ornateSheet.complete) return;
+    const s = this.uiSlices[sliceName];
+    if (!s) return;
+
+    const sx = s.canvasRect.x;
+    const sy = s.canvasRect.y;
+    const sw = s.canvasRect.w;
+    const sh = s.canvasRect.h;
+
+    const bL = s.border.left;
+    const bR = s.border.right;
+
+    const cW = sw - bL - bR;
+    const targetCW = Math.max(0, dw - bL - bR);
+
+    // Left cap
+    this.ctx.drawImage(this.ornateSheet, sx, sy, bL, sh, dx, dy, bL, dh);
+    // Center tiled/stretched
+    if (targetCW > 0) {
+      this.ctx.drawImage(this.ornateSheet, sx + bL, sy, cW, sh, dx + bL, dy, targetCW, dh);
+    }
+    // Right cap
+    this.ctx.drawImage(this.ornateSheet, sx + sw - bR, sy, bR, sh, dx + dw - bR, dy, bR, dh);
+  }
+
+  public drawOrnateSprite(sliceName: string, dx: number, dy: number, dw?: number, dh?: number) {
+    if (!this.ornateSheet || !this.ornateSheet.complete) return;
+    const s = this.uiSlices[sliceName];
+    if (!s) return;
+    const targetW = dw || s.canvasRect.w;
+    const targetH = dh || s.canvasRect.h;
+    this.ctx.drawImage(this.ornateSheet, s.canvasRect.x, s.canvasRect.y, s.canvasRect.w, s.canvasRect.h, dx, dy, targetW, targetH);
+  }
+
+  public getTexture(pathOrKey: string): HTMLImageElement | undefined {
+    let tex = this.textures.get(pathOrKey);
+    if (!tex && pathOrKey.startsWith('/')) {
+      tex = new Image();
+      tex.src = pathOrKey;
+      this.textures.set(pathOrKey, tex);
+    }
+    return tex;
+  }
+
+  private setupInputs() {
+    window.addEventListener('keydown', (e) => {
+      this.keys.add(e.code);
+      if (e.code === 'Digit0') this.player.autoCombat = !this.player.autoCombat;
+      if (e.code === 'KeyQ') this.player.hp = Math.min(this.player.maxHp, this.player.hp + 80);
+      if (e.code === 'KeyE') this.player.mana = Math.min(this.player.maxMana, this.player.mana + 50);
+      if (e.code === 'KeyP') this.activeView = this.activeView === 'tree' ? 'game' : 'tree';
+      if (e.code === 'KeyI') this.activeView = this.activeView === 'inventory' ? 'game' : 'inventory';
+      if (e.code === 'KeyM') this.activeView = this.activeView === 'map' ? 'game' : 'map';
+      if (e.code === 'Escape') this.activeView = 'game';
+    });
+
+    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+
+    this.canvas.addEventListener('mousemove', (e) => {
+      const rect = this.canvas.getBoundingClientRect();
+      const prevX = this.mouseX;
+      const prevY = this.mouseY;
+      this.mouseX = (e.clientX - rect.left) * (this.canvas.width / rect.width);
+      this.mouseY = (e.clientY - rect.top) * (this.canvas.height / rect.height);
+
+      if (this.activeView === 'tree' && this.isMouseDown) {
+        this.passiveTree.panX += this.mouseX - prevX;
+        this.passiveTree.panY += this.mouseY - prevY;
+      }
+    });
+
+    // Right click prevention and context menu trigger
+    this.canvas.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (this.activeView === 'tree') {
+        const node = this.passiveTree.getNodeAt(this.mouseX, this.mouseY, this.canvas.width, this.canvas.height);
+        if (node && this.passiveTree.deallocate(node.id)) {
+          this.recalculateStats();
+        }
+      } else if (this.activeView === 'inventory') {
+        this.openContextMenuAt(this.mouseX, this.mouseY);
+      }
+    });
+
+    this.canvas.addEventListener('mousedown', (e) => {
+      this.isMouseDown = true;
+
+      // Close context menu if clicking outside or handle option click
+      if (this.contextMenu && this.contextMenu.visible) {
+        if (this.handleContextMenuClick(this.mouseX, this.mouseY)) {
+          return;
+        }
+        this.contextMenu = null;
+      }
+
+      // Check Top Header Navigation Tabs (COMBAT / TOWN, MAP, ASCENDANCY)
+      if (this.mouseY >= 14 && this.mouseY <= 56) {
+        const midX = Math.floor(this.canvas.width / 2);
+        const tabW = 150;
+        const tabGap = 16;
+        if (this.activeView === 'inventory' || this.activeView === 'tree') {
+          if (this.mouseX >= midX - 75 && this.mouseX <= midX + 75) {
+            this.activeView = 'game';
+            return;
+          }
+        } else {
+          const t1X = midX - tabW - tabW / 2 - tabGap;
+          const t2X = midX - tabW / 2;
+          const t3X = midX + tabW / 2 + tabGap;
+          if (this.mouseX >= t1X && this.mouseX <= t1X + tabW) {
+            this.activeView = 'game';
+            return;
+          } else if (this.mouseX >= t2X && this.mouseX <= t2X + tabW) {
+            this.activeView = this.activeView === 'map' ? 'game' : 'map';
+            return;
+          } else if (this.mouseX >= t3X && this.mouseX <= t3X + tabW) {
+            this.activeView = this.activeView === 'ascendancy' ? 'game' : 'ascendancy';
+            return;
+          }
+        }
+      }
+
+      // Check clicks when inside World Map view
+      if (this.activeView === 'map') {
+        // 1. Act switcher buttons (< and >) in top header
+        if (this.worldMap.handleHeaderClick(this.mouseX, this.mouseY, this.canvas.width)) {
+          return;
+        }
+
+        // 2. Click on Waypoint to travel
+        const wp = this.worldMap.getWaypointAt(this.mouseX, this.mouseY);
+        if (wp) {
+          if (wp.status === 'locked') {
+            console.log(`Waypoint ${wp.name} is locked.`);
+            return;
+          }
+          this.travelToZone(wp.id);
+          this.activeView = 'game'; // Return to combat/town view in the chosen zone
+          return;
+        }
+      }
+
+      // Check clicks on Vertical Class Selector Buttons in gameplay view
+      if (this.activeView === 'game') {
+        const vPanelX = 16;
+        const vPanelY = 68;
+        const vPanelH = 92;
+        const classBtnStartX = vPanelX;
+        const classBtnStartY = vPanelY + vPanelH + 12;
+        const classBtnW = 160;
+        const classBtnH = 36;
+        const classBtnGap = 8;
+
+        for (let c = 0; c < this.characterClasses.length; c++) {
+          const by = classBtnStartY + c * (classBtnH + classBtnGap);
+          if (this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + classBtnW && this.mouseY >= by && this.mouseY <= by + classBtnH) {
+            this.selectedClassIndex = c;
+            this.recalculateStats();
+            return;
+          }
+        }
+
+        // Check clicks on Zoom Buttons (+ and -) below class buttons
+        const zoomBtnStartY = classBtnStartY + this.characterClasses.length * (classBtnH + classBtnGap) + 8;
+        const zoomBtnW = 160;
+        const zoomBtnH = 34;
+        const zoomBtnGap = 6;
+
+        // Click + ZOOM IN
+        if (this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + zoomBtnW && this.mouseY >= zoomBtnStartY && this.mouseY <= zoomBtnStartY + zoomBtnH) {
+          this.cameraZoom = Math.min(this.maxCameraZoom, parseFloat((this.cameraZoom + 0.1).toFixed(2)));
+          return;
+        }
+
+        // Click - ZOOM OUT
+        const minusY = zoomBtnStartY + zoomBtnH + zoomBtnGap;
+        if (this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + zoomBtnW && this.mouseY >= minusY && this.mouseY <= minusY + zoomBtnH) {
+          this.cameraZoom = Math.max(this.minCameraZoom, parseFloat((this.cameraZoom - 0.1).toFixed(2)));
+          return;
+        }
+      }
+
+      // Check click on bottom action bar elements
+      // 1. Potions (Bottom-Left upper row)
+      const potionSlotW = 38;
+      const potionSlotH = 34;
+      const potionY = this.canvas.height - 84;
+      const potionStartX = 24;
+      const potionSpacing = 8;
+      for (let i = 0; i < 2; i++) {
+        const px = potionStartX + i * (potionSlotW + potionSpacing);
+        if (this.mouseX >= px && this.mouseX <= px + potionSlotW && this.mouseY >= potionY && this.mouseY <= potionY + potionSlotH) {
+          if (i === 0) this.player.hp = Math.min(this.player.maxHp, this.player.hp + 80);
+          if (i === 1) this.player.mana = Math.min(this.player.maxMana, this.player.mana + 50);
+          return;
+        }
+      }
+
+      // 2. Class Skill Slots (Bottom-Left lower row: 1, 2, 3, 4)
+      const skillSlotSize = 40;
+      const skillY = this.canvas.height - 46;
+      const skillStartX = 24;
+      const skillSpacing = 8;
+      for (let i = 0; i < 4; i++) {
+        const sx = skillStartX + i * (skillSlotSize + skillSpacing);
+        if (this.mouseX >= sx && this.mouseX <= sx + skillSlotSize && this.mouseY >= skillY && this.mouseY <= skillY + skillSlotSize) {
+          // Placeholder for skill casting
+          return;
+        }
+      }
+
+      // 3. Utility Hotbar (Bottom-Right: AUTO [0], TREE [P], BAG [I])
+      const utilSlotSize = 40;
+      const utilY = this.canvas.height - 46;
+      const utilSpacing = 8;
+      const utilStartX = this.canvas.width - (3 * utilSlotSize + 2 * utilSpacing) - 24;
+      for (let i = 0; i < 3; i++) {
+        const ux = utilStartX + i * (utilSlotSize + utilSpacing);
+        if (this.mouseX >= ux && this.mouseX <= ux + utilSlotSize && this.mouseY >= utilY && this.mouseY <= utilY + utilSlotSize) {
+          if (i === 0) this.player.autoCombat = !this.player.autoCombat;
+          if (i === 1) this.activeView = this.activeView === 'tree' ? 'game' : 'tree';
+          if (i === 2) this.activeView = this.activeView === 'inventory' ? 'game' : 'inventory';
+          return;
+        }
+      }
+
+      if (this.activeView === 'tree') {
+        if (e.button === 0) {
+          // Check RESET POINTS button click (width - 180, y: 74, w: 160, h: 36)
+          const resetBtnX = this.canvas.width - 180;
+          const resetBtnY = 74;
+          const resetBtnW = 160;
+          const resetBtnH = 36;
+          if (this.mouseX >= resetBtnX && this.mouseX <= resetBtnX + resetBtnW && this.mouseY >= resetBtnY && this.mouseY <= resetBtnY + resetBtnH) {
+            this.passiveTree.resetTree();
+            this.recalculateStats();
+            return;
+          }
+
+          const node = this.passiveTree.getNodeAt(this.mouseX, this.mouseY, this.canvas.width, this.canvas.height);
+          if (node && this.passiveTree.allocate(node.id)) {
+            this.recalculateStats();
+          }
+        } else if (e.button === 2) {
+          const node = this.passiveTree.getNodeAt(this.mouseX, this.mouseY, this.canvas.width, this.canvas.height);
+          if (node && this.passiveTree.deallocate(node.id)) {
+            this.recalculateStats();
+          }
+        }
+      } else if (this.activeView === 'ascendancy') {
+        if (e.button === 0) {
+          this.handleAscendancyMouseDown();
+        }
+      } else if (this.activeView === 'inventory') {
+        if (e.button === 0) {
+          this.handleInventoryMouseDown();
+        }
+      } else {
+        this.triggerAttack();
+      }
+    });
+
+    window.addEventListener('mouseup', () => {
+      this.isMouseDown = false;
+      if (this.draggedItem) {
+        this.handleInventoryMouseUp();
+      }
+    });
+
+    this.canvas.addEventListener('wheel', (e) => {
+      if (this.activeView === 'tree') {
+        e.preventDefault();
+        const zoomFactor = e.deltaY < 0 ? 1.1 : 0.9;
+        const newZoom = Math.max(this.passiveTree.minZoom, Math.min(this.passiveTree.maxZoom, this.passiveTree.zoom * zoomFactor));
+
+        // Zoom towards mouse pointer
+        const worldX = (this.mouseX - this.canvas.width / 2 - this.passiveTree.panX) / this.passiveTree.zoom;
+        const worldY = (this.mouseY - this.canvas.height / 2 - this.passiveTree.panY) / this.passiveTree.zoom;
+
+        this.passiveTree.zoom = newZoom;
+        this.passiveTree.panX = this.mouseX - this.canvas.width / 2 - worldX * newZoom;
+        this.passiveTree.panY = this.mouseY - this.canvas.height / 2 - worldY * newZoom;
+      } else if (this.activeView === 'game') {
+        e.preventDefault();
+        const zoomStep = e.deltaY < 0 ? 0.1 : -0.1;
+        this.cameraZoom = Math.max(this.minCameraZoom, Math.min(this.maxCameraZoom, parseFloat((this.cameraZoom + zoomStep).toFixed(2))));
+      }
+    }, { passive: false });
+  }
+
+  private handleContextMenuClick(x: number, y: number): boolean {
+    if (!this.contextMenu) return false;
+    const optW = 120;
+    const optH = 24;
+    for (let i = 0; i < this.contextMenu.options.length; i++) {
+      const oy = this.contextMenu.y + 26 + i * optH;
+      if (x >= this.contextMenu.x && x <= this.contextMenu.x + optW && y >= oy && y <= oy + optH) {
+        this.contextMenu.options[i].action();
+        this.contextMenu = null;
+        this.recalculateStats();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private openContextMenuAt(x: number, y: number) {
+    // 1. Check Equipped Slots (New Ornate Paperdoll coordinates)
+    const eqSlots: { slot: keyof GameEngine['equipment']; x: number; y: number }[] = [
+      { slot: 'helm', x: 440, y: 140 },
+      { slot: 'amulet', x: 500, y: 140 },
+      { slot: 'weapon', x: 380, y: 198 },
+      { slot: 'chest', x: 440, y: 198 },
+      { slot: 'shield', x: 500, y: 198 },
+      { slot: 'gloves', x: 380, y: 256 },
+      { slot: 'belt', x: 440, y: 256 },
+      { slot: 'ring1', x: 500, y: 256 },
+      { slot: 'legs', x: 440, y: 314 },
+      { slot: 'ring2', x: 500, y: 314 },
+      { slot: 'boots', x: 440, y: 372 }
+    ];
+
+    for (const eq of eqSlots) {
+      if (x >= eq.x && x <= eq.x + 48 && y >= eq.y && y <= eq.y + 48) {
+        const item = this.equipment[eq.slot];
+        if (item) {
+          this.contextMenu = {
+            visible: true,
+            x: Math.min(x, this.canvas.width - 140),
+            y: Math.min(y, this.canvas.height - 110),
+            item,
+            source: 'equipment',
+            slot: eq.slot,
+            options: [
+              {
+                label: 'Unequip',
+                action: () => {
+                  const emptyIdx = this.inventory.findIndex(s => s === null);
+                  if (emptyIdx !== -1) {
+                    this.inventory[emptyIdx] = this.equipment[eq.slot];
+                    this.equipment[eq.slot] = null;
+                    this.recalculateStats();
+                  }
+                }
+              }
+            ]
+          };
+          return;
+        }
+      }
+    }
+
+    // 2. Check Inventory Grid (5x4 = 20 slots)
+    const gridStartX = 585;
+    const gridStartY = 160;
+    const slotSize = 44;
+    const gap = 8;
+
+    for (let i = 0; i < 20; i++) {
+      const col = i % 5;
+      const row = Math.floor(i / 5);
+      const sx = gridStartX + col * (slotSize + gap);
+      const sy = gridStartY + row * (slotSize + gap);
+
+      if (x >= sx && x <= sx + slotSize && y >= sy && y <= sy + slotSize) {
+        const item = this.inventory[i];
+        if (item) {
+          const isPotion = item.slot === 'potion';
+          const options: { label: string; action: () => void }[] = [];
+
+          if (isPotion) {
+            options.push({
+              label: 'Use',
+              action: () => {
+                if (item.baseId === 'potion_life') {
+                  this.player.hp = Math.min(this.player.maxHp, this.player.hp + 120);
+                } else if (item.baseId === 'potion_mana') {
+                  this.player.mana = Math.min(this.player.maxMana, this.player.mana + 75);
+                } else {
+                  this.player.hp = Math.min(this.player.maxHp, this.player.hp + 50);
+                }
+                this.inventory[i] = null;
+              }
+            });
+          } else {
+            options.push({
+              label: 'Equip',
+              action: () => {
+                if (item.slot === 'ring') {
+                  const targetSlot = !this.equipment.ring1 ? 'ring1' : (!this.equipment.ring2 ? 'ring2' : 'ring1');
+                  const current = this.equipment[targetSlot];
+                  this.equipment[targetSlot] = item;
+                  this.inventory[i] = current;
+                  this.recalculateStats();
+                } else {
+                  const eqKey = item.slot as keyof GameEngine['equipment'];
+                  if (eqKey in this.equipment) {
+                    const current = this.equipment[eqKey];
+                    this.equipment[eqKey] = item;
+                    this.inventory[i] = current;
+                    this.recalculateStats();
+                  }
+                }
+              }
+            });
+          }
+
+          options.push({
+            label: 'Drop',
+            action: () => {
+              this.inventory[i] = null;
+            }
+          });
+
+          this.contextMenu = {
+            visible: true,
+            x: Math.min(x, this.canvas.width - 140),
+            y: Math.min(y, this.canvas.height - 110),
+            item,
+            source: 'inventory',
+            index: i,
+            options
+          };
+          return;
+        }
+      }
+    }
+  }
+
+  private handleInventoryMouseDown() {
+    // Check [X] close button
+    if (this.mouseX >= 900 && this.mouseX <= 928 && this.mouseY >= 82 && this.mouseY <= 110) {
+      this.activeView = 'game';
+      return;
+    }
+
+    // Check Vitals Tabs (Overview, Offense, Defense)
+    if (this.mouseY >= 244 && this.mouseY <= 272) {
+      if (this.mouseX >= 38 && this.mouseX <= 122) {
+        this.vitalsTab = 'overview';
+        return;
+      } else if (this.mouseX >= 128 && this.mouseX <= 212) {
+        this.vitalsTab = 'offense';
+        return;
+      } else if (this.mouseX >= 218 && this.mouseX <= 302) {
+        this.vitalsTab = 'defense';
+        return;
+      }
+    }
+
+    // Check Equipped slots drag start
+    const eqSlots: { slot: keyof GameEngine['equipment']; x: number; y: number }[] = [
+      { slot: 'helm', x: 440, y: 140 },
+      { slot: 'amulet', x: 500, y: 140 },
+      { slot: 'weapon', x: 380, y: 198 },
+      { slot: 'chest', x: 440, y: 198 },
+      { slot: 'shield', x: 500, y: 198 },
+      { slot: 'gloves', x: 380, y: 256 },
+      { slot: 'belt', x: 440, y: 256 },
+      { slot: 'ring1', x: 500, y: 256 },
+      { slot: 'legs', x: 440, y: 314 },
+      { slot: 'ring2', x: 500, y: 314 },
+      { slot: 'boots', x: 440, y: 372 }
+    ];
+
+    for (const eq of eqSlots) {
+      if (this.mouseX >= eq.x && this.mouseX <= eq.x + 48 && this.mouseY >= eq.y && this.mouseY <= eq.y + 48) {
+        const item = this.equipment[eq.slot];
+        if (item) {
+          this.draggedItem = { item, source: 'equipment', slot: eq.slot };
+        }
+        return;
+      }
+    }
+
+    // Check Inventory Grid drag start
+    const gridStartX = 585;
+    const gridStartY = 160;
+    const slotSize = 44;
+    const gap = 8;
+
+    for (let i = 0; i < 20; i++) {
+      const col = i % 5;
+      const row = Math.floor(i / 5);
+      const sx = gridStartX + col * (slotSize + gap);
+      const sy = gridStartY + row * (slotSize + gap);
+
+      if (this.mouseX >= sx && this.mouseX <= sx + slotSize && this.mouseY >= sy && this.mouseY <= sy + slotSize) {
+        const item = this.inventory[i];
+        if (item) {
+          this.draggedItem = { item, source: 'inventory', index: i };
+        }
+        return;
+      }
+    }
+
+    // Sort Bag Button
+    if (this.mouseX >= 585 && this.mouseX <= 840 && this.mouseY >= 440 && this.mouseY <= 478) {
+      const existing = this.inventory.filter((item): item is EquipmentItem => item !== null);
+      existing.sort((a, b) => {
+        const order: Record<string, number> = { 'Unique': 0, 'Rare': 1, 'Magic': 2, 'Normal': 3 };
+        return (order[a.rarity] ?? 99) - (order[b.rarity] ?? 99);
+      });
+      for (let i = 0; i < this.inventory.length; i++) {
+        this.inventory[i] = existing[i] || null;
+      }
+    }
+  }
+
+  private handleInventoryMouseUp() {
+    if (!this.draggedItem) return;
+    const dragged = this.draggedItem;
+    this.draggedItem = null;
+
+    // Check target Equipped Slots drop
+    const eqSlots: { slot: keyof GameEngine['equipment']; x: number; y: number }[] = [
+      { slot: 'helm', x: 440, y: 140 },
+      { slot: 'amulet', x: 500, y: 140 },
+      { slot: 'weapon', x: 380, y: 198 },
+      { slot: 'chest', x: 440, y: 198 },
+      { slot: 'shield', x: 500, y: 198 },
+      { slot: 'gloves', x: 380, y: 256 },
+      { slot: 'belt', x: 440, y: 256 },
+      { slot: 'ring1', x: 500, y: 256 },
+      { slot: 'legs', x: 440, y: 314 },
+      { slot: 'ring2', x: 500, y: 314 },
+      { slot: 'boots', x: 440, y: 372 }
+    ];
+
+    for (const eq of eqSlots) {
+      if (this.mouseX >= eq.x && this.mouseX <= eq.x + 48 && this.mouseY >= eq.y && this.mouseY <= eq.y + 48) {
+        const isRingMatch = dragged.item.slot === 'ring' && (eq.slot === 'ring1' || eq.slot === 'ring2');
+        if (dragged.item.slot === eq.slot || isRingMatch) {
+          // Valid slot! Swap
+          if (dragged.source === 'inventory' && dragged.index !== undefined) {
+            const currentEquipped = this.equipment[eq.slot];
+            this.equipment[eq.slot] = dragged.item;
+            this.inventory[dragged.index] = currentEquipped;
+            this.recalculateStats();
+          }
+        }
+        return;
+      }
+    }
+
+    // Check target Inventory Grid drop
+    const gridStartX = 585;
+    const gridStartY = 160;
+    const slotSize = 44;
+    const gap = 8;
+
+    for (let i = 0; i < 20; i++) {
+      const col = i % 5;
+      const row = Math.floor(i / 5);
+      const sx = gridStartX + col * (slotSize + gap);
+      const sy = gridStartY + row * (slotSize + gap);
+
+      if (this.mouseX >= sx && this.mouseX <= sx + slotSize && this.mouseY >= sy && this.mouseY <= sy + slotSize) {
+        if (dragged.source === 'inventory' && dragged.index !== undefined) {
+          const target = this.inventory[i];
+          this.inventory[i] = dragged.item;
+          this.inventory[dragged.index] = target;
+        } else if (dragged.source === 'equipment' && dragged.slot) {
+          const target = this.inventory[i];
+          const eqKey = dragged.slot as keyof GameEngine['equipment'];
+          if (!target || target.slot === dragged.slot) {
+            this.inventory[i] = dragged.item;
+            this.equipment[eqKey] = target;
+            this.recalculateStats();
+          }
+        }
+        return;
+      }
+    }
+  }
+
+  private spawnMonsters() {
+    const monsterTypes = [
+      { id: 'skeleton', name: 'Skeleton Warrior', prefix: 'skeleton', hp: 160, speed: 100 },
+      { id: 'slime', name: 'Toxic Slime', prefix: 'slime', hp: 120, speed: 70 },
+      { id: 'werewolf', name: 'Feral Werewolf', prefix: 'werewolf', hp: 260, speed: 140 },
+      { id: 'armored_orc', name: 'Armored Orc', prefix: 'armored_orc', hp: 320, speed: 85 },
+      { id: 'demon', name: 'Blood Demon', prefix: 'demon', hp: 200, speed: 110 },
+      { id: 'orc', name: 'Orc Berserker', prefix: 'orc', hp: 220, speed: 90 },
+    ];
+
+    // If this is a dedicated Boss Zone, spawn the act boss immediately
+    if (this.currentZone.type === 'boss') {
+      this.spawnMiniBoss(true);
+      // Spawn a few minions around
+      for (let i = 0; i < 8; i++) {
+        const m = this.monsterPool.get();
+        const type = monsterTypes[i % monsterTypes.length];
+        m.id = type.id;
+        m.name = type.name;
+        m.animPrefix = type.prefix;
+        m.hp = type.hp;
+        m.maxHp = type.hp;
+        m.speed = type.speed;
+        m.scale = 1.0;
+        m.isMiniBoss = false;
+        m.isBoss = false;
+        m.x = 200 + Math.random() * 1000;
+        m.y = 200 + Math.random() * 1000;
+      }
+      return;
+    }
+
+    // Normal field / dungeon zone: spawn 18 normal mobs
+    for (let i = 0; i < 18; i++) {
+      const m = this.monsterPool.get();
+      const type = monsterTypes[i % monsterTypes.length];
+      m.id = type.id;
+      m.name = type.name;
+      m.animPrefix = type.prefix;
+      m.hp = type.hp;
+      m.maxHp = type.hp;
+      m.speed = type.speed;
+      m.scale = 1.0;
+      m.isMiniBoss = false;
+      m.isBoss = false;
+      m.x = 120 + Math.random() * 1160;
+      m.y = 120 + Math.random() * 1160;
+    }
+  }
+
+  private spawnMiniBoss(isMajorBoss: boolean = false) {
+    this.miniBossSpawned = true;
+    const m = this.monsterPool.get();
+
+    if (isMajorBoss) {
+      m.id = 'act_boss';
+      m.name = `${this.currentZone.name} Overlord`;
+      m.animPrefix = 'demon';
+      m.hp = 1800;
+      m.maxHp = 1800;
+      m.speed = 115;
+      m.scale = 1.8;
+      m.isBoss = true;
+      m.isMiniBoss = true;
+    } else {
+      const bossArchetypes = [
+        { name: 'Gorefang the Behemoth', prefix: 'werewolf', hp: 750, speed: 120 },
+        { name: 'Ironcrusher Warlord', prefix: 'armored_orc', hp: 900, speed: 85 },
+        { name: 'Malakor Voidstalker', prefix: 'demon', hp: 800, speed: 110 }
+      ];
+      const selected = bossArchetypes[Math.floor(Math.random() * bossArchetypes.length)];
+      m.id = 'mini_boss';
+      m.name = selected.name;
+      m.animPrefix = selected.prefix;
+      m.hp = selected.hp;
+      m.maxHp = selected.hp;
+      m.speed = selected.speed;
+      m.scale = 2.0; // 2x sprite scale for mini-boss
+      m.isMiniBoss = true;
+      m.isBoss = false;
+    }
+
+    // Spawn near the upper side of the player
+    m.x = Math.max(140, Math.min(1260, this.player.x + (Math.random() > 0.5 ? 250 : -250)));
+    m.y = Math.max(140, Math.min(1260, this.player.y + (Math.random() > 0.5 ? 250 : -250)));
+  }
+
+  private triggerAttack() {
+    if (this.player.attackCooldown > 0) return;
+    this.player.state = 'Attack01';
+    this.player.attackCooldown = 0.45;
+    this.player.animTimer = 0;
+
+    for (let i = 0; i < this.monsterPool.count; i++) {
+      const m = this.monsterPool.getActive(i);
+      const dist = Math.hypot(m.x - this.player.x, m.y - this.player.y);
+
+      if (dist < 90) {
+        const baseDmg = 55.0;
+        const affinity = this.bloodlines[this.selectedBloodlineIndex]?.damageAffinities['physical'] || 1.1;
+        const finalDmg = Math.round(baseDmg * affinity * (1.0 + Math.random() * 0.4));
+
+        m.hp -= finalDmg;
+        m.hitFlash = 0.15;
+
+        const dn = this.damageNumberPool.get();
+        dn.x = m.x;
+        dn.y = m.y - 25;
+        dn.amount = finalDmg;
+        dn.color = finalDmg > 65 ? '#ff3b30' : '#ffd60a';
+
+        if (m.hp <= 0) {
+          this.player.gold += m.isMiniBoss ? 250 : 45;
+
+          // Drop gear in inventory
+          const emptySlot = this.inventory.findIndex(slot => slot === null);
+          if (emptySlot !== -1 && (m.isMiniBoss || Math.random() < 0.4)) {
+            const dropRarity = m.isBoss ? 'Unique' : (m.isMiniBoss ? 'Rare' : undefined);
+            this.inventory[emptySlot] = ItemGenerator.generateDrop(this.player.worldTier, dropRarity);
+          }
+
+          if (m.isMiniBoss) {
+            // Defeating the Mini-Boss or Boss clears the zone!
+            this.isZoneCleared = true;
+            this.worldMap.markZoneCleared(this.currentZone.id);
+            this.victoryBannerTimer = 5.0; // Show VICTORY banner for 5 seconds
+
+            // Release mini-boss from pool
+            this.monsterPool.release(i);
+            continue;
+          }
+
+          // Normal monster kill count increment (hidden from UI)
+          this.zoneKillCount++;
+          if (!this.miniBossSpawned && this.zoneKillCount >= this.zoneKillsRequired) {
+            this.spawnMiniBoss(false);
+          }
+
+          // Respawn normal mob elsewhere in arena
+          m.x = 100 + Math.random() * 1200;
+          m.y = 80 + Math.random() * 1200;
+          m.hp = m.maxHp;
+        }
+      }
+    }
+  }
+
+  private loop(currentTime: number) {
+    const dt = Math.min(0.1, (currentTime - this.lastTime) / 1000.0);
+    this.lastTime = currentTime;
+
+    if (this.activeView === 'game') {
+      this.update(dt);
+    } else if (this.activeView === 'tree') {
+      this.passiveTree.update(dt);
+    } else if (this.activeView === 'map') {
+      this.worldMap.update(dt);
+    }
+    this.draw();
+
+    requestAnimationFrame(this.loop.bind(this));
+  }
+
+  private update(dt: number) {
+    if (this.player.attackCooldown > 0) {
+      this.player.attackCooldown -= dt;
+      if (this.player.attackCooldown <= 0) this.player.state = 'Idle';
+    }
+
+    let isMoving = false;
+    let targetX = this.screenToWorldX(this.mouseX);
+
+    // 1. Manual Player Movement (Always active via WASD or Arrow Keys)
+    let vx = 0;
+    let vy = 0;
+    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) vy -= 1;
+    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) vy += 1;
+    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) vx -= 1;
+    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) vx += 1;
+
+    if (vx !== 0 || vy !== 0) {
+      const len = Math.hypot(vx, vy);
+      this.player.x += (vx / len) * this.player.speed * dt;
+      this.player.y += (vy / len) * this.player.speed * dt;
+      isMoving = true;
+      // Clamp player within arena bounds (Square 1400x1400 world)
+      this.player.x = Math.max(70, Math.min(1330, this.player.x));
+      this.player.y = Math.max(70, Math.min(1330, this.player.y));
+    }
+
+    // 2. Auto-Attack mode (Idle attack: automatically strikes nearest monster in range)
+    if (this.player.autoCombat) {
+      let nearestDist = 9999;
+      let nearestM: Monster | null = null;
+      for (let i = 0; i < this.monsterPool.count; i++) {
+        const m = this.monsterPool.getActive(i);
+        const d = Math.hypot(m.x - this.player.x, m.y - this.player.y);
+        if (d < nearestDist) { nearestDist = d; nearestM = m; }
+      }
+
+      if (nearestM) {
+        targetX = nearestM.x;
+        // Trigger auto attack when monster is in melee range without forcing character movement
+        if (nearestDist <= 90) {
+          this.triggerAttack();
+        }
+      }
+    }
+
+    if (this.player.state !== 'Attack01') this.player.state = isMoving ? 'Walk' : 'Idle';
+    this.player.facingLeft = targetX < this.player.x;
+    this.player.animTimer += dt * 8;
+
+    // Active Health and Mana Regeneration
+    if (this.player.hp < this.player.maxHp) {
+      this.player.hp = Math.min(this.player.maxHp, this.player.hp + this.player.lifeRegen * dt);
+    }
+    if (this.player.mana < this.player.maxMana) {
+      this.player.mana = Math.min(this.player.maxMana, this.player.mana + this.player.manaRegen * dt);
+    }
+
+    for (let i = 0; i < this.monsterPool.count; i++) {
+      const m = this.monsterPool.getActive(i);
+      if (m.hitFlash > 0) m.hitFlash -= dt;
+
+      const dx = this.player.x - m.x;
+      const dy = this.player.y - m.y;
+      const dist = Math.hypot(dx, dy);
+      m.facingLeft = dx < 0;
+
+      if (dist > 45 && dist < 420) {
+        m.x += (dx / dist) * m.speed * dt;
+        m.y += (dy / dist) * m.speed * dt;
+        m.state = 'Walk';
+      } else if (dist <= 45) {
+        m.state = 'Attack01';
+        m.attackCooldown -= dt;
+        if (m.attackCooldown <= 0) {
+          m.attackCooldown = 1.0;
+          const dmg = Math.round(18 + Math.random() * 12);
+          this.player.hp = Math.max(0, this.player.hp - dmg);
+          const dn = this.damageNumberPool.get();
+          dn.x = this.player.x;
+          dn.y = this.player.y - 25;
+          dn.amount = dmg;
+          dn.color = '#ff3333';
+        }
+      } else {
+        m.state = 'Idle';
+      }
+      m.animTimer += dt * 8;
+    }
+
+    for (let i = this.damageNumberPool.count - 1; i >= 0; i--) {
+      const dn = this.damageNumberPool.getActive(i);
+      dn.lifeTime += dt;
+      dn.y -= dt * 45;
+      if (dn.lifeTime >= 0.8) this.damageNumberPool.release(i);
+    }
+
+    // Victory Banner Timer
+    if (this.victoryBannerTimer > 0) {
+      this.victoryBannerTimer = Math.max(0, this.victoryBannerTimer - dt);
+    }
+  }
+
+  private draw() {
+    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+    if (this.activeView === 'tree') {
+      const node = this.passiveTree.getNodeAt(this.mouseX, this.mouseY, this.canvas.width, this.canvas.height);
+      this.passiveTree.draw(this.ctx, this.canvas.width, this.canvas.height, node?.id, this.mouseX, this.mouseY, this.isMouseDown);
+      // Persistent Header Navigation Bar on top
+      this.drawHUD();
+      return;
+    }
+
+    if (this.activeView === 'ascendancy') {
+      this.drawAscendancyScreen();
+      this.drawHUD();
+      return;
+    }
+
+    if (this.activeView === 'map') {
+      const wp = this.worldMap.getWaypointAt(this.mouseX, this.mouseY);
+      this.worldMap.draw(this.ctx, this.canvas.width, this.canvas.height, wp?.id, this.mouseX, this.mouseY, this.isMouseDown);
+      this.drawHUD();
+      return;
+    }
+
+    // -------------------------------------------------------------
+    // GAMEPLAY WORLD RENDERING (Camera Anchored Directly to Player)
+    // -------------------------------------------------------------
+    this.ctx.save();
+    // Center camera viewport exactly on player's world position
+    const screenCenterX = this.canvas.width / 2;
+    const screenCenterY = this.canvas.height / 2;
+    this.ctx.translate(screenCenterX, screenCenterY);
+    this.ctx.scale(this.cameraZoom, this.cameraZoom);
+    this.ctx.translate(-this.player.x, -this.player.y);
+
+    // 1. Draw Dungeon Floor Tiles with Camera Culling (Square 1400x1400 world)
+    const floorTex = this.textures.get('env_floor');
+    if (floorTex) {
+      const sz = 48;
+      // Calculate visible viewport bounding box in world space
+      const halfViewW = (screenCenterX / this.cameraZoom) + sz;
+      const halfViewH = (screenCenterY / this.cameraZoom) + sz;
+      const startX = Math.max(0, Math.floor((this.player.x - halfViewW) / sz) * sz);
+      const endX = Math.min(1400, Math.ceil((this.player.x + halfViewW) / sz) * sz);
+      const startY = Math.max(0, Math.floor((this.player.y - halfViewH) / sz) * sz);
+      const endY = Math.min(1400, Math.ceil((this.player.y + halfViewH) / sz) * sz);
+
+      for (let y = startY; y < endY; y += sz) {
+        for (let x = startX; x < endX; x += sz) {
+          this.ctx.drawImage(floorTex, 0, 0, 16, 16, x, y, sz, sz);
+        }
+      }
+    }
+
+    // 2. Draw Arena Perimeter Walls (North, South, West, East: 1400x1400)
+    const wallTex = this.textures.get('env_wall');
+    if (wallTex) {
+      const sz = 48;
+      // Top and Bottom walls
+      for (let x = 0; x <= 1400; x += sz) {
+        this.ctx.drawImage(wallTex, 0, 0, 16, 32, x, 0, sz, sz * 1.5);
+        this.ctx.drawImage(wallTex, 0, 0, 16, 32, x, 1400 - sz, sz, sz * 1.5);
+      }
+      // Left and Right walls
+      for (let y = 0; y <= 1400; y += sz) {
+        this.ctx.drawImage(wallTex, 0, 0, 16, 32, 0, y, sz, sz * 1.5);
+        this.ctx.drawImage(wallTex, 0, 0, 16, 32, 1400 - sz, y, sz, sz * 1.5);
+      }
+    }
+
+    // 3. Draw Monsters
+    for (let i = 0; i < this.monsterPool.count; i++) {
+      const m = this.monsterPool.getActive(i);
+      const key = `${m.animPrefix}_${m.state.toLowerCase()}`;
+      const tex = this.textures.get(key) || this.textures.get(`${m.animPrefix}_idle`);
+
+      if (tex) {
+        const totalFrames = Math.max(1, Math.floor(tex.width / 100));
+        const currentFrame = Math.floor(m.animTimer) % totalFrames;
+        const scale = m.scale || 1.0;
+        const spriteSize = 72 * scale;
+        const halfW = spriteSize / 2;
+        const halfH = spriteSize * (42 / 72);
+
+        this.ctx.save();
+        this.ctx.translate(m.x, m.y);
+        if (m.facingLeft) this.ctx.scale(-1, 1);
+        if (m.hitFlash > 0) this.ctx.globalAlpha = 0.65;
+
+        this.ctx.drawImage(tex, currentFrame * 100, 0, 100, 100, -halfW, -halfH, spriteSize, spriteSize);
+        this.ctx.restore();
+
+        // HP bar & Nameplate
+        const barW = m.isMiniBoss ? 70 : 48;
+        const barH = m.isMiniBoss ? 7 : 5;
+        const barY = m.y - halfH - (m.isMiniBoss ? 16 : 8);
+
+        this.ctx.fillStyle = '#1c1c1e';
+        this.ctx.fillRect(m.x - barW / 2, barY, barW, barH);
+        this.ctx.fillStyle = m.isBoss ? '#ef4444' : (m.isMiniBoss ? '#a855f7' : '#ff3b30');
+        this.ctx.fillRect(m.x - barW / 2, barY, (barW * m.hp) / m.maxHp, barH);
+
+        // Mini-Boss / Boss Name title above health bar
+        if (m.isMiniBoss) {
+          this.ctx.save();
+          this.ctx.font = '7px PressStart2P, monospace';
+          this.ctx.textAlign = 'center';
+          this.ctx.fillStyle = '#000000';
+          this.ctx.fillText(m.name.toUpperCase(), m.x + 1, barY - 5);
+          this.ctx.fillStyle = m.isBoss ? '#fca5a5' : '#e9d5ff';
+          this.ctx.fillText(m.name.toUpperCase(), m.x, barY - 6);
+          this.ctx.restore();
+        }
+      }
+    }
+
+    // 4. Draw Hero (Dynamically uses selected class: warrior, mage, hunter, rogue)
+    const currentClassId = (this.characterClasses[this.selectedClassIndex]?.id || 'warrior').toLowerCase();
+    const classHeroKey = `${currentClassId}_${this.player.state.toLowerCase()}`;
+    const heroTex = this.textures.get(classHeroKey) 
+      || this.textures.get(`${currentClassId}_idle`)
+      || this.textures.get(`hero_${this.player.state.toLowerCase()}`)
+      || this.textures.get('hero_idle');
+
+    if (heroTex) {
+      const totalFrames = Math.max(1, Math.floor(heroTex.width / 100));
+      const currentFrame = Math.floor(this.player.animTimer) % totalFrames;
+
+      this.ctx.save();
+      this.ctx.translate(this.player.x, this.player.y);
+      if (this.player.facingLeft) this.ctx.scale(-1, 1);
+      this.ctx.drawImage(heroTex, currentFrame * 100, 0, 100, 100, -40, -48, 80, 80);
+      this.ctx.restore();
+    }
+
+    // 5. Damage Numbers
+    for (let i = 0; i < this.damageNumberPool.count; i++) {
+      const dn = this.damageNumberPool.getActive(i);
+      this.ctx.fillStyle = dn.color;
+      this.ctx.font = '10px PressStart2P, monospace';
+      this.ctx.fillText(`${dn.amount}`, dn.x - 12, dn.y);
+    }
+
+    // Restore context so UI, HUD, and Modals are rendered 1:1 on screen without any distortion
+    this.ctx.restore();
+
+    // 6. Draw Inventory Overlay if opened (Renders backdrop and panels)
+    if (this.activeView === 'inventory') {
+      this.drawInventoryModal();
+    }
+
+    // 7. Draw HUD & Persistent Navigation Header (Always on the highest layer)
+    this.drawHUD();
+  }
+
+  private drawHUD() {
+    // 1. Top Ornate Header Navigation Bar (ALWAYS PERSISTENT ACROSS ALL VIEWS)
+    // Dark backdrop with matched rounded corners (roundRect) so it never pokes out of the ornate frame
+    const hx = 20;
+    const hy = 12;
+    const hw = this.canvas.width - 40;
+    const hh = 48;
+    const hr = 12;
+
+    this.ctx.fillStyle = '#0c0a09';
+    this.ctx.beginPath();
+    if (typeof this.ctx.roundRect === 'function') {
+      this.ctx.roundRect(hx, hy, hw, hh, hr);
+    } else {
+      this.ctx.moveTo(hx + hr, hy);
+      this.ctx.arcTo(hx + hw, hy, hx + hw, hy + hh, hr);
+      this.ctx.arcTo(hx + hw, hy + hh, hx, hy + hh, hr);
+      this.ctx.arcTo(hx, hy + hh, hx, hy, hr);
+      this.ctx.arcTo(hx, hy, hx + hw, hy, hr);
+      this.ctx.closePath();
+    }
+    this.ctx.fill();
+
+    this.draw9Slice('panelFrame9-Slice', 16, 10, this.canvas.width - 32, 52);
+
+    // Decorative corner crests
+    this.drawOrnateSprite('ornateDesign2', 26, 20, 36, 18);
+    this.drawOrnateSprite('ornateDesign4', this.canvas.width - 62, 20, 36, 18);
+
+    // Level & Title Banner
+    this.ctx.fillStyle = '#f87171';
+    this.ctx.font = '10px PressStart2P, monospace';
+    this.ctx.fillText(this.currentZone.name.toUpperCase(), 70, 32);
+
+    this.ctx.fillStyle = '#94a3b8';
+    this.ctx.font = '7px PressStart2P, monospace';
+    this.ctx.fillText(`LVL ${this.player.level} • WT ${this.player.worldTier} • ${this.currentZone.isTown ? 'SAFE ZONE' : `AREA LVL ${this.currentZone.levelReq}`}`, 70, 48);
+
+    // Top Navigation Tabs (COMBAT, MAP, ASCENDANCY) - Centered dynamically based on canvas.width
+    const midX = Math.floor(this.canvas.width / 2);
+    const tabW = 150;
+    const tabH = 38;
+    const tabGap = 16;
+    const tabs: { id: 'game' | 'map' | 'ascendancy'; label: string; x: number; w: number }[] =
+      (this.activeView === 'inventory' || this.activeView === 'tree')
+        ? [{ id: 'game', label: this.currentZone.isTown ? 'TOWN' : 'COMBAT', x: midX - 75, w: 150 }]
+        : [
+            { id: 'game', label: this.currentZone.isTown ? 'TOWN' : 'COMBAT', x: midX - tabW - tabW / 2 - tabGap, w: tabW },
+            { id: 'map', label: 'MAP', x: midX - tabW / 2, w: tabW },
+            { id: 'ascendancy', label: 'ASCENDANCY', x: midX + tabW / 2 + tabGap, w: tabW }
+          ];
+
+    tabs.forEach(tab => {
+      const isHover = this.mouseX >= tab.x && this.mouseX <= tab.x + tab.w && this.mouseY >= 16 && this.mouseY <= 16 + tabH;
+      const isPress = isHover && this.isMouseDown;
+      const isSelected = this.activeView === tab.id;
+
+      const btnSlice = isPress ? 'buttonPressed9-Slice' : (isHover || isSelected ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice');
+      this.draw9Slice(btnSlice, tab.x, 16, tab.w, tabH);
+
+      this.ctx.fillStyle = isSelected ? '#fef08a' : (isHover ? '#ffffff' : '#cbd5e1');
+      this.ctx.font = '10px PressStart2P, monospace';
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText(tab.label, tab.x + tab.w / 2, 40);
+      this.ctx.textAlign = 'left';
+    });
+
+    // Gold Counter
+    this.ctx.fillStyle = '#ffd60a';
+    this.ctx.font = '8px PressStart2P, monospace';
+    this.ctx.fillText(`GOLD: ${this.player.gold}`, this.canvas.width - 150, 40);
+
+    // 2. Character Vitals Mini-Bar (Top-Left underneath header during combat)
+    if (this.activeView === 'game') {
+      const vPanelX = 16;
+      const vPanelY = 68;
+      const vPanelW = 340;
+      const vPanelH = 92;
+      this.draw9Slice('mainPanel9-Slice', vPanelX, vPanelY, vPanelW, vPanelH);
+
+      // HP Bar (Centered nicely inside panel)
+      const barX = vPanelX + 16;
+      const barW = vPanelW - 32;
+      const barH = 14;
+
+      // HP Track
+      this.draw3SliceHorizontal('roundedBarFrame', barX, vPanelY + 12, barW, barH);
+      const hpPct = Math.max(0, Math.min(1, this.player.hp / this.player.maxHp));
+      if (hpPct > 0) {
+        const fillW = Math.max(4, (barW - 6) * hpPct);
+        this.ctx.fillStyle = '#dc2626';
+        this.ctx.beginPath();
+        if (typeof this.ctx.roundRect === 'function') {
+          this.ctx.roundRect(barX + 3, vPanelY + 14, fillW, barH - 4, 3);
+        } else {
+          this.ctx.rect(barX + 3, vPanelY + 14, fillW, barH - 4);
+        }
+        this.ctx.fill();
+      }
+
+      this.ctx.fillStyle = '#ffffff';
+      this.ctx.font = '8px PressStart2P, monospace';
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText(`${Math.round(this.player.hp)} / ${this.player.maxHp} HP`, barX + barW / 2, vPanelY + 23);
+
+      // Mana Bar
+      this.draw3SliceHorizontal('roundedBarFrame', barX, vPanelY + 34, barW, barH);
+      const manaPct = Math.max(0, Math.min(1, this.player.mana / this.player.maxMana));
+      if (manaPct > 0) {
+        const fillW = Math.max(4, (barW - 6) * manaPct);
+        this.ctx.fillStyle = '#2563eb';
+        this.ctx.beginPath();
+        if (typeof this.ctx.roundRect === 'function') {
+          this.ctx.roundRect(barX + 3, vPanelY + 36, fillW, barH - 4, 3);
+        } else {
+          this.ctx.rect(barX + 3, vPanelY + 36, fillW, barH - 4);
+        }
+        this.ctx.fill();
+      }
+
+      this.ctx.fillStyle = '#ffffff';
+      this.ctx.font = '8px PressStart2P, monospace';
+      this.ctx.fillText(`${Math.round(this.player.mana)} / ${this.player.maxMana} MP`, barX + barW / 2, vPanelY + 45);
+
+      // Class and Ascendancy indicator below mana bar (Centered with generous 8px font)
+      const curClass = this.characterClasses[this.selectedClassIndex] || this.characterClasses[0];
+      const activeAscNames = this.selectedAscendancyIds
+        .map(id => {
+          for (const cls of this.characterClasses) {
+            const found = cls.ascendancies.find(a => a.id === id);
+            if (found) return found.name.toUpperCase();
+          }
+          return null;
+        })
+        .filter(Boolean)
+        .join(' / ');
+
+      this.ctx.fillStyle = '#fca5a5';
+      this.ctx.font = '8px PressStart2P, monospace';
+      this.ctx.fillText(`${curClass.name.toUpperCase()} • ${activeAscNames || 'NONE'}`, vPanelX + vPanelW / 2, vPanelY + 70);
+      this.ctx.textAlign = 'left';
+
+      // 3. Vertical Class Selector Buttons (Below vitals panel on the left)
+      const classBtnStartX = vPanelX;
+      const classBtnStartY = vPanelY + vPanelH + 12;
+      const classBtnW = 160;
+      const classBtnH = 36;
+      const classBtnGap = 8;
+
+      for (let c = 0; c < this.characterClasses.length; c++) {
+        const cls = this.characterClasses[c];
+        const by = classBtnStartY + c * (classBtnH + classBtnGap);
+        const isHover = this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + classBtnW && this.mouseY >= by && this.mouseY <= by + classBtnH;
+        const isSelected = this.selectedClassIndex === c;
+
+        const slice = isSelected ? 'buttonPressed9-Slice' : (isHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice');
+        this.draw9Slice(slice, classBtnStartX, by, classBtnW, classBtnH);
+
+        this.ctx.fillStyle = isSelected ? '#fef08a' : (isHover ? '#ffffff' : '#cbd5e1');
+        this.ctx.font = '9px PressStart2P, monospace';
+        this.ctx.textAlign = 'center';
+        this.ctx.fillText(cls.name.toUpperCase(), classBtnStartX + classBtnW / 2, by + 23);
+        this.ctx.textAlign = 'left';
+      }
+
+      // 4. Zoom Buttons (+ and -) stacked vertically below Class Selector Buttons
+      const zoomBtnStartY = classBtnStartY + this.characterClasses.length * (classBtnH + classBtnGap) + 8;
+      const zoomBtnW = 160;
+      const zoomBtnH = 34;
+      const zoomBtnGap = 6;
+
+      // Button: Zoom In (+)
+      const plusHover = this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + zoomBtnW && this.mouseY >= zoomBtnStartY && this.mouseY <= zoomBtnStartY + zoomBtnH;
+      this.draw9Slice(plusHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', classBtnStartX, zoomBtnStartY, zoomBtnW, zoomBtnH);
+      this.ctx.fillStyle = plusHover ? '#ffffff' : '#cbd5e1';
+      this.ctx.font = '10px PressStart2P, monospace';
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText('+ ZOOM IN', classBtnStartX + zoomBtnW / 2, zoomBtnStartY + 22);
+
+      // Button: Zoom Out (-)
+      const minusY = zoomBtnStartY + zoomBtnH + zoomBtnGap;
+      const minusHover = this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + zoomBtnW && this.mouseY >= minusY && this.mouseY <= minusY + zoomBtnH;
+      this.draw9Slice(minusHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', classBtnStartX, minusY, zoomBtnW, zoomBtnH);
+      this.ctx.fillStyle = minusHover ? '#ffffff' : '#cbd5e1';
+      this.ctx.font = '10px PressStart2P, monospace';
+      this.ctx.fillText('- ZOOM OUT', classBtnStartX + zoomBtnW / 2, minusY + 22);
+
+      // Current Zoom indicator badge
+      this.ctx.fillStyle = '#94a3b8';
+      this.ctx.font = '7px PressStart2P, monospace';
+      this.ctx.fillText(`ZOOM: ${(this.cameraZoom * 100).toFixed(0)}%`, classBtnStartX + zoomBtnW / 2, minusY + zoomBtnH + 16);
+      this.ctx.textAlign = 'left';
+
+      // 5. Bottom Functional Hotbar (Only in Combat View)
+      this.drawBottomHotbar();
+
+      // 6. Victory Cleared Banner (Toast Banner at center of screen for 5s)
+      if (this.victoryBannerTimer > 0) {
+        const bw = 500;
+        const bh = 54;
+        const bx = Math.floor((this.canvas.width - bw) / 2);
+        const by = 80;
+
+        this.ctx.save();
+        this.ctx.fillStyle = 'rgba(12, 10, 9, 0.94)';
+        this.ctx.beginPath();
+        if (typeof (this.ctx as any).roundRect === 'function') {
+          (this.ctx as any).roundRect(bx, by, bw, bh, 8);
+        } else {
+          this.ctx.rect(bx, by, bw, bh);
+        }
+        this.ctx.fill();
+
+        this.draw9Slice('panelFrame9-Slice', bx - 2, by - 2, bw + 4, bh + 4);
+
+        this.ctx.font = '12px PressStart2P, monospace';
+        this.ctx.textAlign = 'center';
+        this.ctx.fillStyle = '#fef08a';
+        this.ctx.fillText('AREA CLEARED!', this.canvas.width / 2, by + 24);
+
+        this.ctx.font = '8px PressStart2P, monospace';
+        this.ctx.fillStyle = '#cbd5e1';
+        this.ctx.fillText('NEXT WAYPOINT UNLOCKED ON WORLD MAP', this.canvas.width / 2, by + 42);
+        this.ctx.restore();
+      }
+    }
+  }
+
+  private drawBottomHotbar() {
+    // -------------------------------------------------------------
+    // 1. COMBAT / SURVIVAL HUB (BOTTOM-LEFT)
+    // -------------------------------------------------------------
+    const leftStartX = 24;
+
+    // A. Potions (Row above skills: Q = LIFE, E = MANA)
+    const potionY = this.canvas.height - 84;
+    const potionW = 38;
+    const potionH = 34;
+    const potionSpacing = 8;
+
+    const potionSlots = [
+      { key: 'Q', icon: 'icon_potion_hp', label: 'HP', color: '#f87171' },
+      { key: 'E', icon: 'icon_potion_mana', label: 'MP', color: '#60a5fa' }
+    ];
+
+    for (let i = 0; i < potionSlots.length; i++) {
+      const p = potionSlots[i];
+      const px = leftStartX + i * (potionW + potionSpacing);
+      const isHover = this.mouseX >= px && this.mouseX <= px + potionW && this.mouseY >= potionY && this.mouseY <= potionY + potionH;
+
+      this.draw9Slice(isHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', px, potionY, potionW, potionH);
+
+      const tex = this.textures.get(p.icon);
+      if (tex) {
+        this.ctx.drawImage(tex, px + 7, potionY + 4, potionW - 14, potionH - 12);
+      }
+
+      // Keybind badge top-left
+      this.ctx.fillStyle = '#0f172a';
+      this.ctx.fillRect(px + 2, potionY + 2, 12, 10);
+      this.ctx.fillStyle = p.color;
+      this.ctx.font = '6px PressStart2P, monospace';
+      this.ctx.fillText(p.key, px + 4, potionY + 9);
+    }
+
+    // B. Class Skills (Lower row: 1, 2, 3, 4)
+    const skillSize = 40;
+    const skillY = this.canvas.height - 46;
+    const skillSpacing = 8;
+
+    for (let i = 0; i < 4; i++) {
+      const sx = leftStartX + i * (skillSize + skillSpacing);
+      const isHover = this.mouseX >= sx && this.mouseX <= sx + skillSize && this.mouseY >= skillY && this.mouseY <= skillY + skillSize;
+
+      this.draw9Slice(isHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', sx, skillY, skillSize, skillSize);
+
+      // Inner socket aesthetic
+      this.ctx.fillStyle = 'rgba(15, 23, 42, 0.6)';
+      this.ctx.fillRect(sx + 5, skillY + 5, skillSize - 10, skillSize - 10);
+
+      // Keybind badge
+      this.ctx.fillStyle = '#0f172a';
+      this.ctx.fillRect(sx + 3, skillY + 3, 13, 11);
+      this.ctx.fillStyle = '#fef08a';
+      this.ctx.font = '7px PressStart2P, monospace';
+      this.ctx.fillText(`${i + 1}`, sx + 5, skillY + 11);
+
+      // Placeholder dot / indicator
+      this.ctx.fillStyle = '#475569';
+      this.ctx.font = '6px PressStart2P, monospace';
+      this.ctx.fillText('SKILL', sx + 6, skillY + 26);
+    }
+
+    // -------------------------------------------------------------
+    // 2. UTILITY HUB (BOTTOM-RIGHT)
+    // -------------------------------------------------------------
+    const utilSize = 40;
+    const utilY = this.canvas.height - 46;
+    const utilSpacing = 8;
+    const utilStartX = this.canvas.width - (3 * utilSize + 2 * utilSpacing) - 24;
+
+    const utilitySlots = [
+      { key: '0', icon: this.player.autoCombat ? 'icon_auto_on' : 'icon_auto_off', label: 'AUTO', active: this.player.autoCombat },
+      { key: 'P', icon: 'icon_tree', label: 'TREE', active: this.activeView === 'tree' },
+      { key: 'I', icon: 'icon_bag', label: 'BAG', active: this.activeView === 'inventory' }
+    ];
+
+    for (let i = 0; i < utilitySlots.length; i++) {
+      const slot = utilitySlots[i];
+      const ux = utilStartX + i * (utilSize + utilSpacing);
+      const isHover = this.mouseX >= ux && this.mouseX <= ux + utilSize && this.mouseY >= utilY && this.mouseY <= utilY + utilSize;
+
+      const frame = slot.active ? 'buttonPressed9-Slice' : (isHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice');
+      this.draw9Slice(frame, ux, utilY, utilSize, utilSize);
+
+      const tex = this.textures.get(slot.icon);
+      if (tex) {
+        this.ctx.drawImage(tex, ux + 7, utilY + 5, utilSize - 14, utilSize - 14);
+      }
+
+      // Keybind badge
+      this.ctx.fillStyle = '#0f172a';
+      this.ctx.fillRect(ux + 2, utilY + 2, 13, 10);
+      this.ctx.fillStyle = slot.active ? '#4ade80' : '#f8fafc';
+      this.ctx.font = '6px PressStart2P, monospace';
+      this.ctx.fillText(slot.key, ux + 4, utilY + 9);
+    }
+  }
+
+  private drawInventoryModal() {
+    // 0. Dark Backdrop
+    this.ctx.fillStyle = 'rgba(5, 5, 8, 0.88)';
+    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+    // 1. LEFT PANEL: CHARACTER VITALS & STATS
+    this.draw9Slice('mainPanel9-Slice', 20, 70, 310, 440);
+
+    // Ornate top decoration
+    this.drawOrnateSprite('ornateDesign3', 135, 78, 80, 18);
+
+    this.ctx.fillStyle = '#fca5a5';
+    this.ctx.font = '9px PressStart2P, monospace';
+    this.ctx.fillText('CHARACTER VITALS', 54, 110);
+
+    this.drawOrnateSprite('dividerMiddle', 40, 118, 270, 14);
+
+    // Hearts row
+    this.ctx.fillStyle = '#e2e8f0';
+    this.ctx.font = '8px PressStart2P, monospace';
+    this.ctx.fillText('HEALTH:', 40, 148);
+    for (let i = 0; i < 5; i++) {
+      if (i < 4) {
+        this.drawOrnateSprite('heartFull', 115 + i * 26, 137);
+      } else {
+        this.drawOrnateSprite('heartHalf', 115 + i * 26, 137);
+      }
+    }
+
+    // HP Bar (3-slice horizontal frame with pixel-perfect internal fill)
+    const invBarX = 40;
+    const invBarW = 270;
+    const invBarH = 12;
+
+    this.draw3SliceHorizontal('roundedBarFrame', invBarX, 168, invBarW, invBarH);
+    const hpPct = Math.max(0, Math.min(1, this.player.hp / this.player.maxHp));
+    if (hpPct > 0) {
+      this.ctx.fillStyle = '#dc2626';
+      this.ctx.fillRect(invBarX + 3, 170, (invBarW - 6) * hpPct, invBarH - 4);
+    }
+    this.ctx.fillStyle = '#ffffff';
+    this.ctx.font = '7px PressStart2P, monospace';
+    this.ctx.fillText(`${Math.round(this.player.hp)} / ${this.player.maxHp} HP`, 115, 177);
+
+    // Mana Bar (3-slice horizontal frame with pixel-perfect internal fill)
+    this.ctx.fillStyle = '#e2e8f0';
+    this.ctx.font = '8px PressStart2P, monospace';
+    this.ctx.fillText('MANA:', 40, 200);
+
+    this.draw3SliceHorizontal('roundedBarFrame', invBarX, 206, invBarW, invBarH);
+    const manaPct = Math.max(0, Math.min(1, this.player.mana / this.player.maxMana));
+    if (manaPct > 0) {
+      this.ctx.fillStyle = '#2563eb';
+      this.ctx.fillRect(invBarX + 3, 208, (invBarW - 6) * manaPct, invBarH - 4);
+    }
+    this.ctx.fillStyle = '#ffffff';
+    this.ctx.font = '7px PressStart2P, monospace';
+    this.ctx.fillText(`${Math.round(this.player.mana)} / ${this.player.maxMana} MP`, 120, 215);
+
+    this.drawOrnateSprite('dividerMiddle', 40, 230, 270, 10);
+
+    // Vitals Navigation Tabs (OVERVIEW, OFFENSE, DEFENSE)
+    const vTabs: { id: 'overview' | 'offense' | 'defense'; label: string; x: number; w: number }[] = [
+      { id: 'overview', label: 'OVERVIEW', x: 38, w: 84 },
+      { id: 'offense', label: 'OFFENSE', x: 128, w: 84 },
+      { id: 'defense', label: 'DEFENSE', x: 218, w: 84 }
+    ];
+
+    vTabs.forEach(vt => {
+      const isHover = this.mouseX >= vt.x && this.mouseX <= vt.x + vt.w && this.mouseY >= 244 && this.mouseY <= 272;
+      const isSelected = this.vitalsTab === vt.id;
+      const frame = isSelected ? 'buttonPressed9-Slice' : (isHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice');
+      this.draw9Slice(frame, vt.x, 244, vt.w, 28);
+
+      this.ctx.fillStyle = isSelected ? '#fef08a' : (isHover ? '#ffffff' : '#94a3b8');
+      this.ctx.font = '6px PressStart2P, monospace';
+      const offset = Math.floor((vt.w - vt.label.length * 6) / 2);
+      this.ctx.fillText(vt.label, vt.x + offset, 261);
+    });
+
+    // Dynamic Stats List per Tab
+    let stats: { label: string; val: string; color?: string }[] = [];
+
+    const currentClass = this.characterClasses[this.selectedClassIndex] || this.characterClasses[0];
+
+    if (this.vitalsTab === 'overview') {
+      stats = [
+        { label: 'CLASS', val: currentClass.name },
+        { label: 'ASCENDANCY', val: this.selectedAscendancyIds.join(' / ').toUpperCase() || 'NONE' },
+        { label: 'LEVEL', val: `${this.player.level}` },
+        { label: 'WORLD TIER', val: `Tier ${this.player.worldTier}` },
+        { label: 'MOVE SPEED', val: `${Math.round(this.player.speed)}` },
+        { label: 'PASSIVES ALLOC', val: `${this.passiveTree.allocatedNodes.size}` },
+        { label: 'LIFE REGEN', val: `+${this.player.lifeRegen.toFixed(1)} /s` },
+        { label: 'MANA REGEN', val: `+${this.player.manaRegen.toFixed(1)} /s` }
+      ];
+    } else if (this.vitalsTab === 'offense') {
+      stats = [
+        { label: 'BASE DAMAGE', val: `${this.player.minDamage} - ${this.player.maxDamage}` },
+        { label: 'ATTACK SPEED', val: `${this.player.attackSpeed.toFixed(2)} /s` },
+        { label: 'CRIT CHANCE', val: `${this.player.critChance.toFixed(1)}%` },
+        { label: 'CRIT MULTI', val: `${this.player.critMultiplier}%` },
+        { label: 'INC PHYSICAL', val: `+${this.player.incPhysDmg}%`, color: '#e2e8f0' },
+        { label: 'INC FIRE', val: `+${this.player.incFireDmg}%`, color: '#f87171' },
+        { label: 'INC COLD', val: `+${this.player.incColdDmg}%`, color: '#38bdf8' },
+        { label: 'INC LIGHTNING', val: `+${this.player.incLightningDmg}%`, color: '#facc15' },
+        { label: 'INC CHAOS', val: `+${this.player.incChaosDmg}%`, color: '#c084fc' }
+      ];
+    } else if (this.vitalsTab === 'defense') {
+      stats = [
+        { label: 'TOTAL ARMOR', val: `${this.player.totalArmor}` },
+        { label: 'PHY MITIGATION', val: `${this.player.physMitigation.toFixed(1)}%` },
+        { label: 'BLOCK CHANCE', val: `${this.player.blockChance}%` },
+        { label: 'FIRE RESIST', val: `${this.player.resists.fire}%` },
+        { label: 'COLD RESIST', val: `${this.player.resists.cold}%` },
+        { label: 'LIGHTNING RES', val: `${this.player.resists.lightning}%` },
+        { label: 'CHAOS RESIST', val: `${this.player.resists.chaos}%` }
+      ];
+    }
+
+    stats.forEach((st, idx) => {
+      const stepY = stats.length > 8 ? 21 : 24;
+      const sy = 290 + idx * stepY;
+      this.ctx.fillStyle = '#94a3b8';
+      this.ctx.font = '7px PressStart2P, monospace';
+      this.ctx.fillText(st.label, 38, sy);
+
+      this.ctx.fillStyle = st.color || (st.val.includes('+') ? '#4ade80' : '#e2e8f0');
+      this.ctx.fillText(st.val, 175, sy);
+    });
+
+    // 2. RIGHT PANEL: EQUIPMENT PAPERDOLL & INVENTORY
+    this.draw9Slice('mainPanel9-Slice', 345, 70, 595, 440);
+
+    // Header & Ornate design
+    this.drawOrnateSprite('ornateDesign8', 565, 78, 140, 18);
+    this.ctx.fillStyle = '#fca5a5';
+    this.ctx.font = '10px PressStart2P, monospace';
+    this.ctx.fillText('EQUIPMENT & SATCHEL', 495, 110);
+
+    // Close [X] Button (Top Right)
+    const closeBtnX = 900;
+    const closeBtnY = 82;
+    const isCloseHover = this.mouseX >= closeBtnX && this.mouseX <= closeBtnX + 28 && this.mouseY >= closeBtnY && this.mouseY <= closeBtnY + 28;
+    this.draw9Slice(isCloseHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', closeBtnX, closeBtnY, 28, 28);
+    this.ctx.fillStyle = isCloseHover ? '#f87171' : '#ffffff';
+    this.ctx.font = '9px PressStart2P, monospace';
+    this.ctx.fillText('X', closeBtnX + 9, closeBtnY + 18);
+
+    this.drawOrnateSprite('dividerMiddle', 365, 118, 555, 14);
+
+    // 3. Equipped slots (Paperdoll: 11 slots)
+    const eqSlots: { slot: keyof GameEngine['equipment']; label: string; x: number; y: number }[] = [
+      { slot: 'helm', label: 'HELM', x: 440, y: 140 },
+      { slot: 'amulet', label: 'AMULET', x: 500, y: 140 },
+      { slot: 'weapon', label: 'WEAPON', x: 380, y: 198 },
+      { slot: 'chest', label: 'CHEST', x: 440, y: 198 },
+      { slot: 'shield', label: 'SHIELD', x: 500, y: 198 },
+      { slot: 'gloves', label: 'GLOVES', x: 380, y: 256 },
+      { slot: 'belt', label: 'BELT', x: 440, y: 256 },
+      { slot: 'ring1', label: 'RING 1', x: 500, y: 256 },
+      { slot: 'legs', label: 'LEGS', x: 440, y: 314 },
+      { slot: 'ring2', label: 'RING 2', x: 500, y: 314 },
+      { slot: 'boots', label: 'BOOTS', x: 440, y: 372 }
+    ];
+
+    let hovered: EquipmentItem | null = null;
+
+    eqSlots.forEach(s => {
+      const isHover = this.mouseX >= s.x && this.mouseX <= s.x + 48 && this.mouseY >= s.y && this.mouseY <= s.y + 48;
+      const frame = isHover ? 'buttonHovered9-Slice' : 'panelFrame9-Slice';
+      this.draw9Slice(frame, s.x, s.y, 48, 48);
+
+      this.ctx.fillStyle = '#64748b';
+      this.ctx.font = '6px PressStart2P, monospace';
+      this.ctx.fillText(s.label, s.x + 4, s.y - 4);
+
+      const item = this.equipment[s.slot];
+      if (item) {
+        if (item.icon) {
+          const iconTex = this.getTexture(item.icon);
+          if (iconTex && iconTex.complete && iconTex.naturalWidth > 0) {
+            if (item.spriteRect) {
+              this.ctx.drawImage(iconTex, item.spriteRect.x, item.spriteRect.y, item.spriteRect.w, item.spriteRect.h, s.x + 12, s.y + 10, 24, 24);
+            } else {
+              this.ctx.drawImage(iconTex, s.x + 12, s.y + 10, 24, 24);
+            }
+          }
+        }
+        // Rarity triangle in top-right corner
+        this.ctx.fillStyle = this.getRarityColor(item.rarity);
+        this.ctx.beginPath();
+        this.ctx.moveTo(s.x + 48 - 3, s.y + 3);
+        this.ctx.lineTo(s.x + 48 - 3, s.y + 11);
+        this.ctx.lineTo(s.x + 48 - 11, s.y + 3);
+        this.ctx.closePath();
+        this.ctx.fill();
+
+        if (isHover) hovered = item;
+      }
+    });
+
+    // 4. Backpack Grid (5 columns x 4 rows = 20 active displayed slots)
+    this.ctx.fillStyle = '#cbd5e1';
+    this.ctx.font = '8px PressStart2P, monospace';
+    this.ctx.fillText('BACKPACK (20 SLOTS)', 585, 144);
+
+    const gridStartX = 585;
+    const gridStartY = 160;
+    const slotSize = 44;
+    const gap = 8;
+
+    for (let i = 0; i < 20; i++) {
+      const col = i % 5;
+      const row = Math.floor(i / 5);
+      const sx = gridStartX + col * (slotSize + gap);
+      const sy = gridStartY + row * (slotSize + gap);
+
+      const isHover = this.mouseX >= sx && this.mouseX <= sx + slotSize && this.mouseY >= sy && this.mouseY <= sy + slotSize;
+      const bg = isHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice';
+      this.draw9Slice(bg, sx, sy, slotSize, slotSize);
+
+      const item = this.inventory[i];
+      if (item) {
+        if (item.icon) {
+          const iconTex = this.getTexture(item.icon);
+          if (iconTex && iconTex.complete && iconTex.naturalWidth > 0) {
+            if (item.spriteRect) {
+              this.ctx.drawImage(iconTex, item.spriteRect.x, item.spriteRect.y, item.spriteRect.w, item.spriteRect.h, sx + 12, sy + 10, 20, 20);
+            } else {
+              this.ctx.drawImage(iconTex, sx + 12, sy + 10, 20, 20);
+            }
+          }
+        }
+
+        // Rarity triangle in top-right corner
+        this.ctx.fillStyle = this.getRarityColor(item.rarity);
+        this.ctx.beginPath();
+        this.ctx.moveTo(sx + slotSize - 3, sy + 3);
+        this.ctx.lineTo(sx + slotSize - 3, sy + 11);
+        this.ctx.lineTo(sx + slotSize - 11, sy + 3);
+        this.ctx.closePath();
+        this.ctx.fill();
+
+        if (isHover) hovered = item;
+      }
+    }
+
+    // 5. Action Button (Sort Bag)
+    const sortX = 585;
+    const sortY = 440;
+    const sortW = 252;
+    const sortH = 38;
+    const isHoverSort = this.mouseX >= sortX && this.mouseX <= sortX + sortW && this.mouseY >= sortY && this.mouseY <= sortY + sortH;
+    this.draw9Slice(isHoverSort ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', sortX, sortY, sortW, sortH);
+
+    this.ctx.fillStyle = isHoverSort ? '#fef08a' : '#e2e8f0';
+    this.ctx.font = '8px PressStart2P, monospace';
+    this.ctx.fillText('SORT BAG', sortX + 82, sortY + 23);
+
+    // 6. Tooltip
+    if (hovered && !this.draggedItem && !this.contextMenu) {
+      this.drawItemTooltip(hovered, this.mouseX + 16, this.mouseY);
+    }
+
+    // 7. Context Menu
+    if (this.contextMenu && this.contextMenu.visible) {
+      const cm = this.contextMenu;
+      const cmW = 130;
+      const cmH = 28 + cm.options.length * 24;
+
+      this.draw9Slice('mainPanel9-Slice', cm.x, cm.y, cmW, cmH);
+
+      this.ctx.fillStyle = '#fca5a5';
+      this.ctx.font = '7px PressStart2P, monospace';
+      this.ctx.fillText(cm.item.name.substring(0, 11), cm.x + 12, cm.y + 18);
+
+      for (let i = 0; i < cm.options.length; i++) {
+        const opt = cm.options[i];
+        const oy = cm.y + 26 + i * 24;
+        const isOptHover = this.mouseX >= cm.x && this.mouseX <= cm.x + cmW && this.mouseY >= oy && this.mouseY <= oy + 24;
+
+        if (isOptHover) {
+          this.ctx.fillStyle = 'rgba(225, 29, 72, 0.25)';
+          this.ctx.fillRect(cm.x + 6, oy, cmW - 12, 22);
+        }
+
+        this.ctx.fillStyle = isOptHover ? '#fef08a' : '#e2e8f0';
+        this.ctx.font = '8px PressStart2P, monospace';
+        this.ctx.fillText(`> ${opt.label}`, cm.x + 12, oy + 15);
+      }
+    }
+
+    // 8. Dragged Item floating under cursor
+    if (this.draggedItem) {
+      const item = this.draggedItem.item;
+      const iconTex = this.getTexture(item.icon);
+      if (iconTex && iconTex.complete && iconTex.naturalWidth > 0) {
+        this.ctx.save();
+        this.ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+        this.ctx.shadowBlur = 10;
+        if (item.spriteRect) {
+          this.ctx.drawImage(iconTex, item.spriteRect.x, item.spriteRect.y, item.spriteRect.w, item.spriteRect.h, this.mouseX - 14, this.mouseY - 14, 28, 28);
+        } else {
+          this.ctx.drawImage(iconTex, this.mouseX - 14, this.mouseY - 14, 28, 28);
+        }
+        this.ctx.restore();
+      }
+    }
+  }
+
+  private drawItemTooltip(item: EquipmentItem, rawX: number, rawY: number) {
+    const tooltipW = 280;
+    const lineCount = (item.prefixes?.length || 0) + (item.suffixes?.length || 0) + (item.isTainted && item.taintedPower ? 1 : 0);
+    // Base height for title, iLvl/slot and divider is ~72px + 18px per line + 18px bottom padding
+    const tooltipH = Math.max(90, 72 + lineCount * 18 + 16);
+
+    // Screen bounds clamping
+    const x = Math.min(rawX, this.canvas.width - tooltipW - 12);
+    const y = Math.min(rawY, this.canvas.height - tooltipH - 12);
+
+    // Frame using 9-slice panel
+    this.draw9Slice('mainPanel9-Slice', x, y, tooltipW, tooltipH);
+
+    this.ctx.fillStyle = this.getRarityColor(item.rarity);
+    this.ctx.font = '9px PressStart2P, monospace';
+    this.ctx.fillText(item.name, x + 16, y + 26);
+
+    this.ctx.fillStyle = '#94a3b8';
+    this.ctx.font = '7px PressStart2P, monospace';
+    this.ctx.fillText(`iLvl ${item.itemLevel} | ${item.rarity} ${item.slot.toUpperCase()}`, x + 16, y + 42);
+
+    this.drawOrnateSprite('dividerMiddle', x + 16, y + 48, tooltipW - 32, 10);
+
+    let statY = y + 70;
+    item.prefixes.forEach(p => {
+      this.ctx.fillStyle = '#60a5fa';
+      this.ctx.font = '7px PressStart2P, monospace';
+      this.ctx.fillText(`+${p.value} ${p.stat}`, x + 16, statY);
+      statY += 18;
+    });
+
+    item.suffixes.forEach(s => {
+      this.ctx.fillStyle = '#4ade80';
+      this.ctx.font = '7px PressStart2P, monospace';
+      this.ctx.fillText(`+${s.value} ${s.stat}`, x + 16, statY);
+      statY += 18;
+    });
+
+    if (item.isTainted && item.taintedPower) {
+      this.ctx.fillStyle = '#f43f5e';
+      this.ctx.font = '7px PressStart2P, monospace';
+      this.ctx.fillText(item.taintedPower.substring(0, 30), x + 16, statY);
+    }
+  }
+
+
+
+  private drawAscendancyScreen() {
+    // 0. Dark Backdrop
+    this.ctx.fillStyle = '#07080c';
+    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+    // 1. TOP HEADER BANNER (Full width under top navigation bar)
+    const headerX = 20;
+    const headerY = 68;
+    const headerW = this.canvas.width - 40;
+    const headerH = 68;
+    this.draw9Slice('mainPanel9-Slice', headerX, headerY, headerW, headerH);
+
+    this.ctx.fillStyle = '#f87171';
+    this.ctx.font = '13px PressStart2P, monospace';
+    this.ctx.fillText('ASCENDANCY LABYRINTH - THE 12 SPECIALIZATIONS', 40, 98);
+
+    const activeSummary = this.selectedAscendancyIds
+      .map(id => {
+        for (const c of this.characterClasses) {
+          const a = c.ascendancies.find(x => x.id === id);
+          if (a) return a.name.toUpperCase();
+        }
+        return id.toUpperCase();
+      })
+      .join(' + ');
+
+    this.ctx.fillStyle = '#94a3b8';
+    this.ctx.font = '9px PressStart2P, monospace';
+    this.ctx.fillText(`ACTIVE ASCENDANCIES (${this.selectedAscendancyIds.length}/2): ${activeSummary || 'NONE'} • SELECT UP TO 2 FROM ANY CLASS`, 40, 120);
+
+    // 2. GRID OF 12 ASCENDANCY CARDS (4 COLUMNS - 1 PER CLASS, 3 CARDS EACH)
+    const colCount = 4;
+    const colW = Math.floor((this.canvas.width - 40 - (colCount - 1) * 16) / colCount); // ~458px per class column
+    const startX = 20;
+    const startY = 148;
+    const cardH = 280;
+    const cardGap = 14;
+
+    for (let c = 0; c < this.characterClasses.length; c++) {
+      const cls = this.characterClasses[c];
+      const colX = startX + c * (colW + 16);
+
+      // Class Column Header
+      this.draw9Slice('panelFrame9-Slice', colX, startY, colW, 36);
+      this.ctx.fillStyle = '#fef08a';
+      this.ctx.font = '10px PressStart2P, monospace';
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText(cls.name.toUpperCase(), colX + colW / 2, startY + 23);
+      this.ctx.textAlign = 'left';
+
+      // 3 Specializations per class
+      for (let i = 0; i < cls.ascendancies.length; i++) {
+        const asc = cls.ascendancies[i];
+        const cardY = startY + 44 + i * (cardH + cardGap);
+        const isSelected = this.selectedAscendancyIds.includes(asc.id);
+
+        // Card Frame: always use dark mainPanel9-Slice, hover effect belongs exclusively to the select button
+        this.draw9Slice('mainPanel9-Slice', colX, cardY, colW, cardH);
+
+        // Icon Box
+        const iconBoxX = colX + 16;
+        const iconBoxY = cardY + 14;
+        const iconBoxSize = 44;
+        this.draw9Slice('buttonNormal9-Slice', iconBoxX, iconBoxY, iconBoxSize, iconBoxSize);
+
+        const iconTex = this.getTexture(asc.icon);
+        if (iconTex && iconTex.complete && iconTex.naturalWidth > 0) {
+          this.ctx.drawImage(iconTex, iconBoxX + 6, iconBoxY + 6, 32, 32);
+        }
+
+        // Title and Subtitle
+        this.ctx.fillStyle = isSelected ? '#fef08a' : '#ffffff';
+        this.ctx.font = '11px PressStart2P, monospace';
+        this.ctx.fillText(asc.name.toUpperCase(), colX + 70, cardY + 32);
+
+        this.ctx.fillStyle = '#38bdf8';
+        this.ctx.font = '8px PressStart2P, monospace';
+        this.ctx.fillText(asc.title, colX + 70, cardY + 48);
+
+        // Divider
+        this.drawOrnateSprite('dividerMiddle', colX + 16, cardY + 64, colW - 32, 10);
+
+        // Element & Tag
+        this.ctx.fillStyle = '#fca5a5';
+        this.ctx.font = '8px PressStart2P, monospace';
+        this.ctx.fillText(`ELEMENT: ${asc.primaryElement}`, colX + 18, cardY + 86);
+
+        // Description
+        this.ctx.fillStyle = '#cbd5e1';
+        this.ctx.font = '8px PressStart2P, monospace';
+        const d1 = asc.description.substring(0, 36);
+        const d2 = asc.description.substring(36, 72);
+        this.ctx.fillText(d1, colX + 18, cardY + 106);
+        if (d2) this.ctx.fillText(d2, colX + 18, cardY + 120);
+
+        // Perks
+        this.drawOrnateSprite('dividerMiddle', colX + 16, cardY + 132, colW - 32, 8);
+        this.ctx.fillStyle = '#ffd60a';
+        this.ctx.font = '8px PressStart2P, monospace';
+        this.ctx.fillText('PERKS:', colX + 18, cardY + 152);
+
+        let pY = cardY + 170;
+        for (const [statKey, statVal] of Object.entries(asc.bonusStats)) {
+          this.ctx.fillStyle = '#4ade80';
+          this.ctx.font = '8px PressStart2P, monospace';
+          const formattedKey = statKey.replace(/_/g, ' ').toUpperCase();
+          this.ctx.fillText(`+${statVal} ${formattedKey}`, colX + 18, pY);
+          pY += 16;
+        }
+
+        // Select Button at bottom of card
+        const btnW = colW - 36;
+        const btnH = 34;
+        const btnX = colX + 18;
+        const btnY = cardY + cardH - 44;
+        const isBtnHover = this.mouseX >= btnX && this.mouseX <= btnX + btnW && this.mouseY >= btnY && this.mouseY <= btnY + btnH;
+
+        const btnFrame = isSelected ? 'buttonPressed9-Slice' : (isBtnHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice');
+        this.draw9Slice(btnFrame, btnX, btnY, btnW, btnH);
+
+        this.ctx.fillStyle = isSelected ? '#4ade80' : (isBtnHover ? '#ffffff' : '#cbd5e1');
+        this.ctx.font = '9px PressStart2P, monospace';
+        this.ctx.textAlign = 'center';
+        this.ctx.fillText(isSelected ? '[ACTIVE]' : 'SELECT PATH', btnX + btnW / 2, btnY + 22);
+        this.ctx.textAlign = 'left';
+      }
+    }
+  }
+
+  private handleAscendancyMouseDown() {
+    const colCount = 4;
+    const colW = Math.floor((this.canvas.width - 40 - (colCount - 1) * 16) / colCount);
+    const startX = 20;
+    const startY = 148;
+    const cardH = 280;
+    const cardGap = 14;
+
+    for (let c = 0; c < this.characterClasses.length; c++) {
+      const cls = this.characterClasses[c];
+      const colX = startX + c * (colW + 16);
+
+      for (let i = 0; i < cls.ascendancies.length; i++) {
+        const asc = cls.ascendancies[i];
+        const cardY = startY + 44 + i * (cardH + cardGap);
+
+        if (this.mouseX >= colX && this.mouseX <= colX + colW && this.mouseY >= cardY && this.mouseY <= cardY + cardH) {
+          const idx = this.selectedAscendancyIds.indexOf(asc.id);
+          if (idx !== -1) {
+            if (this.selectedAscendancyIds.length > 1) {
+              this.selectedAscendancyIds.splice(idx, 1);
+            }
+          } else {
+            if (this.selectedAscendancyIds.length < 2) {
+              this.selectedAscendancyIds.push(asc.id);
+            } else {
+              this.selectedAscendancyIds.shift();
+              this.selectedAscendancyIds.push(asc.id);
+            }
+          }
+          this.recalculateStats();
+          return;
+        }
+      }
+    }
+  }
+
+  private getRarityColor(rarity: string): string {
+    switch (rarity) {
+      case 'Magic': return '#60a5fa';
+      case 'Rare': return '#facc15';
+      case 'Unique': return '#fb923c';
+      default: return '#e2e8f0';
+    }
+  }
+}
+

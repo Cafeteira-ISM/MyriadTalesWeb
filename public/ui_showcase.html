@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Ornate Dark Red UI Showcase - Myriad Tales</title>
+  <style>
+    @font-face {
+      font-family: 'PressStart2P';
+      src: url('/fonts/PressStart2P-Regular.ttf') format('truetype');
+    }
+    body {
+      background: #090a0f;
+      color: #e2e8f0;
+      font-family: 'PressStart2P', monospace;
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    h1 {
+      color: #e11d48;
+      text-shadow: 0 0 10px rgba(225, 29, 72, 0.5);
+      font-size: 16px;
+      margin-bottom: 8px;
+    }
+    .subtitle {
+      font-size: 10px;
+      color: #94a3b8;
+      margin-bottom: 20px;
+    }
+    .canvas-card {
+      border: 3px solid #450a0a;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.8), 0 0 15px rgba(153, 27, 27, 0.3);
+      background: #050508;
+      border-radius: 6px;
+    }
+    canvas {
+      display: block;
+      image-rendering: pixelated;
+    }
+    .controls {
+      margin-top: 15px;
+      display: flex;
+      gap: 15px;
+      font-size: 10px;
+      color: #fca5a5;
+    }
+  </style>
+</head>
+<body>
+  <h1>MYRIAD TALES - ORNATE DARK RED UI SHOWCASE</h1>
+  <div class="subtitle">Renderizado com 9-Slice nativo em HTML5 Canvas do DarkRedUISheet.png</div>
+
+  <div class="canvas-card">
+    <canvas id="showcaseCanvas" width="960" height="540"></canvas>
+  </div>
+
+  <div class="controls">
+    <span>[Mova o mouse sobre a tela para testar botões e hover]</span>
+    <span>[Clique nos botões de abas para ver o estado Pressed]</span>
+  </div>
+
+  <script type="module">
+    const canvas = document.getElementById('showcaseCanvas');
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+
+    let sheet = new Image();
+    sheet.src = '/textures/ui/ornate/DarkRedUISheet.png';
+
+    let slices = {};
+    let mouseX = 0;
+    let mouseY = 0;
+    let isMouseDown = false;
+
+    let activeTab = 'inventory';
+
+    fetch('/textures/ui/ornate/slices.json')
+      .then(r => r.json())
+      .then(data => {
+        slices = data;
+        if (sheet.complete) requestAnimationFrame(render);
+      });
+
+    sheet.onload = () => {
+      if (Object.keys(slices).length > 0) requestAnimationFrame(render);
+    };
+
+    function draw9Slice(sliceName, dx, dy, dw, dh) {
+      const s = slices[sliceName];
+      if (!s || !sheet.complete) return;
+
+      const sx = s.canvasRect.x;
+      const sy = s.canvasRect.y;
+      const sw = s.canvasRect.w;
+      const sh = s.canvasRect.h;
+
+      const bL = s.border.left;
+      const bT = s.border.top;
+      const bR = s.border.right;
+      const bB = s.border.bottom;
+
+      const cW = sw - bL - bR;
+      const cH = sh - bT - bB;
+      const targetCW = Math.max(0, dw - bL - bR);
+      const targetCH = Math.max(0, dh - bT - bB);
+
+      // 4 cantos
+      ctx.drawImage(sheet, sx, sy, bL, bT, dx, dy, bL, bT);
+      ctx.drawImage(sheet, sx + sw - bR, sy, bR, bT, dx + dw - bR, dy, bR, bT);
+      ctx.drawImage(sheet, sx, sy + sh - bB, bL, bB, dx, dy + dh - bB, bL, bB);
+      ctx.drawImage(sheet, sx + sw - bR, sy + sh - bB, bR, bB, dx + dw - bR, dy + dh - bB, bR, bB);
+
+      // Bordas
+      if (targetCW > 0) {
+        ctx.drawImage(sheet, sx + bL, sy, cW, bT, dx + bL, dy, targetCW, bT);
+        ctx.drawImage(sheet, sx + bL, sy + sh - bB, cW, bB, dx + bL, dy + dh - bB, targetCW, bB);
+      }
+      if (targetCH > 0) {
+        ctx.drawImage(sheet, sx, sy + bT, bL, cH, dx, dy + bT, bL, targetCH);
+        ctx.drawImage(sheet, sx + sw - bR, sy + bT, bR, cH, dx + dw - bR, dy + bT, bR, targetCH);
+      }
+
+      // Centro
+      if (targetCW > 0 && targetCH > 0) {
+        ctx.drawImage(sheet, sx + bL, sy + bT, cW, cH, dx + bL, dy + bT, targetCW, targetCH);
+      }
+    }
+
+    function drawSprite(sliceName, dx, dy, dw, dh) {
+      const s = slices[sliceName];
+      if (!s || !sheet.complete) return;
+      const targetW = dw || s.canvasRect.w;
+      const targetH = dh || s.canvasRect.h;
+      ctx.drawImage(sheet, s.canvasRect.x, s.canvasRect.y, s.canvasRect.w, s.canvasRect.h, dx, dy, targetW, targetH);
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Fundo estilizado escuro
+      ctx.fillStyle = '#0c0a09';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // 1. BARRA SUPERIOR (HEADER)
+      draw9Slice('panelFrame9-Slice', 20, 16, 920, 60);
+
+      // Ícone e Título do Jogo
+      drawSprite('ornateDesign2', 36, 26, 48, 24);
+      drawSprite('ornateDesign4', 876, 26, 48, 24);
+
+      ctx.fillStyle = '#f87171';
+      ctx.font = '12px PressStart2P, monospace';
+      ctx.fillText('MYRIAD TALES', 96, 42);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '8px PressStart2P, monospace';
+      ctx.fillText('LVL 42 BLOOD WEAVER', 96, 58);
+
+      // Botões de Navegação Superior (COMBAT, PASSIVES, INVENTORY)
+      const tabs = [
+        { id: 'combat', label: 'COMBAT', x: 420 },
+        { id: 'passives', label: 'PASSIVES', x: 550 },
+        { id: 'inventory', label: 'INVENTORY', x: 690 }
+      ];
+
+      tabs.forEach(tab => {
+        const isHover = mouseX >= tab.x && mouseX <= tab.x + 110 && mouseY >= 26 && mouseY <= 66;
+        const isPress = isHover && isMouseDown;
+        const isSelected = activeTab === tab.id;
+
+        const btnSlice = isPress ? 'buttonPressed9-Slice' : (isHover || isSelected ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice');
+        draw9Slice(btnSlice, tab.x, 26, 110, 40);
+
+        ctx.fillStyle = isSelected ? '#fef08a' : (isHover ? '#ffffff' : '#cbd5e1');
+        ctx.font = '8px PressStart2P, monospace';
+        ctx.fillText(tab.label, tab.x + 18, 50);
+      });
+
+      // Ícone de Settings
+      draw9Slice('buttonNormal9-Slice', 820, 26, 40, 40);
+      drawSprite('settingsIcon', 829, 34);
+
+      // 2. PAINEL ESQUERDO: STATUS DO HERÓI (Hearts, HP Bar, Mana Bar, Stats)
+      draw9Slice('mainPanel9-Slice', 20, 90, 320, 420);
+
+      // Topo ornado do painel
+      drawSprite('ornateDesign3', 145, 102, 70, 18);
+
+      ctx.fillStyle = '#fca5a5';
+      ctx.font = '10px PressStart2P, monospace';
+      ctx.fillText('CHARACTER VITALS', 56, 136);
+
+      // Divisor Ornato
+      drawSprite('dividerMiddle', 50, 146, 260, 14);
+
+      // Vida (Hearts)
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '8px PressStart2P, monospace';
+      ctx.fillText('HEALTH:', 44, 180);
+      for (let i = 0; i < 5; i++) {
+        if (i < 4) {
+          drawSprite('heartFull', 120 + i * 26, 168);
+        } else {
+          drawSprite('heartHalf', 120 + i * 26, 168);
+        }
+      }
+
+      // HP Bar com Rounded Bar Frame
+      drawSprite('roundedBarFrame', 44, 200, 272, 16);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(48, 204, 210, 8); // Barra de vida cheia 80%
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '7px PressStart2P, monospace';
+      ctx.fillText('840 / 1050 HP', 126, 211);
+
+      // Mana Bar com Rounded Bar Frame
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '8px PressStart2P, monospace';
+      ctx.fillText('MANA:', 44, 240);
+
+      drawSprite('roundedBarFrame', 44, 248, 272, 16);
+      ctx.fillStyle = '#2563eb';
+      ctx.fillRect(48, 252, 180, 8); // Barra de mana cheia 70%
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '7px PressStart2P, monospace';
+      ctx.fillText('420 / 600 MP', 132, 259);
+
+      // Atributos
+      drawSprite('dividerMiddle', 50, 276, 260, 14);
+
+      const stats = [
+        { label: 'BLOODLINE', val: 'Vampiric Scion' },
+        { label: 'ARMOR', val: '450' },
+        { label: 'EVASION', val: '280' },
+        { label: 'CRIT CHANCE', val: '24.5%' },
+        { label: 'ATTACK SPD', val: '1.65 /s' },
+        { label: 'FIRE RES', val: '+45%' },
+        { label: 'COLD RES', val: '+62%' },
+        { label: 'LIGHTNING', val: '+75%' },
+        { label: 'CHAOS RES', val: '-10%' }
+      ];
+
+      stats.forEach((st, idx) => {
+        const sy = 310 + idx * 20;
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '8px PressStart2P, monospace';
+        ctx.fillText(st.label, 44, sy);
+
+        ctx.fillStyle = st.val.includes('+') ? '#4ade80' : (st.val.includes('-') ? '#f87171' : '#e2e8f0');
+        ctx.fillText(st.val, 210, sy);
+      });
+
+      // 3. PAINEL CENTRAL / DIREITO: INVENTÁRIO & EQUIPAMENTOS
+      draw9Slice('mainPanel9-Slice', 360, 90, 580, 420);
+
+      // Header do Inventário
+      drawSprite('ornateDesign8', 580, 102, 140, 18);
+      ctx.fillStyle = '#fca5a5';
+      ctx.font = '10px PressStart2P, monospace';
+      ctx.fillText('EQUIPMENT & SATCHEL', 510, 136);
+
+      drawSprite('dividerMiddle', 390, 146, 520, 14);
+
+      // Slots de Equipamentos à esquerda (Helm, Chest, Weapon, Shield, etc.)
+      const equipSlots = [
+        { name: 'HELM', x: 470, y: 170 },
+        { name: 'CHEST', x: 470, y: 226 },
+        { name: 'WEAPON', x: 410, y: 226 },
+        { name: 'SHIELD', x: 530, y: 226 },
+        { name: 'GLOVES', x: 410, y: 282 },
+        { name: 'LEGS', x: 470, y: 282 },
+        { name: 'BOOTS', x: 470, y: 338 }
+      ];
+
+      equipSlots.forEach(slot => {
+        const isHover = mouseX >= slot.x && mouseX <= slot.x + 48 && mouseY >= slot.y && mouseY <= slot.y + 48;
+        const frame = isHover ? 'buttonHovered9-Slice' : 'panelFrame9-Slice';
+        draw9Slice(frame, slot.x, slot.y, 48, 48);
+
+        ctx.fillStyle = '#64748b';
+        ctx.font = '6px PressStart2P, monospace';
+        ctx.fillText(slot.name, slot.x + 6, slot.y + 28);
+      });
+
+      // Grade da Mochila / Inventário (5 x 4)
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '8px PressStart2P, monospace';
+      ctx.fillText('BACKPACK (20 SLOTS)', 620, 180);
+
+      const gridStartX = 620;
+      const gridStartY = 195;
+      const slotSize = 44;
+      const gap = 8;
+
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 5; c++) {
+          const sx = gridStartX + c * (slotSize + gap);
+          const sy = gridStartY + r * (slotSize + gap);
+
+          const isHover = mouseX >= sx && mouseX <= sx + slotSize && mouseY >= sy && mouseY <= sy + slotSize;
+          const bg = isHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice';
+          draw9Slice(bg, sx, sy, slotSize, slotSize);
+
+          // Exemplo de item em alguns slots
+          if (r === 0 && c === 0) {
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillRect(sx + 10, sy + 10, 24, 24);
+          } else if (r === 1 && c === 2) {
+            ctx.fillStyle = '#60a5fa';
+            ctx.fillRect(sx + 10, sy + 10, 24, 24);
+          }
+        }
+      }
+
+      // Rodapé com Botão de Ação Ornado (Ex: SORT BAG / DROP)
+      draw9Slice('buttonNormal9-Slice', 620, 430, 140, 36);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '8px PressStart2P, monospace';
+      ctx.fillText('SORT BAG', 652, 452);
+
+      draw9Slice('buttonHovered9-Slice', 775, 430, 120, 36);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillText('DISMANTLE', 788, 452);
+
+      requestAnimationFrame(render);
+    }
+
+    canvas.addEventListener('mousemove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      mouseX = (e.clientX - rect.left) * (canvas.width / rect.width);
+      mouseY = (e.clientY - rect.top) * (canvas.height / rect.height);
+    });
+
+    canvas.addEventListener('mousedown', () => { isMouseDown = true; });
+    canvas.addEventListener('mouseup', () => {
+      isMouseDown = false;
+      // Checar abas
+      if (mouseY >= 26 && mouseY <= 66) {
+        if (mouseX >= 420 && mouseX <= 530) activeTab = 'combat';
+        else if (mouseX >= 550 && mouseX <= 660) activeTab = 'passives';
+        else if (mouseX >= 690 && mouseX <= 800) activeTab = 'inventory';
+      }
+    });
+  </script>
+</body>
+</html>

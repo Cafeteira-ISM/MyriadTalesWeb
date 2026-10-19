@@ -1,0 +1,68 @@
+[
+  {
+    "id": "flat_phys",
+    "name": "Heavy",
+    "type": "prefix",
+    "tier": 1,
+    "stat": "flat_phys",
+    "minValue": 8.0,
+    "maxValue": 14.0,
+    "weight": 1000,
+    "description": "Adds # to # Physical Damage"
+  },
+  {
+    "id": "inc_phys",
+    "name": "Merciless",
+    "type": "prefix",
+    "tier": 1,
+    "stat": "inc_phys",
+    "minValue": 0.25,
+    "maxValue": 0.45,
+    "weight": 600,
+    "description": "#% Increased Physical Damage"
+  },
+  {
+    "id": "flat_life",
+    "name": "Vigorous",
+    "type": "prefix",
+    "tier": 1,
+    "stat": "flat_life",
+    "minValue": 35.0,
+    "maxValue": 65.0,
+    "weight": 1000,
+    "description": "+# to Maximum Life"
+  },
+  {
+    "id": "attack_speed",
+    "name": "of Zeal",
+    "type": "suffix",
+    "tier": 1,
+    "stat": "attack_speed",
+    "minValue": 0.1,
+    "maxValue": 0.18,
+    "weight": 800,
+    "description": "#% Increased Attack Speed"
+  },
+  {
+    "id": "crit_chance",
+    "name": "of Destruction",
+    "type": "suffix",
+    "tier": 1,
+    "stat": "crit_chance",
+    "minValue": 0.05,
+    "maxValue": 0.12,
+    "weight": 700,
+    "description": "#% Increased Critical Strike Chance"
+  },
+  {
+    "id": "fire_res",
+    "name": "of the Hearth",
+    "type": "suffix",
+    "tier": 1,
+    "stat": "fire_res",
+    "minValue": 15.0,
+    "maxValue": 30.0,
+    "weight": 900,
+    "description": "+#% to Fire Resistance"
+  }
+]

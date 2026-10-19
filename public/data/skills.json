@@ -1,0 +1,56 @@
+[
+  {
+    "id": "cleave",
+    "name": "Heavy Cleave",
+    "tags": ["attack", "melee", "physical", "area"],
+    "baseDamage": 45.0,
+    "damageType": "physical",
+    "cooldown": 0.35,
+    "manaCost": 5.0,
+    "range": 95.0,
+    "description": "Swings a massive arc cutting all enemies in front."
+  },
+  {
+    "id": "fireball",
+    "name": "Volcanic Fireball",
+    "tags": ["spell", "fire", "projectile", "area"],
+    "baseDamage": 60.0,
+    "damageType": "fire",
+    "cooldown": 0.6,
+    "manaCost": 14.0,
+    "projectileSpeed": 450.0,
+    "description": "Launches a flaming sphere that detonates on impact."
+  },
+  {
+    "id": "frost_nova",
+    "name": "Frost Nova",
+    "tags": ["spell", "cold", "area"],
+    "baseDamage": 50.0,
+    "damageType": "cold",
+    "cooldown": 1.2,
+    "manaCost": 18.0,
+    "range": 160.0,
+    "description": "Explodes an icy shockwave around the caster chilling enemies."
+  },
+  {
+    "id": "spark_chain",
+    "name": "Spark Chain",
+    "tags": ["spell", "lightning", "projectile"],
+    "baseDamage": 35.0,
+    "damageType": "lightning",
+    "cooldown": 0.45,
+    "manaCost": 10.0,
+    "projectileSpeed": 520.0,
+    "description": "Unleashes erratic electrical sparks bouncing across the terrain."
+  },
+  {
+    "id": "summon_skeleton",
+    "name": "Raise Skeleton Warrior",
+    "tags": ["spell", "minion", "physical"],
+    "baseDamage": 25.0,
+    "damageType": "physical",
+    "cooldown": 3.0,
+    "manaCost": 25.0,
+    "description": "Summons a persistent skeletal soldier that fights alongside the hero."
+  }
+]
