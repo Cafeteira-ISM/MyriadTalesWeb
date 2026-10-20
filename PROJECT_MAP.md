@@ -346,3 +346,20 @@
 29. **Correcao de Loop Infinito na Morte de Monstros (Immunity & Targeting Filter):**
     - Monstros em estado Death ou com hp <= 0 agora sao estritamente ignorados no loop de busca de alvos do Auto-Combat, no clique do mouse e no calculo de colisao de dano (triggerAttack).
     - Corrigido o bug onde o heroi continuava atingindo corpos de monstros em animacao de morte no chao, gerando drops, ouro, dano e XP infinitos.
+
+30. **Separacao Visual de Equipamento e Inventario (Layout Modular Vertical na Direita):**
+    - O painel direito foi dividido em duas janelas ornamentadas independentes:
+      1. Janela Superior (EQUIPMENT): Dimensoes 475x410px, exibindo o paperdoll com os 11 slots de armaduras e armas, alem do botao [X] de fechar.
+      2. Janela Inferior (INVENTORY & SATCHEL): Dimensoes 475x485px, exibindo a grade 5x4 da mochila (slots de 48px), o slot de lixeira [X] e o botao SORT BAG alinhado a direita.
+    - Assegurada a area central da tela 1920x1080 totalmente desimpedida para futuras interacoes com NPCs, Forja e Crafting sem sobreposicao com a tela de atributos ou itens.
+
+31. **Ajuste Fino de Posicionamento dos Slots de Equipamento e Mochila:**
+    - **Equipamentos:** Slots movidos para a esquerda (`eqCenterX = 1550`) e descidos verticalmente (`y` inicial em 155px com incremento de 58px por fileira), liberando espaco util a direita do frame de equipamentos.
+    - **Mochila (Satchel Grid):** Grid 5x4 reposicionado para baixo (`gridStartY = 598`), titulo descido para manter o respiro visual, e slot de lixeira / botao `SORT BAG` ajustados para a base (`y: 850` e `y: 856`).
+    - Todos os manipuladores de eventos (`openContextMenuAt`, `handleInventoryMouseDown` e `handleInventoryMouseUp`) sincronizados com precisao para garantir drag-and-drop, clique direito e ordenacao sem falhas.
+
+32. **Reposicionamento do Ouro e Botao de Configuracoes na Barra Superior:**
+    - **Contador de Gold:** Movido do canto direito para ficar diretamente ao lado do nome da area/mapa no banner da esquerda (`• GOLD: X`), unificando as informacoes de regiao e recompensa.
+    - **Botao de Configuracoes (`CFG`):** Adicionado na extremidade direita da barra superior (`x: canvas.width - 66`, `y: 16`, tamanho 38x38), com estilo de moldura e soquete identico aos slots de habilidades.
+    - **Sprite Placeholder:** Registrado como `icon_settings` apontando para `public/textures/icons/actions/settings.png`, pronto para ser substituido por arte definitiva.
+    - **Persistencia Global:** O botao permanece visivel e clicavel em todas as visoes que compartilham a barra superior (Combate, Arvore de Passivas, Ascendancy, Inventario e Mapa Mundi).
