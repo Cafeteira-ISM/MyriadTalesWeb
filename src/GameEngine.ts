@@ -353,7 +353,9 @@ export class GameEngine {
     animTimer: 0,
     attackCooldown: 0,
     gold: 350,
-    level: 42,
+    level: 1, // Start at level 1
+    currentXp: 0,
+    nextLevelXp: 100,
     worldTier: 1,
     autoCombat: false,
     // Dynamic Combat & Defense stats (recalculated in real-time)
@@ -422,6 +424,47 @@ export class GameEngine {
     this.recalculateStats();
     this.lastTime = performance.now();
     requestAnimationFrame(this.loop.bind(this));
+  }
+
+  public resetCharacter() {
+    this.player.level = 1;
+    this.player.currentXp = 0;
+    this.player.nextLevelXp = 100;
+    this.player.worldTier = 1;
+    this.player.gold = 0;
+    this.passiveTree.resetTree();
+    this.passiveTree.availablePoints = 0; // Starts with 0 points at level 1
+    this.recalculateStats();
+    this.player.hp = this.player.maxHp;
+    this.player.mana = this.player.maxMana;
+  }
+
+  public addExperience(amount: number) {
+    this.player.currentXp += amount;
+    while (this.player.currentXp >= this.player.nextLevelXp) {
+      this.player.currentXp -= this.player.nextLevelXp;
+      this.triggerLevelUp();
+    }
+  }
+
+  private triggerLevelUp() {
+    this.player.level++;
+    // Exponential / progressive next level requirement
+    this.player.nextLevelXp = Math.round(100 * Math.pow(1.22, this.player.level - 1));
+
+    // Award +1 passive point per level
+    this.passiveTree.availablePoints++;
+
+    // Fully replenish HP and Mana on Level Up
+    this.player.hp = this.player.maxHp;
+    this.player.mana = this.player.maxMana;
+
+    // Pop visual message in gold saying "LEVEL UP!"
+    const dn = this.damageNumberPool.get();
+    dn.x = this.player.x;
+    dn.y = this.player.y - 50;
+    dn.amount = 0; // Handled specially or displayed in gold
+    dn.color = '#fef08a';
   }
 
   public travelToZone(waypointId: string) {
@@ -959,6 +1002,13 @@ export class GameEngine {
           this.cameraZoom = Math.max(this.minCameraZoom, parseFloat((this.cameraZoom - 0.1).toFixed(2)));
           return;
         }
+
+        // Click RESET (Level 1 reset button below zoom out)
+        const resetY = minusY + zoomBtnH + zoomBtnGap;
+        if (this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + zoomBtnW && this.mouseY >= resetY && this.mouseY <= resetY + zoomBtnH) {
+          this.resetCharacter();
+          return;
+        }
       }
 
       // Check click on bottom action bar elements
@@ -1468,6 +1518,8 @@ export class GameEngine {
 
         if (m.hp <= 0) {
           this.player.gold += m.isMiniBoss ? 250 : 45;
+          const xpGained = m.isBoss ? 450 : (m.isMiniBoss ? 180 : 35);
+          this.addExperience(xpGained);
 
           // Drop gear in inventory
           const emptySlot = this.inventory.findIndex(slot => slot === null);
@@ -1619,6 +1671,7 @@ export class GameEngine {
     if (this.victoryBannerTimer > 0) {
       this.victoryBannerTimer = Math.max(0, this.victoryBannerTimer - dt);
     }
+
   }
 
   private draw() {
@@ -1756,12 +1809,20 @@ export class GameEngine {
       this.ctx.restore();
     }
 
-    // 5. Damage Numbers
+    // 5. Damage Numbers & Visual Callouts
     for (let i = 0; i < this.damageNumberPool.count; i++) {
       const dn = this.damageNumberPool.getActive(i);
       this.ctx.fillStyle = dn.color;
-      this.ctx.font = '10px PressStart2P, monospace';
-      this.ctx.fillText(`${dn.amount}`, dn.x - 12, dn.y);
+      if (dn.amount === 0) {
+        // Special Level Up Text Banner
+        this.ctx.font = '12px PressStart2P, monospace';
+        this.ctx.textAlign = 'center';
+        this.ctx.fillText('LEVEL UP!', dn.x, dn.y);
+        this.ctx.textAlign = 'left';
+      } else {
+        this.ctx.font = '10px PressStart2P, monospace';
+        this.ctx.fillText(`${dn.amount}`, dn.x - 12, dn.y);
+      }
     }
 
     // Restore context so UI, HUD, and Modals are rendered 1:1 on screen without any distortion
@@ -1853,7 +1914,7 @@ export class GameEngine {
       const vPanelX = 16;
       const vPanelY = 68;
       const vPanelW = 340;
-      const vPanelH = 92;
+      const vPanelH = 112;
       this.draw9Slice('mainPanel9-Slice', vPanelX, vPanelY, vPanelW, vPanelH);
 
       // HP Bar (Centered nicely inside panel)
@@ -1900,7 +1961,26 @@ export class GameEngine {
       this.ctx.font = '8px PressStart2P, monospace';
       this.ctx.fillText(`${Math.round(this.player.mana)} / ${this.player.maxMana} MP`, barX + barW / 2, vPanelY + 45);
 
-      // Class and Ascendancy indicator below mana bar (Centered with generous 8px font)
+      // XP Bar
+      this.draw3SliceHorizontal('roundedBarFrame', barX, vPanelY + 56, barW, barH);
+      const xpPct = Math.max(0, Math.min(1, this.player.currentXp / this.player.nextLevelXp));
+      if (xpPct > 0) {
+        const fillW = Math.max(4, (barW - 6) * xpPct);
+        this.ctx.fillStyle = '#d97706';
+        this.ctx.beginPath();
+        if (typeof this.ctx.roundRect === 'function') {
+          this.ctx.roundRect(barX + 3, vPanelY + 58, fillW, barH - 4, 3);
+        } else {
+          this.ctx.rect(barX + 3, vPanelY + 58, fillW, barH - 4);
+        }
+        this.ctx.fill();
+      }
+
+      this.ctx.fillStyle = '#fef08a';
+      this.ctx.font = '8px PressStart2P, monospace';
+      this.ctx.fillText(`LVL ${this.player.level} • XP ${Math.round(this.player.currentXp)} / ${Math.round(this.player.nextLevelXp)} (${Math.floor(xpPct * 100)}%)`, barX + barW / 2, vPanelY + 67);
+
+      // Class and Ascendancy indicator below XP bar (Centered with generous 8px font)
       const curClass = this.characterClasses[this.selectedClassIndex] || this.characterClasses[0];
       const activeAscNames = this.selectedAscendancyIds
         .map(id => {
@@ -1915,7 +1995,7 @@ export class GameEngine {
 
       this.ctx.fillStyle = '#fca5a5';
       this.ctx.font = '8px PressStart2P, monospace';
-      this.ctx.fillText(`${curClass.name.toUpperCase()} • ${activeAscNames || 'NONE'}`, vPanelX + vPanelW / 2, vPanelY + 70);
+      this.ctx.fillText(`${curClass.name.toUpperCase()} • ${activeAscNames || 'NONE'}`, vPanelX + vPanelW / 2, vPanelY + 94);
       this.ctx.textAlign = 'left';
 
       // 3. Vertical Class Selector Buttons (Below vitals panel on the left)
@@ -1963,10 +2043,19 @@ export class GameEngine {
       this.ctx.font = '10px PressStart2P, monospace';
       this.ctx.fillText('- ZOOM OUT', classBtnStartX + zoomBtnW / 2, minusY + 22);
 
+      // Button: RESET Character (Level 1 reset)
+      const resetY = minusY + zoomBtnH + zoomBtnGap;
+      const resetHover = this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + zoomBtnW && this.mouseY >= resetY && this.mouseY <= resetY + zoomBtnH;
+      this.draw9Slice(resetHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', classBtnStartX, resetY, zoomBtnW, zoomBtnH);
+      this.ctx.fillStyle = resetHover ? '#ffffff' : '#f87171';
+      this.ctx.font = '10px PressStart2P, monospace';
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText('RESET', classBtnStartX + zoomBtnW / 2, resetY + 22);
+
       // Current Zoom indicator badge
       this.ctx.fillStyle = '#94a3b8';
       this.ctx.font = '7px PressStart2P, monospace';
-      this.ctx.fillText(`ZOOM: ${(this.cameraZoom * 100).toFixed(0)}%`, classBtnStartX + zoomBtnW / 2, minusY + zoomBtnH + 16);
+      this.ctx.fillText(`ZOOM: ${(this.cameraZoom * 100).toFixed(0)}%`, classBtnStartX + zoomBtnW / 2, resetY + zoomBtnH + 16);
       this.ctx.textAlign = 'left';
 
       // 5. Bottom Functional Hotbar (Only in Combat View)

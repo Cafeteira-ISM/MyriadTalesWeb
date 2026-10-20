@@ -269,6 +269,20 @@
 20. **Slots de Habilidades Passivas no Hotbar Inferior (`GameEngine.ts`):**
     - Adicionado um espaçamento equivalente a 1 slot à direita dos 4 slots de skills ativas (`1, 2, 3, 4`).
     - Implementados **2 slots de habilidades passivas** (`P1` e `P2`) desenhados com o mesmo padrão visual, moldura 9-slice, encaixe interno e badges dos slots de habilidades ativas, garantindo consistência total na interface.
+21. **Botão de Reset do Personagem (`GameEngine.ts`):**
+    - Adicionado botão **`RESET`** empilhado diretamente abaixo do botão `- ZOOM OUT` no painel lateral esquerdo.
+    - Ao ser clicado, reseta o personagem para o **Nível 1**, zera o ouro para 0, limpa todas as alocações da árvore de passivas, restaura os pontos disponíveis para 0 e recalcula os atributos vitais e de combate para os valores iniciais da classe selecionada.
+22. **Sistema de Nível, Barra de XP e Notificação de Level Up (`GameEngine.ts`):**
+    - **Progressão de Nível e Recompensas:**
+      - Inimigos concedem experiência real ao serem abatidos (35 XP monstros comuns, 180 XP mini-bosses, 450 XP chefes de ato).
+      - Ao atingir o limiar de experiência (`nextLevelXp = 100 * 1.22^(level - 1)`), o personagem sobe de nível imediatamente.
+      - Cada level concedido restaura totalmente os pontos de vida (HP) e mana (MP) para o valor máximo e adiciona **+1 ponto de habilidade passiva** na Árvore de Constelações (`passiveTree.availablePoints++`).
+    - **Barra de XP Dedicada no Mini-Painel de Vitais:**
+      - Painel de vitais do canto superior esquerdo expandido para acomodar a barra de XP (`#d97706`) posicionada diretamente abaixo da barra de Mana.
+      - Indicador em fonte pixel com leitura em tempo real: `LVL {level} • XP {current} / {next} ({pct}%)`.
+    - **Mensagem Visual de Level Up:**
+      - Anúncio textual flutuante dourado de celebração `LEVEL UP!` sobre a cabeça do personagem (sem poluição visual ou efeitos no solo).
+
 
 
 
