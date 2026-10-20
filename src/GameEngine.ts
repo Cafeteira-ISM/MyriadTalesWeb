@@ -399,8 +399,8 @@ export class GameEngine {
     this.damageNumberPool = new ObjectPool<DamageNumber>(128, () => new DamageNumber(), (d) => { d.active = true; d.lifeTime = 0; });
     this.monsterPool = new ObjectPool<Monster>(48, () => new Monster(), (m) => { m.active = true; m.hitFlash = 0; m.attackCooldown = 0; });
 
-    // Inventory 30 slots
-    for (let i = 0; i < 30; i++) this.inventory.push(null);
+    // Inventory 20 slots (5x4 grid)
+    for (let i = 0; i < 20; i++) this.inventory.push(null);
 
     this.setupInputs();
   }
@@ -414,11 +414,7 @@ export class GameEngine {
     await this.loadOrnateUI();
     await audio.preloadAudio();
 
-    // Give player starting equipment & drops
-    this.equipment.weapon = ItemGenerator.generateDrop(1, 'Magic');
-    this.equipment.helm = ItemGenerator.generateDrop(1, 'Normal');
-    this.inventory[0] = ItemGenerator.generateDrop(1, 'Rare');
-    this.inventory[1] = ItemGenerator.generateDrop(1, 'Unique'); // Test Unique for Taint Forge!
+    // Start with empty equipment and satchel (drops obtained via gameplay)
 
     // Start in peaceful town Oakhaven Town (Act 1)
     this.travelToZone('act1_stage1');
@@ -1154,19 +1150,19 @@ export class GameEngine {
   }
 
   private openContextMenuAt(x: number, y: number) {
-    // 1. Check Equipped Slots (New Ornate Paperdoll coordinates)
+    // 1. Check Equipped Slots (Right-aligned Equipment panel at x: 1300)
     const eqSlots: { slot: keyof GameEngine['equipment']; x: number; y: number }[] = [
-      { slot: 'helm', x: 440, y: 140 },
-      { slot: 'amulet', x: 500, y: 140 },
-      { slot: 'weapon', x: 380, y: 198 },
-      { slot: 'chest', x: 440, y: 198 },
-      { slot: 'shield', x: 500, y: 198 },
-      { slot: 'gloves', x: 380, y: 256 },
-      { slot: 'belt', x: 440, y: 256 },
-      { slot: 'ring1', x: 500, y: 256 },
-      { slot: 'legs', x: 440, y: 314 },
-      { slot: 'ring2', x: 500, y: 314 },
-      { slot: 'boots', x: 440, y: 372 }
+      { slot: 'helm', x: 1395, y: 140 },
+      { slot: 'amulet', x: 1455, y: 140 },
+      { slot: 'weapon', x: 1335, y: 198 },
+      { slot: 'chest', x: 1395, y: 198 },
+      { slot: 'shield', x: 1455, y: 198 },
+      { slot: 'gloves', x: 1335, y: 256 },
+      { slot: 'belt', x: 1395, y: 256 },
+      { slot: 'ring1', x: 1455, y: 256 },
+      { slot: 'legs', x: 1395, y: 314 },
+      { slot: 'ring2', x: 1455, y: 314 },
+      { slot: 'boots', x: 1395, y: 372 }
     ];
 
     for (const eq of eqSlots) {
@@ -1184,7 +1180,7 @@ export class GameEngine {
               {
                 label: 'Unequip',
                 action: () => {
-                  const emptyIdx = this.inventory.findIndex(s => s === null);
+                  const emptyIdx = this.inventory.slice(0, 20).findIndex(s => s === null);
                   if (emptyIdx !== -1) {
                     this.inventory[emptyIdx] = this.equipment[eq.slot];
                     this.equipment[eq.slot] = null;
@@ -1199,8 +1195,8 @@ export class GameEngine {
       }
     }
 
-    // 2. Check Inventory Grid (5x4 = 20 slots)
-    const gridStartX = 585;
+    // 2. Check Inventory Grid (5x4 = 20 slots at x: 1540)
+    const gridStartX = 1540;
     const gridStartY = 160;
     const slotSize = 44;
     const gap = 8;
@@ -1277,39 +1273,25 @@ export class GameEngine {
   }
 
   private handleInventoryMouseDown() {
-    // Check [X] close button
-    if (this.mouseX >= 900 && this.mouseX <= 928 && this.mouseY >= 82 && this.mouseY <= 110) {
+    // Check [X] close button (top right of right panel)
+    if (this.mouseX >= 1855 && this.mouseX <= 1883 && this.mouseY >= 82 && this.mouseY <= 110) {
       this.activeView = 'game';
       return;
     }
 
-    // Check Vitals Tabs (Overview, Offense, Defense)
-    if (this.mouseY >= 244 && this.mouseY <= 272) {
-      if (this.mouseX >= 38 && this.mouseX <= 122) {
-        this.vitalsTab = 'overview';
-        return;
-      } else if (this.mouseX >= 128 && this.mouseX <= 212) {
-        this.vitalsTab = 'offense';
-        return;
-      } else if (this.mouseX >= 218 && this.mouseX <= 302) {
-        this.vitalsTab = 'defense';
-        return;
-      }
-    }
-
     // Check Equipped slots drag start
     const eqSlots: { slot: keyof GameEngine['equipment']; x: number; y: number }[] = [
-      { slot: 'helm', x: 440, y: 140 },
-      { slot: 'amulet', x: 500, y: 140 },
-      { slot: 'weapon', x: 380, y: 198 },
-      { slot: 'chest', x: 440, y: 198 },
-      { slot: 'shield', x: 500, y: 198 },
-      { slot: 'gloves', x: 380, y: 256 },
-      { slot: 'belt', x: 440, y: 256 },
-      { slot: 'ring1', x: 500, y: 256 },
-      { slot: 'legs', x: 440, y: 314 },
-      { slot: 'ring2', x: 500, y: 314 },
-      { slot: 'boots', x: 440, y: 372 }
+      { slot: 'helm', x: 1395, y: 140 },
+      { slot: 'amulet', x: 1455, y: 140 },
+      { slot: 'weapon', x: 1335, y: 198 },
+      { slot: 'chest', x: 1395, y: 198 },
+      { slot: 'shield', x: 1455, y: 198 },
+      { slot: 'gloves', x: 1335, y: 256 },
+      { slot: 'belt', x: 1395, y: 256 },
+      { slot: 'ring1', x: 1455, y: 256 },
+      { slot: 'legs', x: 1395, y: 314 },
+      { slot: 'ring2', x: 1455, y: 314 },
+      { slot: 'boots', x: 1395, y: 372 }
     ];
 
     for (const eq of eqSlots) {
@@ -1323,7 +1305,7 @@ export class GameEngine {
     }
 
     // Check Inventory Grid drag start
-    const gridStartX = 585;
+    const gridStartX = 1540;
     const gridStartY = 160;
     const slotSize = 44;
     const gap = 8;
@@ -1343,14 +1325,15 @@ export class GameEngine {
       }
     }
 
-    // Sort Bag Button
-    if (this.mouseX >= 585 && this.mouseX <= 840 && this.mouseY >= 440 && this.mouseY <= 478) {
-      const existing = this.inventory.filter((item): item is EquipmentItem => item !== null);
+    // Sort Bag Button (aligned with last 2 columns: 1696 to 1792, width 96px, 1 slot lower)
+    if (this.mouseX >= 1696 && this.mouseX <= 1792 && this.mouseY >= 420 && this.mouseY <= 456) {
+      audio.play('ui_click', 0.6);
+      const existing = this.inventory.slice(0, 20).filter((item): item is EquipmentItem => item !== null);
       existing.sort((a, b) => {
         const order: Record<string, number> = { 'Unique': 0, 'Rare': 1, 'Magic': 2, 'Normal': 3 };
         return (order[a.rarity] ?? 99) - (order[b.rarity] ?? 99);
       });
-      for (let i = 0; i < this.inventory.length; i++) {
+      for (let i = 0; i < 20; i++) {
         this.inventory[i] = existing[i] || null;
       }
     }
@@ -1361,19 +1344,31 @@ export class GameEngine {
     const dragged = this.draggedItem;
     this.draggedItem = null;
 
+    // Check Trash Slot drop (x: 1540, y: 416, size: 44 - aligned with column 1 of backpack)
+    if (this.mouseX >= 1540 && this.mouseX <= 1540 + 44 && this.mouseY >= 416 && this.mouseY <= 416 + 44) {
+      if (dragged.source === 'inventory' && dragged.index !== undefined) {
+        this.inventory[dragged.index] = null;
+      } else if (dragged.source === 'equipment' && dragged.slot) {
+        this.equipment[dragged.slot as keyof GameEngine['equipment']] = null;
+        this.recalculateStats();
+      }
+      audio.play('ui_click', 0.5);
+      return;
+    }
+
     // Check target Equipped Slots drop
     const eqSlots: { slot: keyof GameEngine['equipment']; x: number; y: number }[] = [
-      { slot: 'helm', x: 440, y: 140 },
-      { slot: 'amulet', x: 500, y: 140 },
-      { slot: 'weapon', x: 380, y: 198 },
-      { slot: 'chest', x: 440, y: 198 },
-      { slot: 'shield', x: 500, y: 198 },
-      { slot: 'gloves', x: 380, y: 256 },
-      { slot: 'belt', x: 440, y: 256 },
-      { slot: 'ring1', x: 500, y: 256 },
-      { slot: 'legs', x: 440, y: 314 },
-      { slot: 'ring2', x: 500, y: 314 },
-      { slot: 'boots', x: 440, y: 372 }
+      { slot: 'helm', x: 1395, y: 140 },
+      { slot: 'amulet', x: 1455, y: 140 },
+      { slot: 'weapon', x: 1335, y: 198 },
+      { slot: 'chest', x: 1395, y: 198 },
+      { slot: 'shield', x: 1455, y: 198 },
+      { slot: 'gloves', x: 1335, y: 256 },
+      { slot: 'belt', x: 1395, y: 256 },
+      { slot: 'ring1', x: 1455, y: 256 },
+      { slot: 'legs', x: 1395, y: 314 },
+      { slot: 'ring2', x: 1455, y: 314 },
+      { slot: 'boots', x: 1395, y: 372 }
     ];
 
     for (const eq of eqSlots) {
@@ -1393,7 +1388,7 @@ export class GameEngine {
     }
 
     // Check target Inventory Grid drop
-    const gridStartX = 585;
+    const gridStartX = 1540;
     const gridStartY = 160;
     const slotSize = 44;
     const gap = 8;
@@ -1561,8 +1556,8 @@ export class GameEngine {
           const xpGained = m.isBoss ? 450 : (m.isMiniBoss ? 180 : 35);
           this.addExperience(xpGained);
 
-          // Drop gear in inventory
-          const emptySlot = this.inventory.findIndex(slot => slot === null);
+          // Drop gear in inventory (strictly slots 0..19)
+          const emptySlot = this.inventory.slice(0, 20).findIndex(slot => slot === null);
           if (emptySlot !== -1 && (m.isMiniBoss || Math.random() < 0.4)) {
             const dropRarity = m.isBoss ? 'Unique' : (m.isMiniBoss ? 'Rare' : undefined);
             this.inventory[emptySlot] = ItemGenerator.generateDrop(this.player.worldTier, dropRarity);
@@ -2272,17 +2267,17 @@ export class GameEngine {
     this.ctx.fillStyle = 'rgba(5, 5, 8, 0.88)';
     this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
-    // 1. LEFT PANEL: CHARACTER VITALS & STATS
-    this.draw9Slice('mainPanel9-Slice', 20, 70, 310, 440);
+    // 1. LEFT PANEL: CHARACTER VITALS & STATS (Widened to 400px to accommodate dual ascendancies)
+    this.draw9Slice('mainPanel9-Slice', 20, 70, 400, 880);
 
     // Ornate top decoration
-    this.drawOrnateSprite('ornateDesign3', 135, 78, 80, 18);
+    this.drawOrnateSprite('ornateDesign3', 180, 78, 80, 18);
 
     this.ctx.fillStyle = '#fca5a5';
     this.ctx.font = '9px PressStart2P, monospace';
-    this.ctx.fillText('CHARACTER VITALS', 54, 110);
+    this.ctx.fillText('CHARACTER VITALS', 99, 110);
 
-    this.drawOrnateSprite('dividerMiddle', 40, 118, 270, 14);
+    this.drawOrnateSprite('dividerMiddle', 40, 118, 360, 14);
 
     // Hearts row
     this.ctx.fillStyle = '#e2e8f0';
@@ -2298,7 +2293,7 @@ export class GameEngine {
 
     // HP Bar (3-slice horizontal frame with pixel-perfect internal fill)
     const invBarX = 40;
-    const invBarW = 270;
+    const invBarW = 360;
     const invBarH = 12;
 
     this.draw3SliceHorizontal('roundedBarFrame', invBarX, 168, invBarW, invBarH);
@@ -2309,7 +2304,7 @@ export class GameEngine {
     }
     this.ctx.fillStyle = '#ffffff';
     this.ctx.font = '7px PressStart2P, monospace';
-    this.ctx.fillText(`${Math.round(this.player.hp)} / ${this.player.maxHp} HP`, 115, 177);
+    this.ctx.fillText(`${Math.round(this.player.hp)} / ${this.player.maxHp} HP`, 160, 177);
 
     // Mana Bar (3-slice horizontal frame with pixel-perfect internal fill)
     this.ctx.fillStyle = '#e2e8f0';
@@ -2324,91 +2319,86 @@ export class GameEngine {
     }
     this.ctx.fillStyle = '#ffffff';
     this.ctx.font = '7px PressStart2P, monospace';
-    this.ctx.fillText(`${Math.round(this.player.mana)} / ${this.player.maxMana} MP`, 120, 215);
+    this.ctx.fillText(`${Math.round(this.player.mana)} / ${this.player.maxMana} MP`, 165, 215);
 
-    this.drawOrnateSprite('dividerMiddle', 40, 230, 270, 10);
-
-    // Vitals Navigation Tabs (OVERVIEW, OFFENSE, DEFENSE)
-    const vTabs: { id: 'overview' | 'offense' | 'defense'; label: string; x: number; w: number }[] = [
-      { id: 'overview', label: 'OVERVIEW', x: 38, w: 84 },
-      { id: 'offense', label: 'OFFENSE', x: 128, w: 84 },
-      { id: 'defense', label: 'DEFENSE', x: 218, w: 84 }
-    ];
-
-    vTabs.forEach(vt => {
-      const isHover = this.mouseX >= vt.x && this.mouseX <= vt.x + vt.w && this.mouseY >= 244 && this.mouseY <= 272;
-      const isSelected = this.vitalsTab === vt.id;
-      const frame = isSelected ? 'buttonPressed9-Slice' : (isHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice');
-      this.draw9Slice(frame, vt.x, 244, vt.w, 28);
-
-      this.ctx.fillStyle = isSelected ? '#fef08a' : (isHover ? '#ffffff' : '#94a3b8');
-      this.ctx.font = '6px PressStart2P, monospace';
-      const offset = Math.floor((vt.w - vt.label.length * 6) / 2);
-      this.ctx.fillText(vt.label, vt.x + offset, 261);
-    });
-
-    // Dynamic Stats List per Tab
-    let stats: { label: string; val: string; color?: string }[] = [];
-
+    // All Stats Categories Rendered Vertically
     const currentClass = this.characterClasses[this.selectedClassIndex] || this.characterClasses[0];
 
-    if (this.vitalsTab === 'overview') {
-      stats = [
-        { label: 'CLASS', val: currentClass.name },
-        { label: 'ASCENDANCY', val: this.selectedAscendancyIds.join(' / ').toUpperCase() || 'NONE' },
-        { label: 'LEVEL', val: `${this.player.level}` },
-        { label: 'WORLD TIER', val: `Tier ${this.player.worldTier}` },
-        { label: 'MOVE SPEED', val: `${Math.round(this.player.speed)}` },
-        { label: 'PASSIVES ALLOC', val: `${this.passiveTree.allocatedNodes.size}` },
-        { label: 'LIFE REGEN', val: `+${this.player.lifeRegen.toFixed(1)} /s` },
-        { label: 'MANA REGEN', val: `+${this.player.manaRegen.toFixed(1)} /s` }
-      ];
-    } else if (this.vitalsTab === 'offense') {
-      stats = [
-        { label: 'BASE DAMAGE', val: `${this.player.minDamage} - ${this.player.maxDamage}` },
-        { label: 'ATTACK SPEED', val: `${this.player.attackSpeed.toFixed(2)} /s` },
-        { label: 'CRIT CHANCE', val: `${this.player.critChance.toFixed(1)}%` },
-        { label: 'CRIT MULTI', val: `${this.player.critMultiplier}%` },
-        { label: 'INC PHYSICAL', val: `+${this.player.incPhysDmg}%`, color: '#e2e8f0' },
-        { label: 'INC FIRE', val: `+${this.player.incFireDmg}%`, color: '#f87171' },
-        { label: 'INC COLD', val: `+${this.player.incColdDmg}%`, color: '#38bdf8' },
-        { label: 'INC LIGHTNING', val: `+${this.player.incLightningDmg}%`, color: '#facc15' },
-        { label: 'INC CHAOS', val: `+${this.player.incChaosDmg}%`, color: '#c084fc' }
-      ];
-    } else if (this.vitalsTab === 'defense') {
-      stats = [
-        { label: 'TOTAL ARMOR', val: `${this.player.totalArmor}` },
-        { label: 'PHY MITIGATION', val: `${this.player.physMitigation.toFixed(1)}%` },
-        { label: 'BLOCK CHANCE', val: `${this.player.blockChance}%` },
-        { label: 'FIRE RESIST', val: `${this.player.resists.fire}%` },
-        { label: 'COLD RESIST', val: `${this.player.resists.cold}%` },
-        { label: 'LIGHTNING RES', val: `${this.player.resists.lightning}%` },
-        { label: 'CHAOS RESIST', val: `${this.player.resists.chaos}%` }
-      ];
+    const statSections: { title: string; items: { label: string; val: string; color?: string }[] }[] = [
+      {
+        title: 'OVERVIEW',
+        items: [
+          { label: 'CLASS', val: currentClass.name },
+          { label: 'ASCENDANCY', val: this.selectedAscendancyIds.join(' / ').toUpperCase() || 'NONE' },
+          { label: 'LEVEL', val: `${this.player.level}` },
+          { label: 'WORLD TIER', val: `Tier ${this.player.worldTier}` },
+          { label: 'MOVE SPEED', val: `${Math.round(this.player.speed)}` },
+          { label: 'PASSIVES', val: `${this.passiveTree.allocatedNodes.size}` },
+          { label: 'LIFE REGEN', val: `+${this.player.lifeRegen.toFixed(1)}/s` },
+          { label: 'MANA REGEN', val: `+${this.player.manaRegen.toFixed(1)}/s` }
+        ]
+      },
+      {
+        title: 'OFFENSE',
+        items: [
+          { label: 'BASE DMG', val: `${this.player.minDamage}-${this.player.maxDamage}` },
+          { label: 'ATK SPEED', val: `${this.player.attackSpeed.toFixed(2)}/s` },
+          { label: 'CRIT CHANCE', val: `${this.player.critChance.toFixed(1)}%` },
+          { label: 'CRIT MULTI', val: `${this.player.critMultiplier}%` },
+          { label: 'INC PHYS', val: `+${this.player.incPhysDmg}%`, color: '#e2e8f0' },
+          { label: 'INC FIRE', val: `+${this.player.incFireDmg}%`, color: '#f87171' },
+          { label: 'INC COLD', val: `+${this.player.incColdDmg}%`, color: '#38bdf8' },
+          { label: 'INC LIGHT', val: `+${this.player.incLightningDmg}%`, color: '#facc15' },
+          { label: 'INC CHAOS', val: `+${this.player.incChaosDmg}%`, color: '#c084fc' }
+        ]
+      },
+      {
+        title: 'DEFENSE',
+        items: [
+          { label: 'TOTAL ARMOR', val: `${this.player.totalArmor}` },
+          { label: 'PHY MITIG', val: `${this.player.physMitigation.toFixed(1)}%` },
+          { label: 'BLOCK CHANCE', val: `${this.player.blockChance}%` },
+          { label: 'FIRE RESIST', val: `${this.player.resists.fire}%`, color: '#f87171' },
+          { label: 'COLD RESIST', val: `${this.player.resists.cold}%`, color: '#38bdf8' },
+          { label: 'LIGHT RESIST', val: `${this.player.resists.lightning}%`, color: '#facc15' },
+          { label: 'CHAOS RESIST', val: `${this.player.resists.chaos}%`, color: '#c084fc' }
+        ]
+      }
+    ];
+
+    let curY = 246;
+    for (const sec of statSections) {
+      // Section header banner
+      this.drawOrnateSprite('dividerMiddle', 40, curY - 14, 360, 8);
+      this.ctx.fillStyle = '#fca5a5';
+      this.ctx.font = '8px PressStart2P, monospace';
+      this.ctx.fillText(sec.title, 40, curY);
+      curY += 18;
+
+      for (const st of sec.items) {
+        this.ctx.fillStyle = '#94a3b8';
+        this.ctx.font = '7px PressStart2P, monospace';
+        this.ctx.fillText(st.label, 38, curY);
+
+        this.ctx.fillStyle = st.color || (st.val.includes('+') ? '#4ade80' : '#e2e8f0');
+        this.ctx.fillText(st.val, 195, curY);
+        curY += 21;
+      }
+      curY += 6;
     }
 
-    stats.forEach((st, idx) => {
-      const stepY = stats.length > 8 ? 21 : 24;
-      const sy = 290 + idx * stepY;
-      this.ctx.fillStyle = '#94a3b8';
-      this.ctx.font = '7px PressStart2P, monospace';
-      this.ctx.fillText(st.label, 38, sy);
-
-      this.ctx.fillStyle = st.color || (st.val.includes('+') ? '#4ade80' : '#e2e8f0');
-      this.ctx.fillText(st.val, 175, sy);
-    });
-
-    // 2. RIGHT PANEL: EQUIPMENT PAPERDOLL & INVENTORY
-    this.draw9Slice('mainPanel9-Slice', 345, 70, 595, 440);
+    // 2. RIGHT PANEL: EQUIPMENT PAPERDOLL & INVENTORY (Moved to the far right edge of 1920 canvas)
+    const rightPanelX = 1300;
+    this.draw9Slice('mainPanel9-Slice', rightPanelX, 70, 595, 440);
 
     // Header & Ornate design
-    this.drawOrnateSprite('ornateDesign8', 565, 78, 140, 18);
+    this.drawOrnateSprite('ornateDesign8', rightPanelX + 220, 78, 140, 18);
     this.ctx.fillStyle = '#fca5a5';
     this.ctx.font = '10px PressStart2P, monospace';
-    this.ctx.fillText('EQUIPMENT & SATCHEL', 495, 110);
+    this.ctx.fillText('EQUIPMENT & SATCHEL', rightPanelX + 150, 110);
 
     // Close [X] Button (Top Right)
-    const closeBtnX = 900;
+    const closeBtnX = rightPanelX + 555;
     const closeBtnY = 82;
     const isCloseHover = this.mouseX >= closeBtnX && this.mouseX <= closeBtnX + 28 && this.mouseY >= closeBtnY && this.mouseY <= closeBtnY + 28;
     this.draw9Slice(isCloseHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', closeBtnX, closeBtnY, 28, 28);
@@ -2416,21 +2406,21 @@ export class GameEngine {
     this.ctx.font = '9px PressStart2P, monospace';
     this.ctx.fillText('X', closeBtnX + 9, closeBtnY + 18);
 
-    this.drawOrnateSprite('dividerMiddle', 365, 118, 555, 14);
+    this.drawOrnateSprite('dividerMiddle', rightPanelX + 20, 118, 555, 14);
 
     // 3. Equipped slots (Paperdoll: 11 slots)
     const eqSlots: { slot: keyof GameEngine['equipment']; label: string; x: number; y: number }[] = [
-      { slot: 'helm', label: 'HELM', x: 440, y: 140 },
-      { slot: 'amulet', label: 'AMULET', x: 500, y: 140 },
-      { slot: 'weapon', label: 'WEAPON', x: 380, y: 198 },
-      { slot: 'chest', label: 'CHEST', x: 440, y: 198 },
-      { slot: 'shield', label: 'SHIELD', x: 500, y: 198 },
-      { slot: 'gloves', label: 'GLOVES', x: 380, y: 256 },
-      { slot: 'belt', label: 'BELT', x: 440, y: 256 },
-      { slot: 'ring1', label: 'RING 1', x: 500, y: 256 },
-      { slot: 'legs', label: 'LEGS', x: 440, y: 314 },
-      { slot: 'ring2', label: 'RING 2', x: 500, y: 314 },
-      { slot: 'boots', label: 'BOOTS', x: 440, y: 372 }
+      { slot: 'helm', label: 'HELM', x: rightPanelX + 95, y: 140 },
+      { slot: 'amulet', label: 'AMULET', x: rightPanelX + 155, y: 140 },
+      { slot: 'weapon', label: 'WEAPON', x: rightPanelX + 35, y: 198 },
+      { slot: 'chest', label: 'CHEST', x: rightPanelX + 95, y: 198 },
+      { slot: 'shield', label: 'SHIELD', x: rightPanelX + 155, y: 198 },
+      { slot: 'gloves', label: 'GLOVES', x: rightPanelX + 35, y: 256 },
+      { slot: 'belt', label: 'BELT', x: rightPanelX + 95, y: 256 },
+      { slot: 'ring1', label: 'RING 1', x: rightPanelX + 155, y: 256 },
+      { slot: 'legs', label: 'LEGS', x: rightPanelX + 95, y: 314 },
+      { slot: 'ring2', label: 'RING 2', x: rightPanelX + 155, y: 314 },
+      { slot: 'boots', label: 'BOOTS', x: rightPanelX + 95, y: 372 }
     ];
 
     let hovered: EquipmentItem | null = null;
@@ -2470,14 +2460,14 @@ export class GameEngine {
     });
 
     // 4. Backpack Grid (5 columns x 4 rows = 20 active displayed slots)
-    this.ctx.fillStyle = '#cbd5e1';
-    this.ctx.font = '8px PressStart2P, monospace';
-    this.ctx.fillText('BACKPACK (20 SLOTS)', 585, 144);
-
-    const gridStartX = 585;
+    const gridStartX = rightPanelX + 240;
     const gridStartY = 160;
     const slotSize = 44;
     const gap = 8;
+
+    this.ctx.fillStyle = '#cbd5e1';
+    this.ctx.font = '8px PressStart2P, monospace';
+    this.ctx.fillText('BACKPACK (20 SLOTS)', gridStartX, 144);
 
     for (let i = 0; i < 20; i++) {
       const col = i % 5;
@@ -2515,19 +2505,38 @@ export class GameEngine {
       }
     }
 
-    // 5. Action Button (Sort Bag)
-    const sortX = 585;
-    const sortY = 440;
-    const sortW = 252;
-    const sortH = 38;
+    // 5. Trash / Destroy Slot (Slot with an 'X' to destroy dragged items - aligned with column 1 of backpack)
+    const trashX = gridStartX;
+    const trashY = 416;
+    const trashSize = 44;
+    const isHoverTrash = this.mouseX >= trashX && this.mouseX <= trashX + trashSize && this.mouseY >= trashY && this.mouseY <= trashY + trashSize;
+    this.draw9Slice(isHoverTrash ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', trashX, trashY, trashSize, trashSize);
+
+    // Red X icon
+    this.ctx.strokeStyle = isHoverTrash ? '#ef4444' : '#991b1b';
+    this.ctx.lineWidth = 3;
+    this.ctx.beginPath();
+    this.ctx.moveTo(trashX + 13, trashY + 13);
+    this.ctx.lineTo(trashX + trashSize - 13, trashY + trashSize - 13);
+    this.ctx.moveTo(trashX + trashSize - 13, trashY + 13);
+    this.ctx.lineTo(trashX + 13, trashY + trashSize - 13);
+    this.ctx.stroke();
+
+    // 6. Action Button (Sort Bag) - 2 slots wide (96px), right-aligned below the grid, 1 slot lower
+    const sortX = gridStartX + 156;
+    const sortY = 422;
+    const sortW = 96;
+    const sortH = 32;
     const isHoverSort = this.mouseX >= sortX && this.mouseX <= sortX + sortW && this.mouseY >= sortY && this.mouseY <= sortY + sortH;
     this.draw9Slice(isHoverSort ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', sortX, sortY, sortW, sortH);
 
     this.ctx.fillStyle = isHoverSort ? '#fef08a' : '#e2e8f0';
-    this.ctx.font = '8px PressStart2P, monospace';
-    this.ctx.fillText('SORT BAG', sortX + 82, sortY + 23);
+    this.ctx.font = '7px PressStart2P, monospace';
+    this.ctx.textAlign = 'center';
+    this.ctx.fillText('SORT BAG', sortX + sortW / 2, sortY + 19);
+    this.ctx.textAlign = 'start';
 
-    // 6. Tooltip
+    // 7. Tooltip
     if (hovered && !this.draggedItem && !this.contextMenu) {
       this.drawItemTooltip(hovered, this.mouseX + 16, this.mouseY);
     }

@@ -77,7 +77,8 @@
   - `RING 2` (Anel 2)
   - `LEGS` (CalÃ§as)
   - `BOOTS` (Botas)
-* **Mochila (Backpack):** 20 slots exibidos (capacidade interna para 30).
+* **Painel de Atributos do Personagem (Character Vitals):** Esticado verticalmente e alargado (`400x880px`). Exibe simultaneamente todas as categorias de stats (Overview, Offense e Defense) com divisores ornamentais e codificacao de cor por afinidade elementar, acomodando confortavelmente nomes longos de ascendencias duplas (ex: `JUGGERNAUT / BLOODWEAVER`) sem vazar bordas.
+* **Mochila (Backpack):** Exatamente 20 slots exibidos e alocados (5x4). O personagem agora inicia com o inventario e equipamentos totalmente limpos (itens de teste mock no `init()` foram removidos). Painel de equipamentos e satchel reposicionado na extremidade direita do canvas 1920x1080 (`x: 1300` a `1895`). Botao "Sort Bag" compacto (largura de 2 slots, alinhado a direita da grade). Slot de lixeira ("X") alinhado a esquerda da grade da mochila sob a coluna 1: itens soltos sobre ele sao destruidos permanentemente. Corrigido bug de "itens fantasmas" ao reorganizar com Sort Bag: alocacao agora e estritamente delimitada a 20 slots sem indices residuais.
 * **InteraÃ§Ãµes:**
   - Drag & Drop completo da mochila para qualquer slot vÃ¡lido de equipamento (incluindo slots `RING 1` e `RING 2`).
   - Clique com botÃ£o direito abre menu de contexto (`Equip`, `Use`, `Unequip`, `Drop`).
