@@ -57,7 +57,7 @@ export class Monster {
   public maxHp: number = 100;
   public speed: number = 100;
   public animPrefix: string = 'orc';
-  public state: 'Idle' | 'Walk' | 'Attack01' = 'Idle';
+  public state: 'Idle' | 'Walk' | 'Attack01' | 'Attack02' | 'Attack03' | 'Hurt' | 'Death' = 'Idle';
   public animTimer: number = 0;
   public facingLeft: boolean = false;
   public attackCooldown: number = 0;
@@ -65,6 +65,9 @@ export class Monster {
   public isMiniBoss: boolean = false;
   public isBoss: boolean = false;
   public scale: number = 1.0;
+  public attackVariant: number = 1;
+  public deathTimer: number = 0;
+  public hurtTimer: number = 0;
 }
 
 export class GameEngine {
@@ -95,6 +98,16 @@ export class GameEngine {
   public targetMovePos: { x: number; y: number } | null = null;
   public moveIndicatorTimer: number = 0;
   private isGroundClickStarted: boolean = false;
+
+  // Global Font Scale (Multiplier for all in-game fonts)
+  public fontScale: number = 1.0;
+  public readonly minFontScale: number = 0.7;
+  public readonly maxFontScale: number = 1.5;
+
+  public getFont(baseSize: number, family: string = 'PressStart2P, monospace'): string {
+    const scaledSize = Math.max(5, Math.round(baseSize * this.fontScale));
+    return `${scaledSize}px ${family}`;
+  }
 
   public screenToWorldX(screenX: number): number {
     return this.player.x + (screenX - this.canvas.width / 2) / this.cameraZoom;
@@ -355,9 +368,12 @@ export class GameEngine {
     maxMana: 140,
     speed: 180,
     facingLeft: false,
-    state: 'Idle' as 'Idle' | 'Walk' | 'Attack01',
+    state: 'Idle' as 'Idle' | 'Walk' | 'Attack01' | 'Attack02' | 'Attack03' | 'Hurt' | 'Death',
     animTimer: 0,
     attackCooldown: 0,
+    attackCombo: 0,
+    hurtTimer: 0,
+    deathTimer: 0,
     gold: 350,
     level: 1, // Start at level 1
     currentXp: 0,
@@ -402,7 +418,14 @@ export class GameEngine {
     this.ctx = canvas.getContext('2d')!;
 
     this.damageNumberPool = new ObjectPool<DamageNumber>(128, () => new DamageNumber(), (d) => { d.active = true; d.lifeTime = 0; });
-    this.monsterPool = new ObjectPool<Monster>(48, () => new Monster(), (m) => { m.active = true; m.hitFlash = 0; m.attackCooldown = 0; });
+    this.monsterPool = new ObjectPool<Monster>(48, () => new Monster(), (m) => {
+      m.active = true;
+      m.hitFlash = 0;
+      m.attackCooldown = 0;
+      m.deathTimer = 0;
+      m.hurtTimer = 0;
+      m.state = 'Idle';
+    });
 
     // Inventory 20 slots (5x4 grid)
     for (let i = 0; i < 20; i++) this.inventory.push(null);
@@ -714,40 +737,83 @@ export class GameEngine {
       ['warrior_idle', '/textures/hero/warrior_Idle.png'],
       ['warrior_walk', '/textures/hero/warrior_Walk.png'],
       ['warrior_attack', '/textures/hero/warrior_Attack01.png'],
+      ['warrior_attack01', '/textures/hero/warrior_Attack01.png'],
+      ['warrior_attack02', '/textures/hero/warrior_Attack02.png'],
+      ['warrior_attack03', '/textures/hero/warrior_Attack03.png'],
+      ['warrior_hurt', '/textures/hero/warrior_Hurt.png'],
+      ['warrior_death', '/textures/hero/warrior_Death.png'],
       ['mage_idle', '/textures/hero/mage_Idle.png'],
       ['mage_walk', '/textures/hero/mage_Walk.png'],
       ['mage_attack', '/textures/hero/mage_Attack01.png'],
+      ['mage_attack01', '/textures/hero/mage_Attack01.png'],
+      ['mage_attack02', '/textures/hero/mage_Attack02.png'],
+      ['mage_hurt', '/textures/hero/mage_Hurt.png'],
+      ['mage_death', '/textures/hero/mage_DEATH.png'],
       ['hunter_idle', '/textures/hero/hunter_Idle.png'],
       ['hunter_walk', '/textures/hero/hunter_Walk.png'],
       ['hunter_attack', '/textures/hero/hunter_Attack01.png'],
+      ['hunter_attack01', '/textures/hero/hunter_Attack01.png'],
+      ['hunter_attack02', '/textures/hero/hunter_Attack02.png'],
+      ['hunter_hurt', '/textures/hero/hunter_Hurt.png'],
+      ['hunter_death', '/textures/hero/hunter_Death.png'],
       ['rogue_idle', '/textures/hero/rogue_Idle.png'],
       ['rogue_walk', '/textures/hero/rogue_Walk.png'],
       ['rogue_attack', '/textures/hero/rogue_Attack01.png'],
+      ['rogue_attack01', '/textures/hero/rogue_Attack01.png'],
+      ['rogue_attack02', '/textures/hero/rogue_Attack02.png'],
+      ['rogue_hurt', '/textures/hero/rogue_Hurt.png'],
+      ['rogue_death', '/textures/hero/rogue_Death.png'],
 
       // Fallback soldier
       ['hero_idle', '/textures/hero/warrior_Idle.png'],
       ['hero_walk', '/textures/hero/warrior_Walk.png'],
       ['hero_attack', '/textures/hero/warrior_Attack01.png'],
+      ['hero_attack01', '/textures/hero/warrior_Attack01.png'],
+      ['hero_hurt', '/textures/hero/warrior_Hurt.png'],
+      ['hero_death', '/textures/hero/warrior_Death.png'],
 
       // Monsters
       ['orc_idle', '/textures/monsters/Orc_Idle.png'],
       ['orc_walk', '/textures/monsters/Orc_Walk.png'],
       ['orc_attack', '/textures/monsters/Orc_Attack01.png'],
+      ['orc_attack01', '/textures/monsters/Orc_Attack01.png'],
+      ['orc_hurt', '/textures/monsters/Orc_Hurt.png'],
+      ['orc_death', '/textures/monsters/Orc_Death.png'],
+
       ['demon_idle', '/textures/monsters/Demon_A_Idle.png'],
       ['demon_walk', '/textures/monsters/Demon_A_Walk.png'],
       ['demon_attack', '/textures/monsters/Demon_A_Attack01.png'],
+      ['demon_attack01', '/textures/monsters/Demon_A_Attack01.png'],
+      ['demon_hurt', '/textures/monsters/Demon_A_Hurt.png'],
+      ['demon_death', '/textures/monsters/Demon_A_Death.png'],
+
       ['skeleton_idle', '/textures/monsters/skeleton_Idle.png'],
       ['skeleton_walk', '/textures/monsters/skeleton_Walk.png'],
       ['skeleton_attack', '/textures/monsters/skeleton_Attack01.png'],
+      ['skeleton_attack01', '/textures/monsters/skeleton_Attack01.png'],
+      ['skeleton_hurt', '/textures/monsters/skeleton_Hurt.png'],
+      ['skeleton_death', '/textures/monsters/skeleton_Death.png'],
+
       ['slime_idle', '/textures/monsters/slime_Idle.png'],
       ['slime_walk', '/textures/monsters/slime_Walk.png'],
       ['slime_attack', '/textures/monsters/slime_Attack01.png'],
+      ['slime_attack01', '/textures/monsters/slime_Attack01.png'],
+      ['slime_hurt', '/textures/monsters/slime_Hurt.png'],
+      ['slime_death', '/textures/monsters/slime_Death.png'],
+
       ['werewolf_idle', '/textures/monsters/werewolf_Idle.png'],
       ['werewolf_walk', '/textures/monsters/werewolf_Walk.png'],
       ['werewolf_attack', '/textures/monsters/werewolf_Attack01.png'],
+      ['werewolf_attack01', '/textures/monsters/werewolf_Attack01.png'],
+      ['werewolf_hurt', '/textures/monsters/werewolf_Hurt.png'],
+      ['werewolf_death', '/textures/monsters/werewolf_Death.png'],
+
       ['armored_orc_idle', '/textures/monsters/armored_orc_Idle.png'],
       ['armored_orc_walk', '/textures/monsters/armored_orc_Walk.png'],
       ['armored_orc_attack', '/textures/monsters/armored_orc_Attack01.png'],
+      ['armored_orc_attack01', '/textures/monsters/armored_orc_Attack01.png'],
+      ['armored_orc_hurt', '/textures/monsters/armored_orc_Hurt.png'],
+      ['armored_orc_death', '/textures/monsters/armored_orc_Death.png'],
 
       ['env_floor', '/textures/environment/floor.png'],
       ['env_wall', '/textures/environment/wall.png'],
@@ -1032,6 +1098,24 @@ export class GameEngine {
           this.resetCharacter();
           return;
         }
+
+        // Click Font Scale Buttons (+ FONT and - FONT side-by-side below RESET)
+        const fontBtnStartY = resetY + zoomBtnH + zoomBtnGap;
+        const fontBtnW = Math.floor((zoomBtnW - zoomBtnGap) / 2); // 77px each
+        const fontBtnH = 32;
+
+        // Click + FONT
+        if (this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + fontBtnW && this.mouseY >= fontBtnStartY && this.mouseY <= fontBtnStartY + fontBtnH) {
+          this.fontScale = Math.min(this.maxFontScale, parseFloat((this.fontScale + 0.1).toFixed(2)));
+          return;
+        }
+
+        // Click - FONT
+        const minusFontX = classBtnStartX + fontBtnW + zoomBtnGap;
+        if (this.mouseX >= minusFontX && this.mouseX <= minusFontX + fontBtnW && this.mouseY >= fontBtnStartY && this.mouseY <= fontBtnStartY + fontBtnH) {
+          this.fontScale = Math.max(this.minFontScale, parseFloat((this.fontScale - 0.1).toFixed(2)));
+          return;
+        }
       }
 
       // Check click on bottom action bar elements
@@ -1115,7 +1199,7 @@ export class GameEngine {
           // Verify that click was strictly on the arena floor (not over HUD, top bar, class buttons or bottom bars)
           const isOverTopBar = this.mouseY <= 68;
           const isOverBottomBar = this.mouseY >= this.canvas.height - 90;
-          const isOverRightUI = this.mouseX >= this.canvas.width - 180 && this.mouseY <= 330;
+          const isOverRightUI = this.mouseX >= this.canvas.width - 180 && this.mouseY <= 400;
           const isOverVitalsMini = this.mouseX <= 360 && this.mouseY <= 190;
 
           if (isOverTopBar || isOverBottomBar || isOverRightUI || isOverVitalsMini) {
@@ -1129,6 +1213,7 @@ export class GameEngine {
           let clickedMonster = false;
           for (let i = 0; i < this.monsterPool.count; i++) {
             const m = this.monsterPool.getActive(i);
+            if (m.state === 'Death') continue;
             const d = Math.hypot(m.x - worldClickX, m.y - worldClickY);
             if (d <= 55 * (m.scale || 1.0)) {
               clickedMonster = true;
@@ -1555,12 +1640,20 @@ export class GameEngine {
 
   private triggerAttack() {
     if (this.player.attackCooldown > 0) return;
-    this.player.state = 'Attack01';
-    this.player.attackCooldown = 0.45;
+
+    const currentClassId = (this.characterClasses[this.selectedClassIndex]?.id || 'warrior').toLowerCase();
+    
+    // Cycle attack animations (Warrior: 1-3, Mage: 1-2, Hunter: 1-2, Rogue: 1-2)
+    const maxAttacks = currentClassId === 'warrior' ? 3 : 2;
+    this.player.attackCombo = (this.player.attackCombo % maxAttacks) + 1;
+    this.player.state = `Attack0${this.player.attackCombo}` as 'Attack01' | 'Attack02' | 'Attack03';
+
+    // Calculate attack cooldown based on player attackSpeed stat (e.g. 1.25 aps -> ~0.4s)
+    const attackInterval = Math.max(0.25, 0.5 / (this.player.attackSpeed || 1.25));
+    this.player.attackCooldown = attackInterval;
     this.player.animTimer = 0;
 
     // Play attack sound based on class
-    const currentClassId = (this.characterClasses[this.selectedClassIndex]?.id || 'warrior').toLowerCase();
     if (currentClassId === 'mage') {
       audio.play('fireball', 0.85, 0.1);
     } else if (currentClassId === 'hunter') {
@@ -1571,6 +1664,7 @@ export class GameEngine {
 
     for (let i = 0; i < this.monsterPool.count; i++) {
       const m = this.monsterPool.getActive(i);
+      if (m.state === 'Death' || m.hp <= 0) continue;
       const dist = Math.hypot(m.x - this.player.x, m.y - this.player.y);
 
       if (dist < 90) {
@@ -1597,6 +1691,11 @@ export class GameEngine {
         dn.color = isCrit ? '#ffd60a' : '#ffffff';
 
         if (m.hp <= 0) {
+          m.hp = 0;
+          m.state = 'Death';
+          m.deathTimer = 0.55; // Let death animation play
+          m.animTimer = 0;
+
           audio.play('monster_death', 0.8, 0.05);
           audio.play('coin', 0.7, 0.08);
 
@@ -1623,22 +1722,20 @@ export class GameEngine {
             this.isZoneCleared = true;
             this.worldMap.markZoneCleared(this.currentZone.id);
             this.victoryBannerTimer = 5.0; // Show VICTORY banner for 5 seconds
-
-            // Release mini-boss from pool
-            this.monsterPool.release(i);
-            continue;
+          } else {
+            // Normal monster kill count increment (hidden from UI)
+            this.zoneKillCount++;
+            if (!this.miniBossSpawned && this.zoneKillCount >= this.zoneKillsRequired) {
+              this.spawnMiniBoss(false);
+            }
           }
-
-          // Normal monster kill count increment (hidden from UI)
-          this.zoneKillCount++;
-          if (!this.miniBossSpawned && this.zoneKillCount >= this.zoneKillsRequired) {
-            this.spawnMiniBoss(false);
+        } else {
+          // Play Hurt animation briefly if not attacking or already dying
+          if (!m.state.startsWith('Attack')) {
+            m.state = 'Hurt';
+            m.hurtTimer = 0.22;
+            m.animTimer = 0;
           }
-
-          // Respawn normal mob elsewhere in arena
-          m.x = 100 + Math.random() * 1200;
-          m.y = 80 + Math.random() * 1200;
-          m.hp = m.maxHp;
         }
       }
     }
@@ -1661,9 +1758,33 @@ export class GameEngine {
   }
 
   private update(dt: number) {
+    if (this.player.deathTimer > 0) {
+      this.player.deathTimer -= dt;
+      this.player.animTimer += dt * 6;
+      if (this.player.deathTimer <= 0) {
+        // Respawn player
+        this.player.hp = this.player.maxHp;
+        this.player.mana = this.player.maxMana;
+        this.player.state = 'Idle';
+        this.player.x = 480;
+        this.player.y = 270;
+        this.targetMovePos = null;
+      }
+      return;
+    }
+
+    if (this.player.hurtTimer > 0) {
+      this.player.hurtTimer -= dt;
+      if (this.player.hurtTimer <= 0 && this.player.state === 'Hurt') {
+        this.player.state = 'Idle';
+      }
+    }
+
     if (this.player.attackCooldown > 0) {
       this.player.attackCooldown -= dt;
-      if (this.player.attackCooldown <= 0) this.player.state = 'Idle';
+      if (this.player.attackCooldown <= 0 && this.player.state.startsWith('Attack')) {
+        this.player.state = 'Idle';
+      }
     }
 
     let isMoving = false;
@@ -1694,7 +1815,7 @@ export class GameEngine {
         // Avoid drag-moving if cursor goes over UI elements
         const isOverTopBar = this.mouseY <= 68;
         const isOverBottomBar = this.mouseY >= this.canvas.height - 90;
-        const isOverRightUI = this.mouseX >= this.canvas.width - 180 && this.mouseY <= 330;
+        const isOverRightUI = this.mouseX >= this.canvas.width - 180 && this.mouseY <= 400;
         const isOverVitalsMini = this.mouseX <= 360 && this.mouseY <= 190;
 
         if (!isOverTopBar && !isOverBottomBar && !isOverRightUI && !isOverVitalsMini) {
@@ -1734,6 +1855,7 @@ export class GameEngine {
       let nearestM: Monster | null = null;
       for (let i = 0; i < this.monsterPool.count; i++) {
         const m = this.monsterPool.getActive(i);
+        if (m.state === 'Death' || m.hp <= 0) continue;
         const d = Math.hypot(m.x - this.player.x, m.y - this.player.y);
         if (d < nearestDist) { nearestDist = d; nearestM = m; }
       }
@@ -1747,7 +1869,9 @@ export class GameEngine {
       }
     }
 
-    if (this.player.state !== 'Attack01') this.player.state = isMoving ? 'Walk' : 'Idle';
+    if (!this.player.state.startsWith('Attack') && this.player.state !== 'Hurt' && this.player.state !== 'Death') {
+      this.player.state = isMoving ? 'Walk' : 'Idle';
+    }
     this.player.facingLeft = targetX < this.player.x;
     this.player.animTimer += dt * 8;
 
@@ -1759,9 +1883,40 @@ export class GameEngine {
       this.player.mana = Math.min(this.player.maxMana, this.player.mana + this.player.manaRegen * dt);
     }
 
-    for (let i = 0; i < this.monsterPool.count; i++) {
+    for (let i = this.monsterPool.count - 1; i >= 0; i--) {
       const m = this.monsterPool.getActive(i);
       if (m.hitFlash > 0) m.hitFlash -= dt;
+
+      // If monster is dying, process death animation timer
+      if (m.state === 'Death') {
+        m.deathTimer -= dt;
+        m.animTimer += dt * 6;
+        if (m.deathTimer <= 0) {
+          if (m.isMiniBoss) {
+            this.monsterPool.release(i);
+          } else {
+            // Respawn normal mob elsewhere
+            m.x = 100 + Math.random() * 1200;
+            m.y = 80 + Math.random() * 1200;
+            m.hp = m.maxHp;
+            m.state = 'Idle';
+            m.deathTimer = 0;
+            m.hurtTimer = 0;
+            m.animTimer = 0;
+          }
+        }
+        continue;
+      }
+
+      // If monster is hurt, process hurt animation timer
+      if (m.state === 'Hurt') {
+        m.hurtTimer -= dt;
+        m.animTimer += dt * 8;
+        if (m.hurtTimer <= 0) {
+          m.state = 'Idle';
+        }
+        continue;
+      }
 
       const dx = this.player.x - m.x;
       const dy = this.player.y - m.y;
@@ -1773,13 +1928,34 @@ export class GameEngine {
         m.y += (dy / dist) * m.speed * dt;
         m.state = 'Walk';
       } else if (dist <= 45) {
-        m.state = 'Attack01';
+        if (!m.state.startsWith('Attack')) {
+          m.state = `Attack0${m.attackVariant || 1}` as 'Attack01' | 'Attack02' | 'Attack03';
+          m.animTimer = 0;
+        }
         m.attackCooldown -= dt;
         if (m.attackCooldown <= 0) {
           m.attackCooldown = 1.0;
+          m.attackVariant = m.attackVariant === 1 ? 2 : 1;
+          m.state = `Attack0${m.attackVariant}` as 'Attack01' | 'Attack02' | 'Attack03';
+          m.animTimer = 0;
           const dmg = Math.round(18 + Math.random() * 12);
           this.player.hp = Math.max(0, this.player.hp - dmg);
-          audio.play('player_hurt', 0.7, 0.08);
+          
+          if (this.player.hp <= 0) {
+            this.player.hp = 0;
+            this.player.state = 'Death';
+            this.player.deathTimer = 1.2;
+            this.player.animTimer = 0;
+            audio.play('player_hurt', 0.9, 0.05);
+          } else {
+            if (!this.player.state.startsWith('Attack')) {
+              this.player.state = 'Hurt';
+              this.player.hurtTimer = 0.25;
+              this.player.animTimer = 0;
+            }
+            audio.play('player_hurt', 0.7, 0.08);
+          }
+
           const dn = this.damageNumberPool.get();
           dn.x = this.player.x;
           dn.y = this.player.y - 25;
@@ -1894,8 +2070,12 @@ export class GameEngine {
       const tex = this.textures.get(key) || this.textures.get(`${m.animPrefix}_idle`);
 
       if (tex) {
-        const totalFrames = Math.max(1, Math.floor(tex.width / 100));
-        const currentFrame = Math.floor(m.animTimer) % totalFrames;
+        const frameSize = tex.height;
+        const totalFrames = Math.max(1, Math.floor(tex.width / frameSize));
+        // If Death animation, freeze on the last frame once reached
+        const currentFrame = m.state === 'Death' 
+          ? Math.min(totalFrames - 1, Math.floor(m.animTimer)) 
+          : Math.floor(m.animTimer) % totalFrames;
         const scale = m.scale || 1.0;
         const spriteSize = 72 * scale;
         const halfW = spriteSize / 2;
@@ -1906,29 +2086,31 @@ export class GameEngine {
         if (m.facingLeft) this.ctx.scale(-1, 1);
         if (m.hitFlash > 0) this.ctx.globalAlpha = 0.65;
 
-        this.ctx.drawImage(tex, currentFrame * 100, 0, 100, 100, -halfW, -halfH, spriteSize, spriteSize);
+        this.ctx.drawImage(tex, currentFrame * frameSize, 0, frameSize, frameSize, -halfW, -halfH, spriteSize, spriteSize);
         this.ctx.restore();
 
-        // HP bar & Nameplate
-        const barW = m.isMiniBoss ? 70 : 48;
-        const barH = m.isMiniBoss ? 7 : 5;
-        const barY = m.y - halfH - (m.isMiniBoss ? 16 : 8);
+        // HP bar & Nameplate (only if monster is alive)
+        if (m.state !== 'Death') {
+          const barW = m.isMiniBoss ? 70 : 48;
+          const barH = m.isMiniBoss ? 7 : 5;
+          const barY = m.y - halfH - (m.isMiniBoss ? 16 : 8);
 
-        this.ctx.fillStyle = '#1c1c1e';
-        this.ctx.fillRect(m.x - barW / 2, barY, barW, barH);
-        this.ctx.fillStyle = m.isBoss ? '#ef4444' : (m.isMiniBoss ? '#a855f7' : '#ff3b30');
-        this.ctx.fillRect(m.x - barW / 2, barY, (barW * m.hp) / m.maxHp, barH);
+          this.ctx.fillStyle = '#1c1c1e';
+          this.ctx.fillRect(m.x - barW / 2, barY, barW, barH);
+          this.ctx.fillStyle = m.isBoss ? '#ef4444' : (m.isMiniBoss ? '#a855f7' : '#ff3b30');
+          this.ctx.fillRect(m.x - barW / 2, barY, (barW * m.hp) / m.maxHp, barH);
 
-        // Mini-Boss / Boss Name title above health bar
-        if (m.isMiniBoss) {
-          this.ctx.save();
-          this.ctx.font = '7px PressStart2P, monospace';
-          this.ctx.textAlign = 'center';
-          this.ctx.fillStyle = '#000000';
-          this.ctx.fillText(m.name.toUpperCase(), m.x + 1, barY - 5);
-          this.ctx.fillStyle = m.isBoss ? '#fca5a5' : '#e9d5ff';
-          this.ctx.fillText(m.name.toUpperCase(), m.x, barY - 6);
-          this.ctx.restore();
+          // Mini-Boss / Boss Name title above health bar
+          if (m.isMiniBoss) {
+            this.ctx.save();
+            this.ctx.font = this.getFont(7);
+            this.ctx.textAlign = 'center';
+            this.ctx.fillStyle = '#000000';
+            this.ctx.fillText(m.name.toUpperCase(), m.x + 1, barY - 5);
+            this.ctx.fillStyle = m.isBoss ? '#fca5a5' : '#e9d5ff';
+            this.ctx.fillText(m.name.toUpperCase(), m.x, barY - 6);
+            this.ctx.restore();
+          }
         }
       }
     }
@@ -1942,13 +2124,16 @@ export class GameEngine {
       || this.textures.get('hero_idle');
 
     if (heroTex) {
-      const totalFrames = Math.max(1, Math.floor(heroTex.width / 100));
-      const currentFrame = Math.floor(this.player.animTimer) % totalFrames;
+      const heroFrameSize = heroTex.height;
+      const totalFrames = Math.max(1, Math.floor(heroTex.width / heroFrameSize));
+      const currentFrame = this.player.state === 'Death'
+        ? Math.min(totalFrames - 1, Math.floor(this.player.animTimer))
+        : Math.floor(this.player.animTimer) % totalFrames;
 
       this.ctx.save();
       this.ctx.translate(this.player.x, this.player.y);
       if (this.player.facingLeft) this.ctx.scale(-1, 1);
-      this.ctx.drawImage(heroTex, currentFrame * 100, 0, 100, 100, -40, -48, 80, 80);
+      this.ctx.drawImage(heroTex, currentFrame * heroFrameSize, 0, heroFrameSize, heroFrameSize, -40, -48, 80, 80);
       this.ctx.restore();
     }
 
@@ -1958,12 +2143,12 @@ export class GameEngine {
       this.ctx.fillStyle = dn.color;
       if (dn.amount === 0) {
         // Special Level Up Text Banner
-        this.ctx.font = '12px PressStart2P, monospace';
+        this.ctx.font = this.getFont(12);
         this.ctx.textAlign = 'center';
         this.ctx.fillText('LEVEL UP!', dn.x, dn.y);
         this.ctx.textAlign = 'left';
       } else {
-        this.ctx.font = '10px PressStart2P, monospace';
+        this.ctx.font = this.getFont(10);
         this.ctx.fillText(`${dn.amount}`, dn.x - 12, dn.y);
       }
     }
@@ -2011,11 +2196,11 @@ export class GameEngine {
 
     // Level & Title Banner
     this.ctx.fillStyle = '#f87171';
-    this.ctx.font = '10px PressStart2P, monospace';
+    this.ctx.font = this.getFont(10);
     this.ctx.fillText(this.currentZone.name.toUpperCase(), 70, 32);
 
     this.ctx.fillStyle = '#94a3b8';
-    this.ctx.font = '7px PressStart2P, monospace';
+    this.ctx.font = this.getFont(7);
     this.ctx.fillText(`LVL ${this.player.level} • WT ${this.player.worldTier} • ${this.currentZone.isTown ? 'SAFE ZONE' : `AREA LVL ${this.currentZone.levelReq}`}`, 70, 48);
 
     // Top Navigation Tabs (COMBAT, MAP, ASCENDANCY) - Centered dynamically based on canvas.width
@@ -2041,7 +2226,7 @@ export class GameEngine {
       this.draw9Slice(btnSlice, tab.x, 16, tab.w, tabH);
 
       this.ctx.fillStyle = isSelected ? '#fef08a' : (isHover ? '#ffffff' : '#cbd5e1');
-      this.ctx.font = '10px PressStart2P, monospace';
+      this.ctx.font = this.getFont(10);
       this.ctx.textAlign = 'center';
       this.ctx.fillText(tab.label, tab.x + tab.w / 2, 40);
       this.ctx.textAlign = 'left';
@@ -2049,7 +2234,7 @@ export class GameEngine {
 
     // Gold Counter
     this.ctx.fillStyle = '#ffd60a';
-    this.ctx.font = '8px PressStart2P, monospace';
+    this.ctx.font = this.getFont(8);
     this.ctx.fillText(`GOLD: ${this.player.gold}`, this.canvas.width - 150, 40);
 
     // 2. Character Vitals Mini-Bar (Top-Left underneath header during combat)
@@ -2081,7 +2266,7 @@ export class GameEngine {
       }
 
       this.ctx.fillStyle = '#ffffff';
-      this.ctx.font = '8px PressStart2P, monospace';
+      this.ctx.font = this.getFont(8);
       this.ctx.textAlign = 'center';
       this.ctx.fillText(`${Math.round(this.player.hp)} / ${this.player.maxHp} HP`, barX + barW / 2, vPanelY + 23);
 
@@ -2101,7 +2286,7 @@ export class GameEngine {
       }
 
       this.ctx.fillStyle = '#ffffff';
-      this.ctx.font = '8px PressStart2P, monospace';
+      this.ctx.font = this.getFont(8);
       this.ctx.fillText(`${Math.round(this.player.mana)} / ${this.player.maxMana} MP`, barX + barW / 2, vPanelY + 45);
 
       // XP Bar
@@ -2120,7 +2305,7 @@ export class GameEngine {
       }
 
       this.ctx.fillStyle = '#fef08a';
-      this.ctx.font = '8px PressStart2P, monospace';
+      this.ctx.font = this.getFont(8);
       this.ctx.fillText(`LVL ${this.player.level} • XP ${Math.round(this.player.currentXp)} / ${Math.round(this.player.nextLevelXp)} (${Math.floor(xpPct * 100)}%)`, barX + barW / 2, vPanelY + 67);
 
       // Class and Ascendancy indicator below XP bar (Centered with generous 8px font)
@@ -2137,7 +2322,7 @@ export class GameEngine {
         .join(' / ');
 
       this.ctx.fillStyle = '#fca5a5';
-      this.ctx.font = '8px PressStart2P, monospace';
+      this.ctx.font = this.getFont(8);
       this.ctx.fillText(`${curClass.name.toUpperCase()} • ${activeAscNames || 'NONE'}`, vPanelX + vPanelW / 2, vPanelY + 94);
       this.ctx.textAlign = 'left';
 
@@ -2158,7 +2343,7 @@ export class GameEngine {
         this.draw9Slice(slice, classBtnStartX, by, classBtnW, classBtnH);
 
         this.ctx.fillStyle = isSelected ? '#fef08a' : (isHover ? '#ffffff' : '#cbd5e1');
-        this.ctx.font = '9px PressStart2P, monospace';
+        this.ctx.font = this.getFont(9);
         this.ctx.textAlign = 'center';
         this.ctx.fillText(cls.name.toUpperCase(), classBtnStartX + classBtnW / 2, by + 23);
         this.ctx.textAlign = 'left';
@@ -2174,7 +2359,7 @@ export class GameEngine {
       const plusHover = this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + zoomBtnW && this.mouseY >= zoomBtnStartY && this.mouseY <= zoomBtnStartY + zoomBtnH;
       this.draw9Slice(plusHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', classBtnStartX, zoomBtnStartY, zoomBtnW, zoomBtnH);
       this.ctx.fillStyle = plusHover ? '#ffffff' : '#cbd5e1';
-      this.ctx.font = '10px PressStart2P, monospace';
+      this.ctx.font = this.getFont(10);
       this.ctx.textAlign = 'center';
       this.ctx.fillText('+ ZOOM IN', classBtnStartX + zoomBtnW / 2, zoomBtnStartY + 22);
 
@@ -2183,7 +2368,7 @@ export class GameEngine {
       const minusHover = this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + zoomBtnW && this.mouseY >= minusY && this.mouseY <= minusY + zoomBtnH;
       this.draw9Slice(minusHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', classBtnStartX, minusY, zoomBtnW, zoomBtnH);
       this.ctx.fillStyle = minusHover ? '#ffffff' : '#cbd5e1';
-      this.ctx.font = '10px PressStart2P, monospace';
+      this.ctx.font = this.getFont(10);
       this.ctx.fillText('- ZOOM OUT', classBtnStartX + zoomBtnW / 2, minusY + 22);
 
       // Button: RESET Character (Level 1 reset)
@@ -2191,14 +2376,41 @@ export class GameEngine {
       const resetHover = this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + zoomBtnW && this.mouseY >= resetY && this.mouseY <= resetY + zoomBtnH;
       this.draw9Slice(resetHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', classBtnStartX, resetY, zoomBtnW, zoomBtnH);
       this.ctx.fillStyle = resetHover ? '#ffffff' : '#f87171';
-      this.ctx.font = '10px PressStart2P, monospace';
+      this.ctx.font = this.getFont(10);
       this.ctx.textAlign = 'center';
       this.ctx.fillText('RESET', classBtnStartX + zoomBtnW / 2, resetY + 22);
 
       // Current Zoom indicator badge
       this.ctx.fillStyle = '#94a3b8';
-      this.ctx.font = '7px PressStart2P, monospace';
-      this.ctx.fillText(`ZOOM: ${(this.cameraZoom * 100).toFixed(0)}%`, classBtnStartX + zoomBtnW / 2, resetY + zoomBtnH + 16);
+      this.ctx.font = this.getFont(7);
+      this.ctx.fillText(`ZOOM: ${(this.cameraZoom * 100).toFixed(0)}%`, classBtnStartX + zoomBtnW / 2, resetY + zoomBtnH + 14);
+      this.ctx.textAlign = 'left';
+
+      // Font Scale Buttons (+ FONT and - FONT side-by-side below RESET badge)
+      const fontBtnStartY = resetY + zoomBtnH + 20;
+      const fontBtnW = Math.floor((zoomBtnW - zoomBtnGap) / 2); // 77px each
+      const fontBtnH = 32;
+
+      // Button: + FONT
+      const fontPlusHover = this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + fontBtnW && this.mouseY >= fontBtnStartY && this.mouseY <= fontBtnStartY + fontBtnH;
+      this.draw9Slice(fontPlusHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', classBtnStartX, fontBtnStartY, fontBtnW, fontBtnH);
+      this.ctx.fillStyle = fontPlusHover ? '#ffffff' : '#cbd5e1';
+      this.ctx.font = this.getFont(8);
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText('+ FONT', classBtnStartX + fontBtnW / 2, fontBtnStartY + 20);
+
+      // Button: - FONT
+      const minusFontX = classBtnStartX + fontBtnW + zoomBtnGap;
+      const fontMinusHover = this.mouseX >= minusFontX && this.mouseX <= minusFontX + fontBtnW && this.mouseY >= fontBtnStartY && this.mouseY <= fontBtnStartY + fontBtnH;
+      this.draw9Slice(fontMinusHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', minusFontX, fontBtnStartY, fontBtnW, fontBtnH);
+      this.ctx.fillStyle = fontMinusHover ? '#ffffff' : '#cbd5e1';
+      this.ctx.font = this.getFont(8);
+      this.ctx.fillText('- FONT', minusFontX + fontBtnW / 2, fontBtnStartY + 20);
+
+      // Current Font Scale indicator badge
+      this.ctx.fillStyle = '#94a3b8';
+      this.ctx.font = this.getFont(7);
+      this.ctx.fillText(`FONT: ${(this.fontScale * 100).toFixed(0)}%`, classBtnStartX + zoomBtnW / 2, fontBtnStartY + fontBtnH + 14);
       this.ctx.textAlign = 'left';
 
       // 5. Bottom Functional Hotbar (Only in Combat View)
@@ -2223,12 +2435,12 @@ export class GameEngine {
 
         this.draw9Slice('panelFrame9-Slice', bx - 2, by - 2, bw + 4, bh + 4);
 
-        this.ctx.font = '12px PressStart2P, monospace';
+        this.ctx.font = this.getFont(12);
         this.ctx.textAlign = 'center';
         this.ctx.fillStyle = '#fef08a';
         this.ctx.fillText('AREA CLEARED!', this.canvas.width / 2, by + 24);
 
-        this.ctx.font = '8px PressStart2P, monospace';
+        this.ctx.font = this.getFont(8);
         this.ctx.fillStyle = '#cbd5e1';
         this.ctx.fillText('NEXT WAYPOINT UNLOCKED ON WORLD MAP', this.canvas.width / 2, by + 42);
         this.ctx.restore();
@@ -2269,7 +2481,7 @@ export class GameEngine {
       this.ctx.fillStyle = '#0f172a';
       this.ctx.fillRect(px + 2, potionY + 2, 12, 10);
       this.ctx.fillStyle = p.color;
-      this.ctx.font = '6px PressStart2P, monospace';
+      this.ctx.font = this.getFont(6);
       this.ctx.fillText(p.key, px + 4, potionY + 9);
     }
 
@@ -2292,12 +2504,12 @@ export class GameEngine {
       this.ctx.fillStyle = '#0f172a';
       this.ctx.fillRect(sx + 3, skillY + 3, 13, 11);
       this.ctx.fillStyle = '#fef08a';
-      this.ctx.font = '7px PressStart2P, monospace';
+      this.ctx.font = this.getFont(7);
       this.ctx.fillText(`${i + 1}`, sx + 5, skillY + 11);
 
       // Placeholder dot / indicator
       this.ctx.fillStyle = '#475569';
-      this.ctx.font = '6px PressStart2P, monospace';
+      this.ctx.font = this.getFont(6);
       this.ctx.fillText('SKILL', sx + 6, skillY + 26);
     }
 
@@ -2317,12 +2529,12 @@ export class GameEngine {
       this.ctx.fillStyle = '#0f172a';
       this.ctx.fillRect(psx + 3, skillY + 3, 14, 11);
       this.ctx.fillStyle = '#fef08a';
-      this.ctx.font = '7px PressStart2P, monospace';
+      this.ctx.font = this.getFont(7);
       this.ctx.fillText(`P${p + 1}`, psx + 4, skillY + 11);
 
       // Label indicator
       this.ctx.fillStyle = '#475569';
-      this.ctx.font = '6px PressStart2P, monospace';
+      this.ctx.font = this.getFont(6);
       this.ctx.fillText('PASSV', psx + 5, skillY + 26);
     }
 
@@ -2357,7 +2569,7 @@ export class GameEngine {
       this.ctx.fillStyle = '#0f172a';
       this.ctx.fillRect(ux + 2, utilY + 2, 13, 10);
       this.ctx.fillStyle = slot.active ? '#4ade80' : '#f8fafc';
-      this.ctx.font = '6px PressStart2P, monospace';
+      this.ctx.font = this.getFont(6);
       this.ctx.fillText(slot.key, ux + 4, utilY + 9);
     }
   }
@@ -2374,14 +2586,14 @@ export class GameEngine {
     this.drawOrnateSprite('ornateDesign3', 180, 78, 80, 18);
 
     this.ctx.fillStyle = '#fca5a5';
-    this.ctx.font = '9px PressStart2P, monospace';
+    this.ctx.font = this.getFont(9);
     this.ctx.fillText('CHARACTER VITALS', 99, 110);
 
     this.drawOrnateSprite('dividerMiddle', 40, 118, 360, 14);
 
     // Hearts row
     this.ctx.fillStyle = '#e2e8f0';
-    this.ctx.font = '8px PressStart2P, monospace';
+    this.ctx.font = this.getFont(8);
     this.ctx.fillText('HEALTH:', 40, 148);
     for (let i = 0; i < 5; i++) {
       if (i < 4) {
@@ -2403,12 +2615,12 @@ export class GameEngine {
       this.ctx.fillRect(invBarX + 3, 170, (invBarW - 6) * hpPct, invBarH - 4);
     }
     this.ctx.fillStyle = '#ffffff';
-    this.ctx.font = '7px PressStart2P, monospace';
+    this.ctx.font = this.getFont(7);
     this.ctx.fillText(`${Math.round(this.player.hp)} / ${this.player.maxHp} HP`, 160, 177);
 
     // Mana Bar (3-slice horizontal frame with pixel-perfect internal fill)
     this.ctx.fillStyle = '#e2e8f0';
-    this.ctx.font = '8px PressStart2P, monospace';
+    this.ctx.font = this.getFont(8);
     this.ctx.fillText('MANA:', 40, 200);
 
     this.draw3SliceHorizontal('roundedBarFrame', invBarX, 206, invBarW, invBarH);
@@ -2418,7 +2630,7 @@ export class GameEngine {
       this.ctx.fillRect(invBarX + 3, 208, (invBarW - 6) * manaPct, invBarH - 4);
     }
     this.ctx.fillStyle = '#ffffff';
-    this.ctx.font = '7px PressStart2P, monospace';
+    this.ctx.font = this.getFont(7);
     this.ctx.fillText(`${Math.round(this.player.mana)} / ${this.player.maxMana} MP`, 165, 215);
 
     // All Stats Categories Rendered Vertically
@@ -2471,13 +2683,13 @@ export class GameEngine {
       // Section header banner
       this.drawOrnateSprite('dividerMiddle', 40, curY - 14, 360, 8);
       this.ctx.fillStyle = '#fca5a5';
-      this.ctx.font = '8px PressStart2P, monospace';
+      this.ctx.font = this.getFont(8);
       this.ctx.fillText(sec.title, 40, curY);
       curY += 18;
 
       for (const st of sec.items) {
         this.ctx.fillStyle = '#94a3b8';
-        this.ctx.font = '7px PressStart2P, monospace';
+        this.ctx.font = this.getFont(7);
         this.ctx.fillText(st.label, 38, curY);
 
         this.ctx.fillStyle = st.color || (st.val.includes('+') ? '#4ade80' : '#e2e8f0');
@@ -2494,7 +2706,7 @@ export class GameEngine {
     // Header & Ornate design
     this.drawOrnateSprite('ornateDesign8', rightPanelX + 220, 78, 140, 18);
     this.ctx.fillStyle = '#fca5a5';
-    this.ctx.font = '10px PressStart2P, monospace';
+    this.ctx.font = this.getFont(10);
     this.ctx.fillText('EQUIPMENT & SATCHEL', rightPanelX + 150, 110);
 
     // Close [X] Button (Top Right)
@@ -2503,7 +2715,7 @@ export class GameEngine {
     const isCloseHover = this.mouseX >= closeBtnX && this.mouseX <= closeBtnX + 28 && this.mouseY >= closeBtnY && this.mouseY <= closeBtnY + 28;
     this.draw9Slice(isCloseHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', closeBtnX, closeBtnY, 28, 28);
     this.ctx.fillStyle = isCloseHover ? '#f87171' : '#ffffff';
-    this.ctx.font = '9px PressStart2P, monospace';
+    this.ctx.font = this.getFont(9);
     this.ctx.fillText('X', closeBtnX + 9, closeBtnY + 18);
 
     this.drawOrnateSprite('dividerMiddle', rightPanelX + 20, 118, 555, 14);
@@ -2531,7 +2743,7 @@ export class GameEngine {
       this.draw9Slice(frame, s.x, s.y, 48, 48);
 
       this.ctx.fillStyle = '#64748b';
-      this.ctx.font = '6px PressStart2P, monospace';
+      this.ctx.font = this.getFont(6);
       this.ctx.fillText(s.label, s.x + 4, s.y - 4);
 
       const item = this.equipment[s.slot];
@@ -2566,7 +2778,7 @@ export class GameEngine {
     const gap = 8;
 
     this.ctx.fillStyle = '#cbd5e1';
-    this.ctx.font = '8px PressStart2P, monospace';
+    this.ctx.font = this.getFont(8);
     this.ctx.fillText('BACKPACK (20 SLOTS)', gridStartX, 144);
 
     for (let i = 0; i < 20; i++) {
@@ -2631,7 +2843,7 @@ export class GameEngine {
     this.draw9Slice(isHoverSort ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', sortX, sortY, sortW, sortH);
 
     this.ctx.fillStyle = isHoverSort ? '#fef08a' : '#e2e8f0';
-    this.ctx.font = '7px PressStart2P, monospace';
+    this.ctx.font = this.getFont(7);
     this.ctx.textAlign = 'center';
     this.ctx.fillText('SORT BAG', sortX + sortW / 2, sortY + 19);
     this.ctx.textAlign = 'start';
@@ -2650,7 +2862,7 @@ export class GameEngine {
       this.draw9Slice('mainPanel9-Slice', cm.x, cm.y, cmW, cmH);
 
       this.ctx.fillStyle = '#fca5a5';
-      this.ctx.font = '7px PressStart2P, monospace';
+      this.ctx.font = this.getFont(7);
       this.ctx.fillText(cm.item.name.substring(0, 11), cm.x + 12, cm.y + 18);
 
       for (let i = 0; i < cm.options.length; i++) {
@@ -2664,7 +2876,7 @@ export class GameEngine {
         }
 
         this.ctx.fillStyle = isOptHover ? '#fef08a' : '#e2e8f0';
-        this.ctx.font = '8px PressStart2P, monospace';
+        this.ctx.font = this.getFont(8);
         this.ctx.fillText(`> ${opt.label}`, cm.x + 12, oy + 15);
       }
     }
@@ -2701,11 +2913,11 @@ export class GameEngine {
     this.draw9Slice('mainPanel9-Slice', x, y, tooltipW, tooltipH);
 
     this.ctx.fillStyle = this.getRarityColor(item.rarity);
-    this.ctx.font = '9px PressStart2P, monospace';
+    this.ctx.font = this.getFont(9);
     this.ctx.fillText(item.name, x + 16, y + 26);
 
     this.ctx.fillStyle = '#94a3b8';
-    this.ctx.font = '7px PressStart2P, monospace';
+    this.ctx.font = this.getFont(7);
     this.ctx.fillText(`iLvl ${item.itemLevel} | ${item.rarity} ${item.slot.toUpperCase()}`, x + 16, y + 42);
 
     this.drawOrnateSprite('dividerMiddle', x + 16, y + 48, tooltipW - 32, 10);
@@ -2713,21 +2925,21 @@ export class GameEngine {
     let statY = y + 70;
     item.prefixes.forEach(p => {
       this.ctx.fillStyle = '#60a5fa';
-      this.ctx.font = '7px PressStart2P, monospace';
+      this.ctx.font = this.getFont(7);
       this.ctx.fillText(`+${p.value} ${p.stat}`, x + 16, statY);
       statY += 18;
     });
 
     item.suffixes.forEach(s => {
       this.ctx.fillStyle = '#4ade80';
-      this.ctx.font = '7px PressStart2P, monospace';
+      this.ctx.font = this.getFont(7);
       this.ctx.fillText(`+${s.value} ${s.stat}`, x + 16, statY);
       statY += 18;
     });
 
     if (item.isTainted && item.taintedPower) {
       this.ctx.fillStyle = '#f43f5e';
-      this.ctx.font = '7px PressStart2P, monospace';
+      this.ctx.font = this.getFont(7);
       this.ctx.fillText(item.taintedPower.substring(0, 30), x + 16, statY);
     }
   }
@@ -2747,7 +2959,7 @@ export class GameEngine {
     this.draw9Slice('mainPanel9-Slice', headerX, headerY, headerW, headerH);
 
     this.ctx.fillStyle = '#f87171';
-    this.ctx.font = '13px PressStart2P, monospace';
+    this.ctx.font = this.getFont(13);
     this.ctx.fillText('ASCENDANCY LABYRINTH - THE 12 SPECIALIZATIONS', 40, 98);
 
     const activeSummary = this.selectedAscendancyIds
@@ -2761,7 +2973,7 @@ export class GameEngine {
       .join(' + ');
 
     this.ctx.fillStyle = '#94a3b8';
-    this.ctx.font = '9px PressStart2P, monospace';
+    this.ctx.font = this.getFont(9);
     this.ctx.fillText(`ACTIVE ASCENDANCIES (${this.selectedAscendancyIds.length}/2): ${activeSummary || 'NONE'} • SELECT UP TO 2 FROM ANY CLASS`, 40, 120);
 
     // 2. GRID OF 12 ASCENDANCY CARDS (4 COLUMNS - 1 PER CLASS, 3 CARDS EACH)
@@ -2779,7 +2991,7 @@ export class GameEngine {
       // Class Column Header
       this.draw9Slice('panelFrame9-Slice', colX, startY, colW, 36);
       this.ctx.fillStyle = '#fef08a';
-      this.ctx.font = '10px PressStart2P, monospace';
+      this.ctx.font = this.getFont(10);
       this.ctx.textAlign = 'center';
       this.ctx.fillText(cls.name.toUpperCase(), colX + colW / 2, startY + 23);
       this.ctx.textAlign = 'left';
@@ -2806,11 +3018,11 @@ export class GameEngine {
 
         // Title and Subtitle
         this.ctx.fillStyle = isSelected ? '#fef08a' : '#ffffff';
-        this.ctx.font = '11px PressStart2P, monospace';
+        this.ctx.font = this.getFont(11);
         this.ctx.fillText(asc.name.toUpperCase(), colX + 70, cardY + 32);
 
         this.ctx.fillStyle = '#38bdf8';
-        this.ctx.font = '8px PressStart2P, monospace';
+        this.ctx.font = this.getFont(8);
         this.ctx.fillText(asc.title, colX + 70, cardY + 48);
 
         // Divider
@@ -2818,12 +3030,12 @@ export class GameEngine {
 
         // Element & Tag
         this.ctx.fillStyle = '#fca5a5';
-        this.ctx.font = '8px PressStart2P, monospace';
+        this.ctx.font = this.getFont(8);
         this.ctx.fillText(`ELEMENT: ${asc.primaryElement}`, colX + 18, cardY + 86);
 
         // Description
         this.ctx.fillStyle = '#cbd5e1';
-        this.ctx.font = '8px PressStart2P, monospace';
+        this.ctx.font = this.getFont(8);
         const d1 = asc.description.substring(0, 36);
         const d2 = asc.description.substring(36, 72);
         this.ctx.fillText(d1, colX + 18, cardY + 106);
@@ -2832,13 +3044,13 @@ export class GameEngine {
         // Perks
         this.drawOrnateSprite('dividerMiddle', colX + 16, cardY + 132, colW - 32, 8);
         this.ctx.fillStyle = '#ffd60a';
-        this.ctx.font = '8px PressStart2P, monospace';
+        this.ctx.font = this.getFont(8);
         this.ctx.fillText('PERKS:', colX + 18, cardY + 152);
 
         let pY = cardY + 170;
         for (const [statKey, statVal] of Object.entries(asc.bonusStats)) {
           this.ctx.fillStyle = '#4ade80';
-          this.ctx.font = '8px PressStart2P, monospace';
+          this.ctx.font = this.getFont(8);
           const formattedKey = statKey.replace(/_/g, ' ').toUpperCase();
           this.ctx.fillText(`+${statVal} ${formattedKey}`, colX + 18, pY);
           pY += 16;
@@ -2855,7 +3067,7 @@ export class GameEngine {
         this.draw9Slice(btnFrame, btnX, btnY, btnW, btnH);
 
         this.ctx.fillStyle = isSelected ? '#4ade80' : (isBtnHover ? '#ffffff' : '#cbd5e1');
-        this.ctx.font = '9px PressStart2P, monospace';
+        this.ctx.font = this.getFont(9);
         this.ctx.textAlign = 'center';
         this.ctx.fillText(isSelected ? '[ACTIVE]' : 'SELECT PATH', btnX + btnW / 2, btnY + 22);
         this.ctx.textAlign = 'left';

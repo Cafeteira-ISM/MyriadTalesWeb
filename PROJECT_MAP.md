@@ -321,3 +321,28 @@
 
 
 
+
+25. **Escala Global de Fontes Dinamica (+ FONT / - FONT):**
+    - Adicionada propriedade fontScale (de 0.7x a 1.5x) e helper getFont(baseSize) no GameEngine.ts.
+    - Dois botoes lado a lado (+ FONT e - FONT) adicionados logo abaixo do botao RESET e do indicador de zoom, acompanhados de um badge indicador FONT: XX%.
+    - Todas as declaracoes de fontes e textos das interfaces (HUD, hotbars, botoes e modais) agora utilizam this.getFont(tamanho) para responder instantaneamente a escala.
+    - O delimitador de exclusao de cliques de movimentacao do mouse no chao (isOverRightUI) foi estendido para cobrir a area dos botoes sem vazamento de clique.
+
+26. **Suporte Dinamico a Spritesheets de Monstros e Herois (200% Resolution):**
+    - O recorte de frames nos spritesheets de monstros e classes heroi foi tornado 100% dinamico (baseado na altura real da textura tex.height em vez de valores fixos de 100px).
+    - Suporta spritesheets de 100x100, 200x200, 400x400 ou resolucoes superiores geradas no Aseprite sem distorcao, sem corte de frames e sem perda de animacao.
+
+27. **Animacoes de Ataque Dinamicas e Sequenciais (Heroi e Monstros):**
+    - O carregamento de texturas agora mapeia explicitamente Attack01, Attack02 e Attack03 para todas as 4 classes (Warrior, Mage, Hunter, Rogue) e monstros.
+    - O Heroi agora cicla sequencialmente seus golpes basicos em combo (Warrior ate Attack03, Mage/Hunter/Rogue com Attack01/Attack02) com tempo de cooldown escalando com o atributo de Attack Speed.
+    - Os monstros tambem alternam dinamicamente entre suas variantes de ataque durante o combate corpo a corpo.
+
+28. **Animacoes de Dano Sofrido (Hurt) e Morte (Death) Dinamicas:**
+    - Integradas texturas de Hurt e Death para as 4 classes de herois e todos os monstros normais e chefes.
+    - Ao sofrer dano (sem morrer), a animacao Hurt e engatilhada brevemente sem interromper desnecessariamente o fluxo de combate.
+    - Ao atingir 0 de vida, o monstro entra no estado Death, executa a animacao completa de queda/morte travando no frame final, e apos o temporizador conclui o loot/recompensa e respawn limpo.
+    - Se a vida do jogador zerar, a animacao de Death e executada com respawn suave no centro da arena apos 1.2 segundos.
+
+29. **Correcao de Loop Infinito na Morte de Monstros (Immunity & Targeting Filter):**
+    - Monstros em estado Death ou com hp <= 0 agora sao estritamente ignorados no loop de busca de alvos do Auto-Combat, no clique do mouse e no calculo de colisao de dano (triggerAttack).
+    - Corrigido o bug onde o heroi continuava atingindo corpos de monstros em animacao de morte no chao, gerando drops, ouro, dano e XP infinitos.
