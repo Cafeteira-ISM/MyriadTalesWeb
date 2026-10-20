@@ -289,12 +289,24 @@
       - **Combate:** `Sword Slash`, `Blunt Hit`, `Fireball Cast`, `Arrow Shot`.
       - **Dano & Monstros:** `Monster Hurt`, `Monster Death`, `Player Hurt`, `Critical Strike`.
       - **Progressão & Recompensas:** `Level Up!`, `Gold Drop`, `Rare Drop`, `Unique Drop`.
-    - **Exportação Direta em .WAV:** O estúdio conta com renderizador offline que gera arquivos `.wav` 16-bit PCM e baixa diretamente para a máquina com o nome configurável no campo `Target Filename`.
-    - **Arquivos Iniciais Gerados em `public/audio/`:**
-      - `slash.wav`: Corte ágil de lâmina para ataques físicos.
-      - `hit.wav`: Impacto encorpado ao acertar monstros.
-      - `coin.wav`: Tinido duplo metálico de moedas de ouro.
-      - `level_up.wav`: Arpeggio retrô de fanfarra de vitória ao passar de nível.
+    - **Endpoint de Substituição Automática (`/api/save-audio`):** O servidor Vite conta com middleware dedicado que recebe o áudio em PCM gerado no estúdio e sobrescreve o arquivo diretamente na pasta `public/audio/` com apenas 1 clique no botão `Substituir Direto no public/audio/`, sem necessidade de downloads manuais pelo navegador.
+    - **Catálogo de 17 Arquivos de Exemplo em `public/audio/` (com README.md):**
+      - **Combate:** `slash.wav` (corte de lâmina), `blunt_hit.wav` (impacto contundente), `fireball.wav` (disparo de fogo), `arrow_shot.wav` (arco e flecha).
+      - **Dano & Monstros:** `hit.wav` (impacto geral), `crit_hit.wav` (crítico metálico), `monster_hurt.wav` (monstro ferido), `monster_death.wav` (derrota do monstro), `player_hurt.wav` (herói ferido).
+      - **Loot & Progressão:** `coin.wav` (ouro), `item_rare.wav` (drop raro), `item_unique.wav` (drop único), `level_up.wav` (subir de nível), `area_clear.wav` (área vencida).
+      - **Interface & Consumíveis:** `potion_drink.wav` (usar poção), `ui_click.wav` (clique em botões), `tree_node.wav` (alocar estrela da constelação).
+24. **Integração do Subsistema de Áudio na Gameplay (`src/AudioManager.ts` & `src/GameEngine.ts`):**
+    - Criado o singleton `AudioManager` com carregamento em memória (zero allocation em ticks de 60fps), compatibilidade com Web Audio API, volume master calibrado para **15% (`soundVolume = 0.15`)** e micro-variação de pitch para sons naturais.
+    - Suporte a aliases para aceitar tanto arquivos em snake_case quanto camelCase (ex: `critHit.wav` / `crit_hit.wav`).
+    - **Gatilhos de Áudio Ativos no Jogo:**
+      - **Ataque do Herói:** `slash.wav` (Warrior/Rogue), `fireball.wav` (Mage) e `arrow_shot.wav` (Hunter).
+      - **Impacto no Alvo:** `hit.wav` para acertos normais e `crit_hit.wav` para acertos críticos.
+      - **Dano Sofrido pelo Herói:** `player_hurt.wav` quando o monstro acerta o personagem.
+      - **Derrota de Monstro:** `monster_death.wav` e `coin.wav` disparados simultaneamente.
+      - **Drops de Equipamento:** `item_rare.wav` para itens Raros e `item_unique.wav` para Únicos.
+      - **Vitória em Mini-Boss:** `area_clear.wav` ao completar o mapa.
+      - **Subir de Nível:** `level_up.wav` ao atingir a meta de XP.
+      - **Interface e Consumíveis:** `potion_drink.wav` (teclas Q/E), `ui_click.wav` (teclas P/I/M) e `tree_node.wav` ao alocar estrelas na Árvore de Constelações.
 
 
 

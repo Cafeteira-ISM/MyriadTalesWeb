@@ -2,6 +2,7 @@ import { ObjectPool } from './ObjectPool';
 import { ItemGenerator, type EquipmentItem } from './ItemGenerator';
 import { PassiveTree, type PassiveNode } from './PassiveTree';
 import { WorldMapEngine } from './WorldMapEngine';
+import { audio } from './AudioManager';
 
 export interface Ascendancy {
   id: string;
@@ -411,6 +412,7 @@ export class GameEngine {
     await this.loadData();
     await this.loadPackTextures();
     await this.loadOrnateUI();
+    await audio.preloadAudio();
 
     // Give player starting equipment & drops
     this.equipment.weapon = ItemGenerator.generateDrop(1, 'Magic');
@@ -465,6 +467,9 @@ export class GameEngine {
     dn.y = this.player.y - 50;
     dn.amount = 0; // Handled specially or displayed in gold
     dn.color = '#fef08a';
+
+    // Play level up fanfarre
+    audio.play('level_up', 1.0);
   }
 
   public travelToZone(waypointId: string) {
@@ -870,11 +875,26 @@ export class GameEngine {
     window.addEventListener('keydown', (e) => {
       this.keys.add(e.code);
       if (e.code === 'Digit0') this.player.autoCombat = !this.player.autoCombat;
-      if (e.code === 'KeyQ') this.player.hp = Math.min(this.player.maxHp, this.player.hp + 80);
-      if (e.code === 'KeyE') this.player.mana = Math.min(this.player.maxMana, this.player.mana + 50);
-      if (e.code === 'KeyP') this.activeView = this.activeView === 'tree' ? 'game' : 'tree';
-      if (e.code === 'KeyI') this.activeView = this.activeView === 'inventory' ? 'game' : 'inventory';
-      if (e.code === 'KeyM') this.activeView = this.activeView === 'map' ? 'game' : 'map';
+      if (e.code === 'KeyQ') {
+        this.player.hp = Math.min(this.player.maxHp, this.player.hp + 80);
+        audio.play('potion_drink', 0.85);
+      }
+      if (e.code === 'KeyE') {
+        this.player.mana = Math.min(this.player.maxMana, this.player.mana + 50);
+        audio.play('potion_drink', 0.85);
+      }
+      if (e.code === 'KeyP') {
+        this.activeView = this.activeView === 'tree' ? 'game' : 'tree';
+        audio.play('ui_click', 0.6);
+      }
+      if (e.code === 'KeyI') {
+        this.activeView = this.activeView === 'inventory' ? 'game' : 'inventory';
+        audio.play('ui_click', 0.6);
+      }
+      if (e.code === 'KeyM') {
+        this.activeView = this.activeView === 'map' ? 'game' : 'map';
+        audio.play('ui_click', 0.6);
+      }
       if (e.code === 'Escape') this.activeView = 'game';
     });
 
@@ -1067,6 +1087,7 @@ export class GameEngine {
 
           const node = this.passiveTree.getNodeAt(this.mouseX, this.mouseY, this.canvas.width, this.canvas.height);
           if (node && this.passiveTree.allocate(node.id)) {
+            audio.play('tree_node', 0.85);
             this.recalculateStats();
           }
         } else if (e.button === 2) {
@@ -1495,6 +1516,16 @@ export class GameEngine {
     this.player.attackCooldown = 0.45;
     this.player.animTimer = 0;
 
+    // Play attack sound based on class
+    const currentClassId = (this.characterClasses[this.selectedClassIndex]?.id || 'warrior').toLowerCase();
+    if (currentClassId === 'mage') {
+      audio.play('fireball', 0.85, 0.1);
+    } else if (currentClassId === 'hunter') {
+      audio.play('arrow_shot', 0.85, 0.1);
+    } else {
+      audio.play('slash', 0.85, 0.1);
+    }
+
     for (let i = 0; i < this.monsterPool.count; i++) {
       const m = this.monsterPool.getActive(i);
       const dist = Math.hypot(m.x - this.player.x, m.y - this.player.y);
@@ -1502,18 +1533,30 @@ export class GameEngine {
       if (dist < 90) {
         const baseDmg = 55.0;
         const affinity = this.bloodlines[this.selectedBloodlineIndex]?.damageAffinities['physical'] || 1.1;
-        const finalDmg = Math.round(baseDmg * affinity * (1.0 + Math.random() * 0.4));
+        const isCrit = Math.random() < (this.player.critChance / 100.0);
+        const critMultiplier = isCrit ? (this.player.critMultiplier / 100.0) : 1.0;
+        const finalDmg = Math.round(baseDmg * affinity * critMultiplier * (1.0 + Math.random() * 0.4));
 
         m.hp -= finalDmg;
         m.hitFlash = 0.15;
+
+        // Play impact audio
+        if (isCrit) {
+          audio.play('crit_hit', 1.0, 0.05);
+        } else {
+          audio.play('hit', 0.75, 0.1);
+        }
 
         const dn = this.damageNumberPool.get();
         dn.x = m.x;
         dn.y = m.y - 25;
         dn.amount = finalDmg;
-        dn.color = finalDmg > 65 ? '#ff3b30' : '#ffd60a';
+        dn.color = isCrit ? '#ffd60a' : '#ffffff';
 
         if (m.hp <= 0) {
+          audio.play('monster_death', 0.8, 0.05);
+          audio.play('coin', 0.7, 0.08);
+
           this.player.gold += m.isMiniBoss ? 250 : 45;
           const xpGained = m.isBoss ? 450 : (m.isMiniBoss ? 180 : 35);
           this.addExperience(xpGained);
@@ -1523,10 +1566,17 @@ export class GameEngine {
           if (emptySlot !== -1 && (m.isMiniBoss || Math.random() < 0.4)) {
             const dropRarity = m.isBoss ? 'Unique' : (m.isMiniBoss ? 'Rare' : undefined);
             this.inventory[emptySlot] = ItemGenerator.generateDrop(this.player.worldTier, dropRarity);
+
+            if (dropRarity === 'Unique') {
+              audio.play('item_unique', 1.0);
+            } else if (dropRarity === 'Rare') {
+              audio.play('item_rare', 0.9);
+            }
           }
 
           if (m.isMiniBoss) {
             // Defeating the Mini-Boss or Boss clears the zone!
+            audio.play('area_clear', 1.0);
             this.isZoneCleared = true;
             this.worldMap.markZoneCleared(this.currentZone.id);
             this.victoryBannerTimer = 5.0; // Show VICTORY banner for 5 seconds
@@ -1645,6 +1695,7 @@ export class GameEngine {
           m.attackCooldown = 1.0;
           const dmg = Math.round(18 + Math.random() * 12);
           this.player.hp = Math.max(0, this.player.hp - dmg);
+          audio.play('player_hurt', 0.7, 0.08);
           const dn = this.damageNumberPool.get();
           dn.x = this.player.x;
           dn.y = this.player.y - 25;
