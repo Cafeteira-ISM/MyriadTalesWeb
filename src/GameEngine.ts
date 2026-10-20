@@ -86,7 +86,7 @@ export class GameEngine {
   public vitalsTab: 'overview' | 'offense' | 'defense' = 'overview';
 
   // Gameplay World Camera Zoom (Only affects gameplay arena, UI stays 1:1)
-  public cameraZoom: number = 1.0;
+  public cameraZoom: number = 2.0;
   public readonly minCameraZoom: number = 0.5;
   public readonly maxCameraZoom: number = 2.0;
 
@@ -966,14 +966,11 @@ export class GameEngine {
 
       // Check clicks on Vertical Class Selector Buttons in gameplay view
       if (this.activeView === 'game') {
-        const vPanelX = 16;
-        const vPanelY = 68;
-        const vPanelH = 92;
-        const classBtnStartX = vPanelX;
-        const classBtnStartY = vPanelY + vPanelH + 12;
         const classBtnW = 160;
         const classBtnH = 36;
         const classBtnGap = 8;
+        const classBtnStartX = this.canvas.width - classBtnW - 16;
+        const classBtnStartY = 68;
 
         for (let c = 0; c < this.characterClasses.length; c++) {
           const by = classBtnStartY + c * (classBtnH + classBtnGap);
@@ -1998,12 +1995,12 @@ export class GameEngine {
       this.ctx.fillText(`${curClass.name.toUpperCase()} • ${activeAscNames || 'NONE'}`, vPanelX + vPanelW / 2, vPanelY + 94);
       this.ctx.textAlign = 'left';
 
-      // 3. Vertical Class Selector Buttons (Below vitals panel on the left)
-      const classBtnStartX = vPanelX;
-      const classBtnStartY = vPanelY + vPanelH + 12;
+      // 3. Vertical Class Selector Buttons (Moved to the right side of the screen)
       const classBtnW = 160;
       const classBtnH = 36;
       const classBtnGap = 8;
+      const classBtnStartX = this.canvas.width - classBtnW - 16;
+      const classBtnStartY = 68;
 
       for (let c = 0; c < this.characterClasses.length; c++) {
         const cls = this.characterClasses[c];

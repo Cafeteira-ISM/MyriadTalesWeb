@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Myriad Tales - Retro Sound Studio (SFX Mockup)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      background: #0f1319;
+      color: #e2e8f0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    header {
+      background: #161c24;
+      border-bottom: 1px solid #273546;
+      padding: 16px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    header h1 {
+      font-size: 18px;
+      color: #38bdf8;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+    header p {
+      font-size: 13px;
+      color: #94a3b8;
+    }
+
+    main {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* Left panel: Sound Categories */
+    #sidebar {
+      width: 380px;
+      background: #141a22;
+      border-right: 1px solid #273546;
+      padding: 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .category-card {
+      background: #1b2330;
+      border: 1px solid #28374a;
+      border-radius: 8px;
+      padding: 16px;
+    }
+    .category-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #facc15;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .sfx-btn {
+      background: #232e3f;
+      border: 1px solid #3b82f6;
+      color: #ffffff;
+      padding: 10px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 6px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .sfx-btn span.sub {
+      font-size: 10px;
+      color: #94a3b8;
+      font-weight: 400;
+    }
+    .sfx-btn:hover {
+      background: #1d4ed8;
+      border-color: #60a5fa;
+      transform: translateY(-1px);
+    }
+    .sfx-btn:active {
+      background: #1e40af;
+      transform: translateY(1px);
+    }
+
+    /* Right panel: Synthesizer & Waveform Visualizer */
+    #content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: #0b0e14;
+      padding: 24px;
+      gap: 20px;
+      overflow-y: auto;
+    }
+
+    .visualizer-card {
+      background: #161c24;
+      border: 1px solid #273546;
+      border-radius: 8px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .visualizer-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #e2e8f0;
+      display: flex;
+      justify-content: space-between;
+    }
+    canvas#oscilloscope {
+      width: 100%;
+      height: 180px;
+      background: #090c10;
+      border-radius: 6px;
+      border: 1px solid #1f2937;
+    }
+
+    /* Synthesizer Control Sliders */
+    .synth-controls {
+      background: #161c24;
+      border: 1px solid #273546;
+      border-radius: 8px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .control-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+    }
+    .slider-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .slider-box label {
+      font-size: 11px;
+      color: #cbd5e1;
+      display: flex;
+      justify-content: space-between;
+    }
+    .slider-box input[type="range"] {
+      accent-color: #38bdf8;
+      cursor: pointer;
+    }
+
+    .export-box {
+      display: flex;
+      justify-content: flex-end;
+      gap: 12px;
+      align-items: center;
+      margin-top: 10px;
+    }
+    .btn-action {
+      background: #059669;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .btn-action:hover {
+      background: #10b981;
+    }
+    .btn-action.secondary {
+      background: #334155;
+    }
+    .btn-action.secondary:hover {
+      background: #475569;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div>
+      <h1>Myriad Tales Retro SFX Studio</h1>
+      <p>Mockup interativo para testar, calibrar e salvar sons antes de integrar ao jogo</p>
+    </div>
+    <div>
+      <span style="font-size: 12px; color: #38bdf8; background: #082f49; padding: 6px 12px; border-radius: 4px; border: 1px solid #0284c7;">
+        Audio Folder: public/audio/
+      </span>
+    </div>
+  </header>
+
+  <main>
+    <!-- Left Panel: Preset SFX Buttons -->
+    <div id="sidebar">
+
+      <!-- Combat SFX -->
+      <div class="category-card">
+        <div class="category-title">Combat & Attacks</div>
+        <div class="btn-grid">
+          <button class="sfx-btn" onclick="playPreset('slash')">
+            Sword Slash
+            <span class="sub">Whoosh rápido de lâmina</span>
+          </button>
+          <button class="sfx-btn" onclick="playPreset('bluntHit')">
+            Blunt Hit
+            <span class="sub">Impacto seco / porrada</span>
+          </button>
+          <button class="sfx-btn" onclick="playPreset('fireball')">
+            Fireball Cast
+            <span class="sub">Mage fogo crepitante</span>
+          </button>
+          <button class="sfx-btn" onclick="playPreset('arrowShot')">
+            Arrow Shot
+            <span class="sub">Disparo de arco (Hunter)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Hits & Monster Responses -->
+      <div class="category-card">
+        <div class="category-title">Damage & Monsters</div>
+        <div class="btn-grid">
+          <button class="sfx-btn" onclick="playPreset('monsterHurt')">
+            Monster Hurt
+            <span class="sub">Grunhido ao levar dano</span>
+          </button>
+          <button class="sfx-btn" onclick="playPreset('monsterDeath')">
+            Monster Death
+            <span class="sub">Derrota / queda de monstro</span>
+          </button>
+          <button class="sfx-btn" onclick="playPreset('playerHurt')">
+            Player Hurt
+            <span class="sub">Herói sofrendo dano</span>
+          </button>
+          <button class="sfx-btn" onclick="playPreset('critHit')">
+            Critical Strike
+            <span class="sub">Impacto metálico forte</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Progression & Rewards -->
+      <div class="category-card">
+        <div class="category-title">Progression & Loot</div>
+        <div class="btn-grid">
+          <button class="sfx-btn" onclick="playPreset('levelUp')">
+            Level Up!
+            <span class="sub">Fanfarra retrô dourada</span>
+          </button>
+          <button class="sfx-btn" onclick="playPreset('coin')">
+            Gold Drop
+            <span class="sub">Moeda de ouro tinindo</span>
+          </button>
+          <button class="sfx-btn" onclick="playPreset('itemRare')">
+            Rare Drop
+            <span class="sub">Brilho de item raro</span>
+          </button>
+          <button class="sfx-btn" onclick="playPreset('itemUnique')">
+            Unique Drop
+            <span class="sub">Sino místico lendário</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Interface & Consumables -->
+      <div class="category-card">
+        <div class="category-title">UI & Consumables</div>
+        <div class="btn-grid">
+          <button class="sfx-btn" onclick="playPreset('potion')">
+            Potion Drink
+            <span class="sub">Consumo de poção</span>
+          </button>
+          <button class="sfx-btn" onclick="playPreset('uiClick')">
+            Menu Click
+            <span class="sub">Clique em botão</span>
+          </button>
+          <button class="sfx-btn" onclick="playPreset('treeNode')">
+            Skill Allocated
+            <span class="sub">Estrela de constelação</span>
+          </button>
+          <button class="sfx-btn" onclick="playPreset('areaClear')">
+            Area Cleared
+            <span class="sub">Vitória sobre mini-boss</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Right Panel: Visualizer & Custom Synth Controls -->
+    <div id="content">
+      
+      <!-- Oscilloscope Visualizer -->
+      <div class="visualizer-card">
+        <div class="visualizer-title">
+          <span>Waveform Oscilloscope</span>
+          <span id="active-sound-label" style="color: #38bdf8; font-family: monospace;">READY</span>
+        </div>
+        <canvas id="oscilloscope"></canvas>
+      </div>
+
+      <!-- Synthesizer Parameter Tweaker -->
+      <div class="synth-controls">
+        <div class="visualizer-title">
+          <span>Sintetizador Procedural Retro (Chiptune)</span>
+          <span style="font-size: 11px; color: #94a3b8;">Ajuste os parâmetros para esculpir qualquer som</span>
+        </div>
+
+        <div class="control-grid">
+          <div class="slider-box">
+            <label>Wave Type: <b id="lbl-wavetype">sawtooth</b></label>
+            <select id="synth-wave" style="background:#090c10; color:#fff; border:1px solid #334155; padding:6px; border-radius:4px;">
+              <option value="sawtooth">Sawtooth (Lâminas / Ataques)</option>
+              <option value="square">Square (8-bit / Chiptune clássico)</option>
+              <option value="triangle">Triangle (Impactos graves / passos)</option>
+              <option value="sine">Sine (Sinos / Efeitos místicos / Moedas)</option>
+            </select>
+          </div>
+
+          <div class="slider-box">
+            <label>Start Frequency (Hz): <b id="lbl-startfreq">440</b></label>
+            <input type="range" id="synth-startfreq" min="40" max="2200" step="10" value="440" oninput="updateLbl('startfreq', this.value)" />
+          </div>
+
+          <div class="slider-box">
+            <label>End Frequency (Hz): <b id="lbl-endfreq">110</b></label>
+            <input type="range" id="synth-endfreq" min="20" max="2200" step="10" value="110" oninput="updateLbl('endfreq', this.value)" />
+          </div>
+
+          <div class="slider-box">
+            <label>Duration (Seconds): <b id="lbl-duration">0.18</b></label>
+            <input type="range" id="synth-duration" min="0.04" max="1.5" step="0.02" value="0.18" oninput="updateLbl('duration', this.value)" />
+          </div>
+
+          <div class="slider-box">
+            <label>Noise Overlay: <b id="lbl-noise">0.3</b></label>
+            <input type="range" id="synth-noise" min="0" max="1" step="0.05" value="0.3" oninput="updateLbl('noise', this.value)" />
+          </div>
+
+          <div class="slider-box">
+            <label>Pitch Sweep: <b id="lbl-sweep">Exponential Drop</b></label>
+            <select id="synth-sweep" style="background:#090c10; color:#fff; border:1px solid #334155; padding:6px; border-radius:4px;">
+              <option value="drop">Decaimento Rápido (Ataques/Impactos)</option>
+              <option value="rise">Subida / Arpeggio (Level Up / Moeda / Brilho)</option>
+              <option value="constant">Constante (Zumbido / Magia)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="export-box" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <label style="font-size: 12px; color: #cbd5e1;">Target Filename:</label>
+            <input type="text" id="target-filename" value="slash.wav" style="background: #090c10; color: #38bdf8; border: 1px solid #334155; padding: 6px 10px; border-radius: 4px; font-family: monospace; font-size: 13px; width: 180px;" />
+          </div>
+          <div style="display: flex; gap: 10px;">
+            <button class="btn-action secondary" onclick="testCustomSynth()">Play Custom Tone</button>
+            <button class="btn-action" style="background: #0284c7;" onclick="exportCurrentSound()">Download .WAV to public/audio/</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    let audioCtx = null;
+    let analyser = null;
+    let oscilloscopeCanvas = document.getElementById('oscilloscope');
+    let oscCtx = oscilloscopeCanvas.getContext('2d');
+    let currentPresetName = 'slash';
+
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 1024;
+        requestAnimationFrame(renderOscilloscope);
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function updateLbl(id, val) {
+      document.getElementById('lbl-' + id).textContent = val;
+    }
+
+    function renderOscilloscope() {
+      requestAnimationFrame(renderOscilloscope);
+      if (!analyser) return;
+
+      const w = oscilloscopeCanvas.width = oscilloscopeCanvas.clientWidth;
+      const h = oscilloscopeCanvas.height = oscilloscopeCanvas.clientHeight;
+      const bufferLength = analyser.frequencyBinCount;
+      const dataArray = new Uint8Array(bufferLength);
+      analyser.getByteTimeDomainData(dataArray);
+
+      oscCtx.fillStyle = '#090c10';
+      oscCtx.fillRect(0, 0, w, h);
+
+      oscCtx.lineWidth = 2;
+      oscCtx.strokeStyle = '#38bdf8';
+      oscCtx.beginPath();
+
+      const sliceWidth = w * 1.0 / bufferLength;
+      let x = 0;
+
+      for (let i = 0; i < bufferLength; i++) {
+        const v = dataArray[i] / 128.0;
+        const y = v * (h / 2);
+
+        if (i === 0) {
+          oscCtx.moveTo(x, y);
+        } else {
+          oscCtx.lineTo(x, y);
+        }
+        x += sliceWidth;
+      }
+
+      oscCtx.lineTo(w, h / 2);
+      oscCtx.stroke();
+    }
+
+    // Presets de som procedural
+    function playPreset(type) {
+      initAudio();
+      currentPresetName = type;
+      document.getElementById('target-filename').value = type + '.wav';
+      document.getElementById('active-sound-label').textContent = 'PLAYING: ' + type.toUpperCase();
+      const now = audioCtx.currentTime;
+
+      if (type === 'slash') {
+        playNoise(0.12, 1200, 300);
+        playTone('sawtooth', 380, 80, 0.12, 0.35);
+      } else if (type === 'bluntHit') {
+        playTone('triangle', 180, 45, 0.14, 0.6);
+        playNoise(0.08, 800, 100);
+      } else if (type === 'fireball') {
+        playTone('sawtooth', 220, 60, 0.28, 0.4);
+        playNoise(0.32, 1600, 400);
+      } else if (type === 'arrowShot') {
+        playTone('triangle', 640, 240, 0.09, 0.4);
+        playNoise(0.15, 2400, 800);
+      } else if (type === 'monsterHurt') {
+        playTone('sawtooth', 140, 50, 0.18, 0.45);
+        playNoise(0.12, 600, 150);
+      } else if (type === 'monsterDeath') {
+        playTone('sawtooth', 110, 30, 0.35, 0.5);
+        playNoise(0.25, 400, 80);
+      } else if (type === 'playerHurt') {
+        playTone('triangle', 220, 90, 0.16, 0.5);
+      } else if (type === 'critHit') {
+        playTone('sine', 1400, 800, 0.15, 0.4);
+        playTone('triangle', 260, 60, 0.18, 0.5);
+        playNoise(0.1, 1800, 400);
+      } else if (type === 'coin') {
+        playTone('sine', 987, 987, 0.08, 0.3, now);
+        playTone('sine', 1318, 1318, 0.15, 0.35, now + 0.07);
+      } else if (type === 'levelUp') {
+        const notes = [261.63, 329.63, 392.00, 523.25, 659.25, 783.99];
+        notes.forEach((freq, idx) => {
+          playTone('triangle', freq, freq, 0.18, 0.35, now + idx * 0.07);
+        });
+      } else if (type === 'itemRare') {
+        playTone('triangle', 523, 784, 0.25, 0.35, now);
+        playTone('sine', 1046, 1046, 0.3, 0.25, now + 0.1);
+      } else if (type === 'itemUnique') {
+        playTone('sine', 440, 880, 0.4, 0.35, now);
+        playTone('sine', 880, 1760, 0.4, 0.3, now + 0.15);
+      } else if (type === 'potion') {
+        playTone('sine', 400, 250, 0.12, 0.3, now);
+        playTone('sine', 460, 300, 0.14, 0.35, now + 0.1);
+      } else if (type === 'uiClick') {
+        playTone('sine', 800, 400, 0.04, 0.25);
+      } else if (type === 'treeNode') {
+        playTone('triangle', 587.33, 880, 0.16, 0.35);
+      } else if (type === 'areaClear') {
+        playTone('triangle', 392, 392, 0.4, 0.3, now);
+        playTone('triangle', 523, 523, 0.4, 0.3, now + 0.12);
+        playTone('triangle', 659, 659, 0.5, 0.35, now + 0.24);
+        playTone('sine', 784, 784, 0.6, 0.35, now + 0.36);
+      }
+    }
+
+    function playTone(wave, startFreq, endFreq, duration, volume, startTime = 0) {
+      if (!audioCtx) return;
+      const t = startTime || audioCtx.currentTime;
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = wave;
+      osc.frequency.setValueAtTime(startFreq, t);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(10, endFreq), t + duration);
+
+      gain.gain.setValueAtTime(volume, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+
+      osc.connect(gain);
+      gain.connect(analyser);
+      analyser.connect(audioCtx.destination);
+
+      osc.start(t);
+      osc.stop(t + duration + 0.05);
+    }
+
+    function playNoise(duration, filterFreqStart, filterFreqEnd) {
+      if (!audioCtx) return;
+      const t = audioCtx.currentTime;
+      const bufferSize = audioCtx.sampleRate * duration;
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(filterFreqStart, t);
+      filter.frequency.exponentialRampToValueAtTime(Math.max(10, filterFreqEnd), t + duration);
+
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.25, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(analyser);
+      analyser.connect(audioCtx.destination);
+
+      noise.start(t);
+    }
+
+    function testCustomSynth() {
+      initAudio();
+      currentPresetName = 'custom';
+      const wave = document.getElementById('synth-wave').value;
+      const startFreq = parseFloat(document.getElementById('synth-startfreq').value);
+      const endFreq = parseFloat(document.getElementById('synth-endfreq').value);
+      const duration = parseFloat(document.getElementById('synth-duration').value);
+      const noise = parseFloat(document.getElementById('synth-noise').value);
+
+      document.getElementById('active-sound-label').textContent = 'CUSTOM: ' + wave.toUpperCase();
+      playTone(wave, startFreq, endFreq, duration, 0.45);
+      if (noise > 0) {
+        playNoise(duration, startFreq * 1.5, endFreq * 0.8);
+      }
+    }
+
+    // Direct WAV Offline Rendering & Export
+    async function exportCurrentSound() {
+      const filename = document.getElementById('target-filename').value || 'sound.wav';
+      const sampleRate = 44100;
+      let duration = 0.5;
+
+      if (currentPresetName === 'levelUp' || currentPresetName === 'areaClear') duration = 0.9;
+      else if (currentPresetName === 'itemUnique') duration = 0.7;
+
+      const offlineCtx = new OfflineAudioContext(1, sampleRate * duration, sampleRate);
+      renderSoundToOffline(offlineCtx, currentPresetName);
+
+      const renderedBuffer = await offlineCtx.startRendering();
+      const wavBlob = bufferToWave(renderedBuffer, renderedBuffer.length);
+
+      const url = URL.createObjectURL(wavBlob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function renderSoundToOffline(ctx, type) {
+      const now = 0;
+      function addTone(wave, sF, eF, dur, vol, st = 0) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = wave;
+        osc.frequency.setValueAtTime(sF, st);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(10, eF), st + dur);
+        gain.gain.setValueAtTime(vol, st);
+        gain.gain.exponentialRampToValueAtTime(0.001, st + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(st);
+        osc.stop(st + dur + 0.02);
+      }
+
+      function addNoise(dur, fS, fE, st = 0) {
+        const bSize = ctx.sampleRate * dur;
+        const buf = ctx.createBuffer(1, bSize, ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < bSize; i++) d[i] = Math.random() * 2 - 1;
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(fS, st);
+        filter.frequency.exponentialRampToValueAtTime(Math.max(10, fE), st + dur);
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.25, st);
+        gain.gain.exponentialRampToValueAtTime(0.001, st + dur);
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        src.start(st);
+      }
+
+      if (type === 'slash') {
+        addNoise(0.12, 1200, 300);
+        addTone('sawtooth', 380, 80, 0.12, 0.35);
+      } else if (type === 'bluntHit') {
+        addTone('triangle', 180, 45, 0.14, 0.6);
+        addNoise(0.08, 800, 100);
+      } else if (type === 'fireball') {
+        addTone('sawtooth', 220, 60, 0.28, 0.4);
+        addNoise(0.32, 1600, 400);
+      } else if (type === 'arrowShot') {
+        addTone('triangle', 640, 240, 0.09, 0.4);
+        addNoise(0.15, 2400, 800);
+      } else if (type === 'monsterHurt') {
+        addTone('sawtooth', 140, 50, 0.18, 0.45);
+        addNoise(0.12, 600, 150);
+      } else if (type === 'monsterDeath') {
+        addTone('sawtooth', 110, 30, 0.35, 0.5);
+        addNoise(0.25, 400, 80);
+      } else if (type === 'playerHurt') {
+        addTone('triangle', 220, 90, 0.16, 0.5);
+      } else if (type === 'critHit') {
+        addTone('sine', 1400, 800, 0.15, 0.4);
+        addTone('triangle', 260, 60, 0.18, 0.5);
+        addNoise(0.1, 1800, 400);
+      } else if (type === 'coin') {
+        addTone('sine', 987, 987, 0.08, 0.3, 0);
+        addTone('sine', 1318, 1318, 0.15, 0.35, 0.07);
+      } else if (type === 'levelUp') {
+        const notes = [261.63, 329.63, 392.00, 523.25, 659.25, 783.99];
+        notes.forEach((freq, idx) => addTone('triangle', freq, freq, 0.18, 0.35, idx * 0.07));
+      } else if (type === 'itemRare') {
+        addTone('triangle', 523, 784, 0.25, 0.35, 0);
+        addTone('sine', 1046, 1046, 0.3, 0.25, 0.1);
+      } else if (type === 'itemUnique') {
+        addTone('sine', 440, 880, 0.4, 0.35, 0);
+        addTone('sine', 880, 1760, 0.4, 0.3, 0.15);
+      } else if (type === 'potion') {
+        addTone('sine', 400, 250, 0.12, 0.3, 0);
+        addTone('sine', 460, 300, 0.14, 0.35, 0.1);
+      } else if (type === 'uiClick') {
+        addTone('sine', 800, 400, 0.04, 0.25);
+      } else if (type === 'treeNode') {
+        addTone('triangle', 587.33, 880, 0.16, 0.35);
+      } else if (type === 'areaClear') {
+        addTone('triangle', 392, 392, 0.4, 0.3, 0);
+        addTone('triangle', 523, 523, 0.4, 0.3, 0.12);
+        addTone('triangle', 659, 659, 0.5, 0.35, 0.24);
+        addTone('sine', 784, 784, 0.6, 0.35, 0.36);
+      } else {
+        const wave = document.getElementById('synth-wave').value;
+        const sF = parseFloat(document.getElementById('synth-startfreq').value);
+        const eF = parseFloat(document.getElementById('synth-endfreq').value);
+        const dur = parseFloat(document.getElementById('synth-duration').value);
+        const noise = parseFloat(document.getElementById('synth-noise').value);
+        addTone(wave, sF, eF, dur, 0.45);
+        if (noise > 0) addNoise(dur, sF * 1.5, eF * 0.8);
+      }
+    }
+
+    // Convert AudioBuffer to WAV format
+    function bufferToWave(abuffer, len) {
+      let numOfChan = abuffer.numberOfChannels,
+        length = len * numOfChan * 2 + 44,
+        out = new DataView(new ArrayBuffer(length)),
+        channels = [], i, sample,
+        offset = 0,
+        pos = 0;
+
+      function setUint16(data) { out.setUint16(pos, data, true); pos += 2; }
+      function setUint32(data) { out.setUint32(pos, data, true); pos += 4; }
+
+      setUint32(0x46464952); // "RIFF"
+      setUint32(length - 8); // file length - 8
+      setUint32(0x45564157); // "WAVE"
+
+      setUint32(0x20746d66); // "fmt " chunk
+      setUint32(16); // length = 16
+      setUint16(1); // PCM (uncompressed)
+      setUint16(numOfChan);
+      setUint32(abuffer.sampleRate);
+      setUint32(abuffer.sampleRate * 2 * numOfChan); // avg. bytes/sec
+      setUint16(numOfChan * 2); // block-align
+      setUint16(16); // 16-bit
+      setUint32(0x61746164); // "data" chunk
+      setUint32(length - pos - 4); // chunk length
+
+      for (i = 0; i < abuffer.numberOfChannels; i++) channels.push(abuffer.getChannelData(i));
+
+      while (offset < len) {
+        for (i = 0; i < numOfChan; i++) {
+          sample = Math.max(-1, Math.min(1, channels[i][offset]));
+          sample = (0.5 + sample < 0 ? sample * 32768 : sample * 32767) | 0;
+          out.setInt16(pos, sample, true);
+          pos += 2;
+        }
+        offset++;
+      }
+
+      return new Blob([out], { type: 'audio/wav' });
+    }
+  </script>
+</body>
+</html>

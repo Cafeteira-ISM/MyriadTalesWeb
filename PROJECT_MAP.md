@@ -221,7 +221,7 @@
     - Fonte tipográfica atualizada para `Daydream.otf` (Daydream) com desenho retrô pixel art charmoso e expressivo.
     - Barra superior polida: abas com largura uniforme (`150px`), espaçamento generoso e textos perfeitamente centralizados (`textAlign = 'center'`).
     - Mini-painel de vitais (HP / MP / Classe + Ascensões) expandido para 340px com textos das barras e subclasses perfeitamente centralizados e legíveis.
-    - **Seleção de Classe na Gameplay:** Botões das 4 classes (Warrior, Mage, Hunter, Rogue) movidos para a tela principal de gameplay, empilhados verticalmente no lado esquerdo logo abaixo do painel de Vitals.
+    - **Seleção de Classe e Controles de Debug na Gameplay:** Botões das 4 classes (Warrior, Mage, Hunter, Rogue), botões de zoom (+ e -), botão Reset e indicador de zoom posicionados verticalmente no lado direito da tela (`canvas.width - 176px`, `Y = 68`), desobstruindo totalmente a visão abaixo do painel de Vitals.
     - **Tela de Ascendancy Panorâmica (12 Subclasses Simultâneas):** Organizada em 4 colunas verticais (1 por classe) com 3 cards de especialização cada, permitindo visualizar e selecionar até 2 Ascendências ativas de qualquer arquétipo sem necessidade de abas.
 15. **Sprite Studio & Generator (`tests/sprite-generator.html` & `tests/SpriteGenerator.ts`):**
     - Aplicativo web interativo para navegador dedicado a fatiamento, inspeção, customização e exportação de sprites 16-bit chibi baseados na folha de referência (`public/textures/generator/reference_sheet.png`).
@@ -241,9 +241,9 @@
     - **Novos Monstros nas Masmorras:**
       - Spawns agora incluem variedade de inimigos: `Skeleton Warrior`, `Toxic Slime`, `Feral Werewolf`, `Armored Orc`, `Blood Demon` e `Orc Berserker`.
 17. **Câmera com Zoom Dinâmico e Controles de Viewport (`GameEngine.ts`):**
-    - Zoom dinâmico implementado na arena de combate/cidade variando de `50%` (0.5x grande angular) a `200%` (2.0x close-up nos pixels).
+    - Zoom dinâmico implementado na arena de combate/cidade variando de `50%` (0.5x grande angular) a `200%` (2.0x close-up nos pixels, agora definido como zoom inicial padrão de 200%).
     - **Controle por Mouse Wheel:** Rolar a roda do mouse na gameplay aproxima ou afasta a visão suavemente em passos de 10%.
-    - **Dois Botões de Zoom Dedicados na UI (+ e -):** Empilhados verticalmente no painel esquerdo diretamente abaixo dos 4 botões de classes (`+ ZOOM IN` e `- ZOOM OUT`), acompanhados de um indicador de porcentagem atual (ex: `ZOOM: 100%`).
+    - **Dois Botões de Zoom Dedicados na UI (+ e -):** Empilhados verticalmente no painel direito diretamente abaixo dos 4 botões de classes (`+ ZOOM IN` e `- ZOOM OUT`), acompanhados de um indicador de porcentagem atual (ex: `ZOOM: 200%`).
     - **Câmera Travada no Jogador (Player Follow Camera):** A câmera de renderização do mundo agora fica perfeitamente ancorada no herói (`translate(screenCenterX, screenCenterY); scale(zoom); translate(-player.x, -player.y)`), mantendo o personagem sempre no centro exato da tela enquanto ele se desloca.
     - **Área da Arena Quadrada Otimizada (`1400x1400`):** A dimensão padrão para todas as áreas de combate e cidades foi calibrada para `1400 x 1400` pixels simétricos, com paredes sólidas de perímetro nos 4 cantos. O jogador nasce no centro exato `(700, 700)`.
     - **Camera Culling no Renderizador:** O loop de renderização calcula o bounding box visível na tela e só desenha os tiles e monstros dentro do viewport ativo (anti-alocação e máxima performance a 60fps).
@@ -282,6 +282,19 @@
       - Indicador em fonte pixel com leitura em tempo real: `LVL {level} • XP {current} / {next} ({pct}%)`.
     - **Mensagem Visual de Level Up:**
       - Anúncio textual flutuante dourado de celebração `LEVEL UP!` sobre a cabeça do personagem (sem poluição visual ou efeitos no solo).
+23. **Diretório de Áudio e Retro SFX Studio (`public/audio/` & `tests/sfx-studio.html`):**
+    - Criada a pasta oficial de áudio do projeto em `public/audio/` para armazenamento de arquivos de som (`.wav`, `.mp3`, `.ogg`).
+    - Desenvolvido o aplicativo de testes interativo **`tests/sfx-studio.html`** acessível via navegador em `http://localhost:5173/tests/sfx-studio.html`.
+    - Inclui osciloscópio de onda em tempo real (Web Audio API), sintetizador chiptune ajustável (frequência, tipo de onda, ruído, decaimento) e 16 presets divididos em 4 categorias:
+      - **Combate:** `Sword Slash`, `Blunt Hit`, `Fireball Cast`, `Arrow Shot`.
+      - **Dano & Monstros:** `Monster Hurt`, `Monster Death`, `Player Hurt`, `Critical Strike`.
+      - **Progressão & Recompensas:** `Level Up!`, `Gold Drop`, `Rare Drop`, `Unique Drop`.
+    - **Exportação Direta em .WAV:** O estúdio conta com renderizador offline que gera arquivos `.wav` 16-bit PCM e baixa diretamente para a máquina com o nome configurável no campo `Target Filename`.
+    - **Arquivos Iniciais Gerados em `public/audio/`:**
+      - `slash.wav`: Corte ágil de lâmina para ataques físicos.
+      - `hit.wav`: Impacto encorpado ao acertar monstros.
+      - `coin.wav`: Tinido duplo metálico de moedas de ouro.
+      - `level_up.wav`: Arpeggio retrô de fanfarra de vitória ao passar de nível.
 
 
 
