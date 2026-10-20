@@ -91,6 +91,11 @@ export class GameEngine {
   public readonly minCameraZoom: number = 0.5;
   public readonly maxCameraZoom: number = 2.0;
 
+  // Mouse Click-to-Move Target (World coordinates)
+  public targetMovePos: { x: number; y: number } | null = null;
+  public moveIndicatorTimer: number = 0;
+  private isGroundClickStarted: boolean = false;
+
   public screenToWorldX(screenX: number): number {
     return this.player.x + (screenX - this.canvas.width / 2) / this.cameraZoom;
   }
@@ -494,6 +499,11 @@ export class GameEngine {
     this.miniBossSpawned = false;
     this.isZoneCleared = this.worldMap.clearedWaypoints.has(wp.id);
     this.victoryBannerTimer = 0;
+
+    // Clear any pending mouse movement destinations
+    this.targetMovePos = null;
+    this.moveIndicatorTimer = 0;
+    this.isGroundClickStarted = false;
 
     // Clear active monsters
     for (let i = this.monsterPool.count - 1; i >= 0; i--) {
@@ -1100,13 +1110,51 @@ export class GameEngine {
         if (e.button === 0) {
           this.handleInventoryMouseDown();
         }
-      } else {
-        this.triggerAttack();
+      } else if (this.activeView === 'game') {
+        if (e.button === 0) {
+          // Verify that click was strictly on the arena floor (not over HUD, top bar, class buttons or bottom bars)
+          const isOverTopBar = this.mouseY <= 68;
+          const isOverBottomBar = this.mouseY >= this.canvas.height - 90;
+          const isOverRightUI = this.mouseX >= this.canvas.width - 180 && this.mouseY <= 330;
+          const isOverVitalsMini = this.mouseX <= 360 && this.mouseY <= 190;
+
+          if (isOverTopBar || isOverBottomBar || isOverRightUI || isOverVitalsMini) {
+            return;
+          }
+
+          const worldClickX = this.screenToWorldX(this.mouseX);
+          const worldClickY = this.screenToWorldY(this.mouseY);
+
+          // Check if clicked close to a monster (target attack)
+          let clickedMonster = false;
+          for (let i = 0; i < this.monsterPool.count; i++) {
+            const m = this.monsterPool.getActive(i);
+            const d = Math.hypot(m.x - worldClickX, m.y - worldClickY);
+            if (d <= 55 * (m.scale || 1.0)) {
+              clickedMonster = true;
+              break;
+            }
+          }
+
+          if (clickedMonster) {
+            this.triggerAttack();
+          } else {
+            // Set destination strictly on the arena floor
+            this.isGroundClickStarted = true;
+            this.targetMovePos = {
+              x: Math.max(70, Math.min(1330, worldClickX)),
+              y: Math.max(70, Math.min(1330, worldClickY))
+            };
+            this.moveIndicatorTimer = 0.4;
+            this.triggerAttack();
+          }
+        }
       }
     });
 
     window.addEventListener('mouseup', () => {
       this.isMouseDown = false;
+      this.isGroundClickStarted = false;
       if (this.draggedItem) {
         this.handleInventoryMouseUp();
       }
@@ -1621,7 +1669,7 @@ export class GameEngine {
     let isMoving = false;
     let targetX = this.screenToWorldX(this.mouseX);
 
-    // 1. Manual Player Movement (Always active via WASD or Arrow Keys)
+    // 1. Manual Player Movement (WASD/Arrows OR Mouse Click-to-Move / Hold-to-Walk)
     let vx = 0;
     let vy = 0;
     if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) vy -= 1;
@@ -1630,13 +1678,54 @@ export class GameEngine {
     if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) vx += 1;
 
     if (vx !== 0 || vy !== 0) {
+      // Keyboard input overrides mouse click target
+      this.targetMovePos = null;
       const len = Math.hypot(vx, vy);
       this.player.x += (vx / len) * this.player.speed * dt;
       this.player.y += (vy / len) * this.player.speed * dt;
       isMoving = true;
-      // Clamp player within arena bounds (Square 1400x1400 world)
       this.player.x = Math.max(70, Math.min(1330, this.player.x));
       this.player.y = Math.max(70, Math.min(1330, this.player.y));
+    } else {
+      // If left mouse button is held down while playing and started on ground
+      if (this.isMouseDown && this.isGroundClickStarted && this.activeView === 'game') {
+        const mxWorld = this.screenToWorldX(this.mouseX);
+        const myWorld = this.screenToWorldY(this.mouseY);
+        // Avoid drag-moving if cursor goes over UI elements
+        const isOverTopBar = this.mouseY <= 68;
+        const isOverBottomBar = this.mouseY >= this.canvas.height - 90;
+        const isOverRightUI = this.mouseX >= this.canvas.width - 180 && this.mouseY <= 330;
+        const isOverVitalsMini = this.mouseX <= 360 && this.mouseY <= 190;
+
+        if (!isOverTopBar && !isOverBottomBar && !isOverRightUI && !isOverVitalsMini) {
+          this.targetMovePos = {
+            x: Math.max(70, Math.min(1330, mxWorld)),
+            y: Math.max(70, Math.min(1330, myWorld))
+          };
+        }
+      }
+
+      // Move towards targetMovePos if set
+      if (this.targetMovePos) {
+        const tdx = this.targetMovePos.x - this.player.x;
+        const tdy = this.targetMovePos.y - this.player.y;
+        const distToTarget = Math.hypot(tdx, tdy);
+
+        if (distToTarget > 6) {
+          const moveDist = Math.min(distToTarget, this.player.speed * dt);
+          this.player.x += (tdx / distToTarget) * moveDist;
+          this.player.y += (tdy / distToTarget) * moveDist;
+          isMoving = true;
+          this.player.x = Math.max(70, Math.min(1330, this.player.x));
+          this.player.y = Math.max(70, Math.min(1330, this.player.y));
+        } else {
+          this.targetMovePos = null;
+        }
+      }
+    }
+
+    if (this.moveIndicatorTimer > 0) {
+      this.moveIndicatorTimer -= dt;
     }
 
     // 2. Auto-Attack mode (Idle attack: automatically strikes nearest monster in range)
@@ -1769,6 +1858,17 @@ export class GameEngine {
           this.ctx.drawImage(floorTex, 0, 0, 16, 16, x, y, sz, sz);
         }
       }
+    }
+
+    // 1b. Draw Click-to-Move Ground Yellow Dot Marker
+    if (this.targetMovePos && this.moveIndicatorTimer > 0) {
+      const alpha = Math.max(0, this.moveIndicatorTimer / 0.4);
+      this.ctx.save();
+      this.ctx.fillStyle = `rgba(250, 204, 21, ${alpha})`;
+      this.ctx.beginPath();
+      this.ctx.arc(this.targetMovePos.x, this.targetMovePos.y, 4, 0, Math.PI * 2);
+      this.ctx.fill();
+      this.ctx.restore();
     }
 
     // 2. Draw Arena Perimeter Walls (North, South, West, East: 1400x1400)

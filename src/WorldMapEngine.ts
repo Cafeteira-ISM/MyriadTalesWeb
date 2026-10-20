@@ -440,10 +440,32 @@ export class WorldMapEngine {
       // Alternate label placement slightly up/down for clean reading along the curve
       const labelY = (wp.levelReq % 2 === 0) ? -halfSize - 8 : halfSize + 14;
 
-      // Dark shadow outline for clarity
+      // Determine label color according to status rules:
+      // - Locked (not available): Red (#ef4444)
+      // - Acquired / Cleared / Current Town (already acquired): Orange (#f97316)
+      // - Unlocked (available to go): Green (#22c55e)
+      let labelColor = '#ef4444'; // Default Locked: Red
+      if (wp.status === 'cleared' || isCurrent) {
+        labelColor = '#f97316'; // Acquired / Completed / Town: Orange
+      } else if (wp.status === 'unlocked') {
+        labelColor = '#22c55e'; // Unlocked / Available to enter: Green
+      }
+
+      // If hovering or selected, give a brighter highlight
+      if (isHover || isSelected) {
+        if (wp.status === 'locked') {
+          labelColor = '#f87171'; // Light Red on hover
+        } else if (wp.status === 'cleared' || isCurrent) {
+          labelColor = '#fbbf24'; // Golden Orange on hover
+        } else if (wp.status === 'unlocked') {
+          labelColor = '#4ade80'; // Bright Green on hover
+        }
+      }
+
+      // Dark shadow outline for clarity against the parchment
       ctx.fillStyle = '#0f0a06';
       ctx.fillText(wp.name.toUpperCase(), 1, labelY + 1);
-      ctx.fillStyle = isCurrent ? '#d97706' : (isHover || isSelected ? '#b91c1c' : (wp.status === 'locked' ? '#78716c' : '#292524'));
+      ctx.fillStyle = labelColor;
       ctx.fillText(wp.name.toUpperCase(), 0, labelY);
 
       ctx.restore();

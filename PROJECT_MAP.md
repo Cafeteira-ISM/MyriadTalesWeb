@@ -28,7 +28,10 @@
   - Painel de Vitals no canto superior esquerdo com barras arredondadas de HP e MP (3-slice).
   - Indicador de Classe + AscensÃµes ativas logo abaixo da barra de Mana.
 
-### B. Hotbar Inferior e AÃ§Ãµes (HUD ErgonÃ´mico de Combate)
+### B. Controles e Movimentacao do Jogador (`GameEngine.ts`)
+* **Movimentacao Hibrida (Teclado ou Mouse):**
+  - **Teclado:** `W`, `A`, `S`, `D` ou Setas do teclado para movimentacao direta.
+  - **Mouse (Click-to-Move / Hold-to-Walk com Isolamento de Chao):** Clique com botao esquerdo estritamente no chao da arena define o ponto de destino (ponto amarelo `rgba(250, 204, 21)` com fade suave). Cliques originados em mapas mundi, barras de topo, painel de vitals ou botoes de UI nunca ativam movimento nem vazam para a arena (`isGroundClickStarted`). Ao viajar via mapa mundi (`travelToZone`), qualquer destino de clique pendente e imediatamente limpo. Clicar sobre um monstro prioriza o ataque.
 * **Combat & Survival Hub (Canto Inferior Esquerdo):**
   - **Fileira Superior (PoÃ§Ãµes de SobrevivÃªncia):**
     - `Q`: Consome **PoÃ§Ã£o de Vida** (`LIFE / HP`).
@@ -210,6 +213,10 @@
     - **Integracao com o Ciclo Principal (`GameEngine.ts`):**
       - Jogador nasce por padrao em **Oakhaven Town** (zona segura, status `unlocked`, sem spawn de monstros).
       - Como nenhum mapa foi concluido ainda (`cleared`), todas as trilhas entre mapas ficam apagadas em sepia escuro (`#4a3b2a`).
+      - **Cores dos Nomes dos Waypoints:**
+        - **Vermelho (`#ef4444`):** Waypoint bloqueado/indisponivel (`locked`).
+        - **Laranja (`#f97316`):** Waypoint ja adquirido/concluido ou cidade inicial (`cleared` / atual).
+        - **Verde (`#22c55e`):** Waypoint liberado e disponivel para viajar (`unlocked`).
       - Aba `MAP` na barra superior central (ou tecla de atalho `M`) alterna para o mapa mundi.
       - Ao clicar em um waypoint liberado no mapa, o jogador e teleportado via `travelToZone(wp.id)` e retorna automaticamente para a tela de jogo.
       - A aba superior se adapta dinamicamente (`TOWN` em cidades e `COMBAT` em areas de combate).
