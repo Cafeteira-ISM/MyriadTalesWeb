@@ -1032,6 +1032,7 @@ export class GameEngine {
         const tabGap = 16;
         if (this.activeView === 'inventory' || this.activeView === 'tree' || this.activeView === 'ascendancy') {
           if (this.mouseX >= midX - 75 && this.mouseX <= midX + 75) {
+            audio.play('ui_click', 0.6);
             this.activeView = 'game';
             return;
           }
@@ -1039,9 +1040,11 @@ export class GameEngine {
           const t1X = midX - tabW - tabGap / 2;
           const t2X = midX + tabGap / 2;
           if (this.mouseX >= t1X && this.mouseX <= t1X + tabW) {
+            audio.play('ui_click', 0.6);
             this.activeView = 'game';
             return;
           } else if (this.mouseX >= t2X && this.mouseX <= t2X + tabW) {
+            audio.play('ui_click', 0.6);
             this.activeView = this.activeView === 'map' ? 'game' : 'map';
             return;
           }
@@ -1052,6 +1055,7 @@ export class GameEngine {
       if (this.activeView === 'map') {
         // 1. Act switcher buttons (< and >) in top header
         if (this.worldMap.handleHeaderClick(this.mouseX, this.mouseY, this.canvas.width)) {
+          audio.play('ui_click', 0.6);
           return;
         }
 
@@ -1062,6 +1066,7 @@ export class GameEngine {
             console.log(`Waypoint ${wp.name} is locked.`);
             return;
           }
+          audio.play('ui_click', 0.6);
           this.travelToZone(wp.id);
           this.activeView = 'game'; // Return to combat/town view in the chosen zone
           return;
@@ -1079,6 +1084,7 @@ export class GameEngine {
         for (let c = 0; c < this.characterClasses.length; c++) {
           const by = classBtnStartY + c * (classBtnH + classBtnGap);
           if (this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + classBtnW && this.mouseY >= by && this.mouseY <= by + classBtnH) {
+            audio.play('ui_click', 0.6);
             this.selectedClassIndex = c;
             this.recalculateStats();
             return;
@@ -1093,6 +1099,7 @@ export class GameEngine {
 
         // Click + ZOOM IN
         if (this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + zoomBtnW && this.mouseY >= zoomBtnStartY && this.mouseY <= zoomBtnStartY + zoomBtnH) {
+          audio.play('ui_click', 0.6);
           this.cameraZoom = Math.min(this.maxCameraZoom, parseFloat((this.cameraZoom + 0.1).toFixed(2)));
           return;
         }
@@ -1100,6 +1107,7 @@ export class GameEngine {
         // Click - ZOOM OUT
         const minusY = zoomBtnStartY + zoomBtnH + zoomBtnGap;
         if (this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + zoomBtnW && this.mouseY >= minusY && this.mouseY <= minusY + zoomBtnH) {
+          audio.play('ui_click', 0.6);
           this.cameraZoom = Math.max(this.minCameraZoom, parseFloat((this.cameraZoom - 0.1).toFixed(2)));
           return;
         }
@@ -1107,6 +1115,7 @@ export class GameEngine {
         // Click RESET (Level 1 reset button below zoom out)
         const resetY = minusY + zoomBtnH + zoomBtnGap;
         if (this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + zoomBtnW && this.mouseY >= resetY && this.mouseY <= resetY + zoomBtnH) {
+          audio.play('ui_click', 0.6);
           this.resetCharacter();
           return;
         }
@@ -1118,6 +1127,7 @@ export class GameEngine {
 
         // Click + FONT
         if (this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + fontBtnW && this.mouseY >= fontBtnStartY && this.mouseY <= fontBtnStartY + fontBtnH) {
+          audio.play('ui_click', 0.6);
           this.fontScale = Math.min(this.maxFontScale, parseFloat((this.fontScale + 0.1).toFixed(2)));
           return;
         }
@@ -1125,6 +1135,7 @@ export class GameEngine {
         // Click - FONT
         const minusFontX = classBtnStartX + fontBtnW + zoomBtnGap;
         if (this.mouseX >= minusFontX && this.mouseX <= minusFontX + fontBtnW && this.mouseY >= fontBtnStartY && this.mouseY <= fontBtnStartY + fontBtnH) {
+          audio.play('ui_click', 0.6);
           this.fontScale = Math.max(this.minFontScale, parseFloat((this.fontScale - 0.1).toFixed(2)));
           return;
         }
@@ -1140,6 +1151,7 @@ export class GameEngine {
       for (let i = 0; i < 2; i++) {
         const px = potionStartX + i * (potionSlotW + potionSpacing);
         if (this.mouseX >= px && this.mouseX <= px + potionSlotW && this.mouseY >= potionY && this.mouseY <= potionY + potionSlotH) {
+          audio.play('potion_drink', 0.85);
           if (i === 0) this.player.hp = Math.min(this.player.maxHp, this.player.hp + 80);
           if (i === 1) this.player.mana = Math.min(this.player.maxMana, this.player.mana + 50);
           return;
@@ -1154,6 +1166,7 @@ export class GameEngine {
       for (let i = 0; i < 4; i++) {
         const sx = skillStartX + i * (skillSlotSize + skillSpacing);
         if (this.mouseX >= sx && this.mouseX <= sx + skillSlotSize && this.mouseY >= skillY && this.mouseY <= skillY + skillSlotSize) {
+          audio.play('ui_click', 0.6);
           // Placeholder for skill casting
           return;
         }
@@ -1185,6 +1198,7 @@ export class GameEngine {
           const resetBtnW = 160;
           const resetBtnH = 36;
           if (this.mouseX >= resetBtnX && this.mouseX <= resetBtnX + resetBtnW && this.mouseY >= resetBtnY && this.mouseY <= resetBtnY + resetBtnH) {
+            audio.play('ui_click', 0.6);
             this.passiveTree.resetTree();
             this.recalculateStats();
             return;
@@ -1288,6 +1302,7 @@ export class GameEngine {
     for (let i = 0; i < this.contextMenu.options.length; i++) {
       const oy = this.contextMenu.y + 26 + i * optH;
       if (x >= this.contextMenu.x && x <= this.contextMenu.x + optW && y >= oy && y <= oy + optH) {
+        audio.play('ui_click', 0.6);
         this.contextMenu.options[i].action();
         this.contextMenu = null;
         this.recalculateStats();
@@ -1424,6 +1439,7 @@ export class GameEngine {
   private handleInventoryMouseDown() {
     // Check [X] close button (top right of right-top Equipment panel: 1420 + 475 - 40 = 1855)
     if (this.mouseX >= 1855 && this.mouseX <= 1883 && this.mouseY >= 82 && this.mouseY <= 110) {
+      audio.play('ui_click', 0.6);
       this.activeView = 'game';
       return;
     }
@@ -3170,6 +3186,7 @@ export class GameEngine {
         const cardY = startY + 44 + i * (cardH + cardGap);
 
         if (this.mouseX >= colX && this.mouseX <= colX + colW && this.mouseY >= cardY && this.mouseY <= cardY + cardH) {
+          audio.play('ui_click', 0.6);
           const idx = this.selectedAscendancyIds.indexOf(asc.id);
           if (idx !== -1) {
             if (this.selectedAscendancyIds.length > 1) {

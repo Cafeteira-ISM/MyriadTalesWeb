@@ -1,3 +1,5 @@
+├── Tasks.md                   # Roadmap ativo de tarefas planejadas e concluidas
+├── PROJECT_MAP.md             # Documentacao de arquitetura e historico
 └── src/
     ├── main.ts                    # Entry point initializing GameEngine
     ├── GameEngine.ts              # Main loop, UI, combat, render, inputs
@@ -382,3 +384,13 @@
       - Removida a aba textual `ASCENDANCY` da barra superior para manter a navegação limpa (ficando apenas `TOWN/COMBAT` e `MAP`).
       - Adicionado o 4º slot no Utility Hub inferior direito: `ASC [K]`, renderizado com o sprite 32x64 de `ascendancy.png` (com os estados normal e iluminado).
       - Mapeada a tecla de atalho `K` e adicionado suporte a clique de mouse com áudio de interface (`ui_click`).
+
+36. **Padronização Global de Efeito Sonoro em Botões (`ui_click`):**
+    - Todo clique interativo de botão da interface do jogo agora dispara automaticamente o som de feedback `ui_click` (`audio.play('ui_click', 0.6)`).
+    - Abrange: abas de navegação da barra superior, botão de configurações, botões de atos e viagem no mapa mundi, seletores verticais de classe, botões de zoom (+ e -), botão Reset de nível, botões de escala de fonte (+ e -), slots do Utility Hub, botão Reset da árvore de passivas, botão [X] de fechar do inventário, botão Sort Bag, cards de especialização de Ascendancy e opções do menu de contexto.
+
+37. **Travamento de Progressão dos Atos e Cidades (`WorldMapEngine.ts`):**
+    - **Bloqueio das Cidades Iniciais e Primeiros Mapas de Combate:**
+      - **Ato 2 (`act2_stage1` - Port of Shadows & `act2_stage2` - Sunken Docks):** Nascem estritamente bloqueados (`locked`, nome em vermelho) e são desbloqueados em conjunto (`unlocked`) assim que o Boss do Ato 1 (`act1_stage8` - *The Forsaken Keep*) é derrotado (`cleared`).
+      - **Ato 3 (`act3_stage1` - Iron Bastion & `act3_stage2` - Scorched Slopes):** Nascem estritamente bloqueados (`locked`, nome em vermelho) e são desbloqueados em conjunto (`unlocked`) assim que o Boss do Ato 2 (`act2_stage8` - *Lair of the Leviathan*) é derrotado (`cleared`).
+    - **Bloqueio da Navegação de Atos (`>`):** A seta para avançar o ato no cabeçalho do mapa fica cinza inativa e não permite clique se o Boss do Ato correspondente não tiver sido concluído.

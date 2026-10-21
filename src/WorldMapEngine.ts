@@ -522,11 +522,14 @@ export class WorldMapEngine {
       ctx.fillText('<', btnLeftX, ribbonY + 28);
     }
 
-    // Right Arrow Button (> Next Act)
+    // Right Arrow Button (> Next Act) - Only if next act is unlocked by defeating previous boss
+    const canAdvanceAct = (this.currentAct === 1 && this.clearedWaypoints.has('act1_stage8')) ||
+                          (this.currentAct === 2 && this.clearedWaypoints.has('act2_stage8'));
+
     if (this.currentAct < 3) {
       const btnRightX = ribbonX + ribbonW - 44;
       const isHoverRight = mouseX >= btnRightX - 16 && mouseX <= btnRightX + 16 && mouseY >= ribbonY + 8 && mouseY <= ribbonY + 36;
-      ctx.fillStyle = isHoverRight ? '#fef08a' : '#94a3b8';
+      ctx.fillStyle = !canAdvanceAct ? '#475569' : (isHoverRight ? '#fef08a' : '#94a3b8');
       ctx.font = '14px PressStart2P, monospace';
       ctx.textAlign = 'center';
       ctx.fillText('>', btnRightX, ribbonY + 28);
@@ -550,9 +553,12 @@ export class WorldMapEngine {
       return true;
     }
 
-    // Click right arrow (>)
+    // Click right arrow (>) - Only allowed if previous boss was defeated
+    const canAdvanceAct = (this.currentAct === 1 && this.clearedWaypoints.has('act1_stage8')) ||
+                          (this.currentAct === 2 && this.clearedWaypoints.has('act2_stage8'));
+
     const btnRightX = ribbonX + ribbonW - 44;
-    if (this.currentAct < 3 && x >= btnRightX - 20 && x <= btnRightX + 20) {
+    if (this.currentAct < 3 && canAdvanceAct && x >= btnRightX - 20 && x <= btnRightX + 20) {
       this.setAct(this.currentAct + 1);
       return true;
     }
@@ -678,6 +684,7 @@ export class WorldMapEngine {
       ];
     } else if (act === 2) {
       // ACT II: THE SUNKEN CATACOMBS (Waterways, marshlands and river basin)
+      const isAct1BossCleared = this.clearedWaypoints.has('act1_stage8');
       rawWaypoints = [
         {
           id: 'act2_stage1',
@@ -688,7 +695,7 @@ export class WorldMapEngine {
           x: 320,
           y: 840,
           connections: ['act2_stage2'],
-          status: 'unlocked',
+          status: isAct1BossCleared ? 'unlocked' : 'locked',
           description: 'Smuggler outpost built on stilts above the marsh.'
         },
         {
@@ -700,7 +707,7 @@ export class WorldMapEngine {
           x: 520,
           y: 690,
           connections: ['act2_stage1', 'act2_stage3'],
-          status: 'locked',
+          status: isAct1BossCleared ? 'unlocked' : 'locked',
           description: 'Rotting wooden quays crawling with drowned specters.'
         },
         {
@@ -778,6 +785,7 @@ export class WorldMapEngine {
       ];
     } else if (act === 3) {
       // ACT III: THE CRIMSON PEAKS (High mountain jagged ridge and volcanic caldera)
+      const isAct2BossCleared = this.clearedWaypoints.has('act2_stage8');
       rawWaypoints = [
         {
           id: 'act3_stage1',
@@ -788,7 +796,7 @@ export class WorldMapEngine {
           x: 280,
           y: 720,
           connections: ['act3_stage2'],
-          status: 'unlocked',
+          status: isAct2BossCleared ? 'unlocked' : 'locked',
           description: 'Fortified volcano rim outpost manned by dwarven veterans.'
         },
         {
@@ -800,7 +808,7 @@ export class WorldMapEngine {
           x: 460,
           y: 480,
           connections: ['act3_stage1', 'act3_stage3'],
-          status: 'locked',
+          status: isAct2BossCleared ? 'unlocked' : 'locked',
           description: 'Steep incline of molten sulfur and obsidian basalt hounds.'
         },
         {
