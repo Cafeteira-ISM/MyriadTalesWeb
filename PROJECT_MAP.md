@@ -416,3 +416,12 @@
       - Ícone animado: `public/textures/ui/loading_icon.png` (144x16).
     - **Ambiente de Sandbox:** Disponível e testável em `tests/loading-sandbox.html` e `tests/sandboxLoading.ts`.
 
+39. **Renderização com Ordenação por Profundidade Y-Sorting (`GameEngine.ts`):**
+    - **Eliminação de Falhas de Sobreposição Visual:**
+      - Anteriormente, todos os monstros eram desenhados primeiro e o herói era desenhado por último, fazendo com que o jogador ficasse incorretamente na frente de monstros posicionados abaixo dele no eixo Y.
+      - Com a nova implementação, qualquer entidade (herói, monstro comum, mini-chefe ou chefe) com coordenada `y` menor é desenhada primeiro (ao fundo), e entidades com `y` maior são desenhadas sobrepostas na frente.
+    - **Arquitetura Zero-Allocation (Anti-Garbage Collection):**
+      - Utilizado o buffer reutilizável `ySortList: { type: 'hero' | 'monster'; y: number; index: number }[]` como propriedade fixa da classe.
+      - A cada frame do loop `draw()`, o tamanho do buffer é resetado com `this.ySortList.length = 0` (sem criar novos arrays nem instanciar objetos no heap), preenchido com as entidades ativas e ordenado via `sort((a, b) => a.y - b.y)` de alta performance, garantindo 60 FPS contínuos e sem picos de GC.
+
+

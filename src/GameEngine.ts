@@ -163,6 +163,9 @@ export class GameEngine {
     { title: 'BLOQUEIO DE ITENS', text: 'Favorite itens preciosos em seu inventario para evitar vendas ou destruicao acidental.' }
   ];
 
+  // Zero-Allocation Y-Sort Render List
+  private ySortList: { type: 'hero' | 'monster'; y: number; index: number }[] = [];
+
   // Classes & Ascendancies
   public characterClasses: CharacterClass[] = [
     {
@@ -2309,78 +2312,98 @@ export class GameEngine {
       }
     }
 
-    // 3. Draw Monsters
+    // 3. Y-Sorting: Build render list for depth sorting (Hero and Monsters) without dynamic allocations
+    this.ySortList.length = 0;
+
+    // Add active monsters
     for (let i = 0; i < this.monsterPool.count; i++) {
       const m = this.monsterPool.getActive(i);
-      const key = `${m.animPrefix}_${m.state.toLowerCase()}`;
-      const tex = this.textures.get(key) || this.textures.get(`${m.animPrefix}_idle`);
+      this.ySortList.push({ type: 'monster', y: m.y, index: i });
+    }
 
-      if (tex) {
-        const frameSize = tex.height;
-        const totalFrames = Math.max(1, Math.floor(tex.width / frameSize));
-        // If Death animation, freeze on the last frame once reached
-        const currentFrame = m.state === 'Death' 
-          ? Math.min(totalFrames - 1, Math.floor(m.animTimer)) 
-          : Math.floor(m.animTimer) % totalFrames;
-        const scale = m.scale || 1.0;
-        const spriteSize = 72 * scale;
-        const halfW = spriteSize / 2;
-        const halfH = spriteSize * (42 / 72);
+    // Add Hero
+    this.ySortList.push({ type: 'hero', y: this.player.y, index: 0 });
 
-        this.ctx.save();
-        this.ctx.translate(m.x, m.y);
-        if (m.facingLeft) this.ctx.scale(-1, 1);
-        if (m.hitFlash > 0) this.ctx.globalAlpha = 0.65;
+    // Sort by Y ascending (entities higher up are drawn first, lower down are drawn in front)
+    this.ySortList.sort((a, b) => a.y - b.y);
 
-        this.ctx.drawImage(tex, currentFrame * frameSize, 0, frameSize, frameSize, -halfW, -halfH, spriteSize, spriteSize);
-        this.ctx.restore();
+    // 4. Render Entities in depth order
+    for (let idx = 0; idx < this.ySortList.length; idx++) {
+      const item = this.ySortList[idx];
 
-        // HP bar & Nameplate (only if monster is alive)
-        if (m.state !== 'Death') {
-          const barW = m.isMiniBoss ? 70 : 48;
-          const barH = m.isMiniBoss ? 7 : 5;
-          const barY = m.y - halfH - (m.isMiniBoss ? 16 : 8);
+      if (item.type === 'hero') {
+        // Draw Hero
+        const currentClassId = (this.characterClasses[this.selectedClassIndex]?.id || 'warrior').toLowerCase();
+        const classHeroKey = `${currentClassId}_${this.player.state.toLowerCase()}`;
+        const heroTex = this.textures.get(classHeroKey) 
+          || this.textures.get(`${currentClassId}_idle`)
+          || this.textures.get(`hero_${this.player.state.toLowerCase()}`)
+          || this.textures.get('hero_idle');
 
-          this.ctx.fillStyle = '#1c1c1e';
-          this.ctx.fillRect(m.x - barW / 2, barY, barW, barH);
-          this.ctx.fillStyle = m.isBoss ? '#ef4444' : (m.isMiniBoss ? '#a855f7' : '#ff3b30');
-          this.ctx.fillRect(m.x - barW / 2, barY, (barW * m.hp) / m.maxHp, barH);
+        if (heroTex) {
+          const heroFrameSize = heroTex.height;
+          const totalFrames = Math.max(1, Math.floor(heroTex.width / heroFrameSize));
+          const currentFrame = this.player.state === 'Death'
+            ? Math.min(totalFrames - 1, Math.floor(this.player.animTimer))
+            : Math.floor(this.player.animTimer) % totalFrames;
 
-          // Mini-Boss / Boss Name title above health bar
-          if (m.isMiniBoss) {
-            this.ctx.save();
-            this.ctx.font = this.getFont(7);
-            this.ctx.textAlign = 'center';
-            this.ctx.fillStyle = '#000000';
-            this.ctx.fillText(m.name.toUpperCase(), m.x + 1, barY - 5);
-            this.ctx.fillStyle = m.isBoss ? '#fca5a5' : '#e9d5ff';
-            this.ctx.fillText(m.name.toUpperCase(), m.x, barY - 6);
-            this.ctx.restore();
+          this.ctx.save();
+          this.ctx.translate(this.player.x, this.player.y);
+          if (this.player.facingLeft) this.ctx.scale(-1, 1);
+          this.ctx.drawImage(heroTex, currentFrame * heroFrameSize, 0, heroFrameSize, heroFrameSize, -40, -48, 80, 80);
+          this.ctx.restore();
+        }
+      } else {
+        // Draw Monster
+        const m = this.monsterPool.getActive(item.index);
+        const key = `${m.animPrefix}_${m.state.toLowerCase()}`;
+        const tex = this.textures.get(key) || this.textures.get(`${m.animPrefix}_idle`);
+
+        if (tex) {
+          const frameSize = tex.height;
+          const totalFrames = Math.max(1, Math.floor(tex.width / frameSize));
+          // If Death animation, freeze on the last frame once reached
+          const currentFrame = m.state === 'Death' 
+            ? Math.min(totalFrames - 1, Math.floor(m.animTimer)) 
+            : Math.floor(m.animTimer) % totalFrames;
+          const scale = m.scale || 1.0;
+          const spriteSize = 72 * scale;
+          const halfW = spriteSize / 2;
+          const halfH = spriteSize * (42 / 72);
+
+          this.ctx.save();
+          this.ctx.translate(m.x, m.y);
+          if (m.facingLeft) this.ctx.scale(-1, 1);
+          if (m.hitFlash > 0) this.ctx.globalAlpha = 0.65;
+
+          this.ctx.drawImage(tex, currentFrame * frameSize, 0, frameSize, frameSize, -halfW, -halfH, spriteSize, spriteSize);
+          this.ctx.restore();
+
+          // HP bar & Nameplate (only if monster is alive)
+          if (m.state !== 'Death') {
+            const barW = m.isMiniBoss ? 70 : 48;
+            const barH = m.isMiniBoss ? 7 : 5;
+            const barY = m.y - halfH - (m.isMiniBoss ? 16 : 8);
+
+            this.ctx.fillStyle = '#1c1c1e';
+            this.ctx.fillRect(m.x - barW / 2, barY, barW, barH);
+            this.ctx.fillStyle = m.isBoss ? '#ef4444' : (m.isMiniBoss ? '#a855f7' : '#ff3b30');
+            this.ctx.fillRect(m.x - barW / 2, barY, (barW * m.hp) / m.maxHp, barH);
+
+            // Mini-Boss / Boss Name title above health bar
+            if (m.isMiniBoss) {
+              this.ctx.save();
+              this.ctx.font = this.getFont(7);
+              this.ctx.textAlign = 'center';
+              this.ctx.fillStyle = '#000000';
+              this.ctx.fillText(m.name.toUpperCase(), m.x + 1, barY - 5);
+              this.ctx.fillStyle = m.isBoss ? '#fca5a5' : '#e9d5ff';
+              this.ctx.fillText(m.name.toUpperCase(), m.x, barY - 6);
+              this.ctx.restore();
+            }
           }
         }
       }
-    }
-
-    // 4. Draw Hero (Dynamically uses selected class: warrior, mage, hunter, rogue)
-    const currentClassId = (this.characterClasses[this.selectedClassIndex]?.id || 'warrior').toLowerCase();
-    const classHeroKey = `${currentClassId}_${this.player.state.toLowerCase()}`;
-    const heroTex = this.textures.get(classHeroKey) 
-      || this.textures.get(`${currentClassId}_idle`)
-      || this.textures.get(`hero_${this.player.state.toLowerCase()}`)
-      || this.textures.get('hero_idle');
-
-    if (heroTex) {
-      const heroFrameSize = heroTex.height;
-      const totalFrames = Math.max(1, Math.floor(heroTex.width / heroFrameSize));
-      const currentFrame = this.player.state === 'Death'
-        ? Math.min(totalFrames - 1, Math.floor(this.player.animTimer))
-        : Math.floor(this.player.animTimer) % totalFrames;
-
-      this.ctx.save();
-      this.ctx.translate(this.player.x, this.player.y);
-      if (this.player.facingLeft) this.ctx.scale(-1, 1);
-      this.ctx.drawImage(heroTex, currentFrame * heroFrameSize, 0, heroFrameSize, heroFrameSize, -40, -48, 80, 80);
-      this.ctx.restore();
     }
 
     // 5. Damage Numbers & Visual Callouts

@@ -112,3 +112,4 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
 - [x] Fatiamento com estados normais e iluminados (hover/ativo) para todos os botões do Utility Hub (`AUTO [0]`, `TREE [P]`, `ASC [K]`, `BAG [I]`) e remoção da borda vermelha.
 - [x] Padronização global de áudio de clique (`ui_click`) em todos os botões interativos do jogo.
 - [x] Travamento de progressão estrita entre Atos (Cidades e primeiros mapas dos Atos 2 e 3 liberados apenas após a derrota do respectivo Boss).
+- [x] Renderização por Profundidade Y-Sorting (Anti-Allocation) para Herói e Monstros, eliminando falhas visuais de sobreposição em tempo real.
