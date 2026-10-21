@@ -361,5 +361,24 @@
 32. **Reposicionamento do Ouro e Botao de Configuracoes na Barra Superior:**
     - **Contador de Gold:** Movido do canto direito para ficar diretamente ao lado do nome da area/mapa no banner da esquerda (`• GOLD: X`), unificando as informacoes de regiao e recompensa.
     - **Botao de Configuracoes (`CFG`):** Adicionado na extremidade direita da barra superior (`x: canvas.width - 66`, `y: 16`, tamanho 38x38), com estilo de moldura e soquete identico aos slots de habilidades.
-    - **Sprite Placeholder:** Registrado como `icon_settings` apontando para `public/textures/icons/actions/settings.png`, pronto para ser substituido por arte definitiva.
+    - **Sprite Sheet Interativo (32x64):** O arquivo `public/textures/icons/actions/settings.png` contem 2 frames de 32x32:
+      - Frame superior (`srcY = 0`): Estado normal de repouso.
+      - Frame inferior (`srcY = 32`): Estado hover destacado quando o ponteiro do mouse esta sobre o botao.
     - **Persistencia Global:** O botao permanece visivel e clicavel em todas as visoes que compartilham a barra superior (Combate, Arvore de Passivas, Ascendancy, Inventario e Mapa Mundi).
+
+33. **Icone do Jogo Definido (icon.ico):**
+    - Arquivo `icon.ico` integrado na pasta `public/` (tanto como `/icon.ico` quanto `/favicon.ico`).
+    - Configurada a tag `<link rel="icon" type="image/x-icon" href="/icon.ico" />` no `<head>` do `index.html` para exibição na aba do navegador e janelas web.
+
+34. **Suporte a Spritesheets 32x64 (Normal & Hover) para Botoes de Acao e Hub:**
+    - **Ícone de Mochila (`bag.png`):** Normal (`srcY = 0`), hover/ativo (`srcY = 32`).
+    - **Ícone de Auto Combat (`auto_combat.png`):** Normal (`srcY = 0`) quando desligado, hover/ativo (`srcY = 32`) quando o mouse está sobre o botão ou quando o combate automático está ligado.
+    - **Ícone de Árvore de Passivas (`passive_tree.png`):** Normal (`srcY = 0`), hover/ativo (`srcY = 32`) quando o mouse passa por cima ou com a árvore aberta.
+    - O loop do Utility Hub agora processa dinamicamente qualquer spritesheet de 32x64 sem necessidade de código duplicado.
+
+35. **Remoção da Borda Vermelha de Hover e Realocação do Botão de Ascendancy:**
+    - **Remoção do Vermelho no Hover dos Botões:** Os botões do Utility Hub não utilizam mais `buttonHovered9-Slice` no hover (que causava o contorno vermelho indesejado); utilizam `buttonNormal9-Slice` estritamente limpo e elegante, deixando o feedback visual exclusivamente a cargo do frame iluminado (hover) do próprio sprite 32x64 e do badge numérico/letra (`#fef08a`).
+    - **Ascendancy Realocado para o Utility Hub:**
+      - Removida a aba textual `ASCENDANCY` da barra superior para manter a navegação limpa (ficando apenas `TOWN/COMBAT` e `MAP`).
+      - Adicionado o 4º slot no Utility Hub inferior direito: `ASC [K]`, renderizado com o sprite 32x64 de `ascendancy.png` (com os estados normal e iluminado).
+      - Mapeada a tecla de atalho `K` e adicionado suporte a clique de mouse com áudio de interface (`ui_click`).

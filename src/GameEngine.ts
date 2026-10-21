@@ -818,10 +818,10 @@ export class GameEngine {
       ['env_floor', '/textures/environment/floor.png'],
       ['env_wall', '/textures/environment/wall.png'],
       // Action icons
-      ['icon_auto_on', '/textures/icons/actions/auto_combat_on.png'],
-      ['icon_auto_off', '/textures/icons/actions/auto_combat_off.png'],
+      ['icon_auto', '/textures/icons/actions/auto_combat.png'],
       ['icon_bag', '/textures/icons/actions/bag.png'],
       ['icon_tree', '/textures/icons/actions/passive_tree.png'],
+      ['icon_ascendancy', '/textures/icons/actions/ascendancy.png'],
       ['icon_settings', '/textures/icons/actions/settings.png'],
       // Consumables & Currency
       ['icon_potion_hp', '/textures/icons/consumables/potion_health.png'],
@@ -964,6 +964,10 @@ export class GameEngine {
         this.activeView = this.activeView === 'inventory' ? 'game' : 'inventory';
         audio.play('ui_click', 0.6);
       }
+      if (e.code === 'KeyK') {
+        this.activeView = this.activeView === 'ascendancy' ? 'game' : 'ascendancy';
+        audio.play('ui_click', 0.6);
+      }
       if (e.code === 'KeyM') {
         this.activeView = this.activeView === 'map' ? 'game' : 'map';
         audio.play('ui_click', 0.6);
@@ -1026,23 +1030,19 @@ export class GameEngine {
         const midX = Math.floor(this.canvas.width / 2);
         const tabW = 150;
         const tabGap = 16;
-        if (this.activeView === 'inventory' || this.activeView === 'tree') {
+        if (this.activeView === 'inventory' || this.activeView === 'tree' || this.activeView === 'ascendancy') {
           if (this.mouseX >= midX - 75 && this.mouseX <= midX + 75) {
             this.activeView = 'game';
             return;
           }
         } else {
-          const t1X = midX - tabW - tabW / 2 - tabGap;
-          const t2X = midX - tabW / 2;
-          const t3X = midX + tabW / 2 + tabGap;
+          const t1X = midX - tabW - tabGap / 2;
+          const t2X = midX + tabGap / 2;
           if (this.mouseX >= t1X && this.mouseX <= t1X + tabW) {
             this.activeView = 'game';
             return;
           } else if (this.mouseX >= t2X && this.mouseX <= t2X + tabW) {
             this.activeView = this.activeView === 'map' ? 'game' : 'map';
-            return;
-          } else if (this.mouseX >= t3X && this.mouseX <= t3X + tabW) {
-            this.activeView = this.activeView === 'ascendancy' ? 'game' : 'ascendancy';
             return;
           }
         }
@@ -1159,17 +1159,20 @@ export class GameEngine {
         }
       }
 
-      // 3. Utility Hotbar (Bottom-Right: AUTO [0], TREE [P], BAG [I])
+      // 3. Utility Hotbar (Bottom-Right: AUTO [0], TREE [P], ASC [K], BAG [I])
       const utilSlotSize = 40;
       const utilY = this.canvas.height - 46;
       const utilSpacing = 8;
-      const utilStartX = this.canvas.width - (3 * utilSlotSize + 2 * utilSpacing) - 24;
-      for (let i = 0; i < 3; i++) {
+      const utilCount = 4;
+      const utilStartX = this.canvas.width - (utilCount * utilSlotSize + (utilCount - 1) * utilSpacing) - 24;
+      for (let i = 0; i < utilCount; i++) {
         const ux = utilStartX + i * (utilSlotSize + utilSpacing);
         if (this.mouseX >= ux && this.mouseX <= ux + utilSlotSize && this.mouseY >= utilY && this.mouseY <= utilY + utilSlotSize) {
+          audio.play('ui_click', 0.6);
           if (i === 0) this.player.autoCombat = !this.player.autoCombat;
           if (i === 1) this.activeView = this.activeView === 'tree' ? 'game' : 'tree';
-          if (i === 2) this.activeView = this.activeView === 'inventory' ? 'game' : 'inventory';
+          if (i === 2) this.activeView = this.activeView === 'ascendancy' ? 'game' : 'ascendancy';
+          if (i === 3) this.activeView = this.activeView === 'inventory' ? 'game' : 'inventory';
           return;
         }
       }
@@ -2231,18 +2234,17 @@ export class GameEngine {
     this.ctx.font = this.getFont(7);
     this.ctx.fillText(`LVL ${this.player.level} • WT ${this.player.worldTier} • ${this.currentZone.isTown ? 'SAFE ZONE' : `AREA LVL ${this.currentZone.levelReq}`}`, 70, 48);
 
-    // Top Navigation Tabs (COMBAT, MAP, ASCENDANCY) - Centered dynamically based on canvas.width
+    // Top Navigation Tabs (COMBAT, MAP) - Centered dynamically based on canvas.width
     const midX = Math.floor(this.canvas.width / 2);
     const tabW = 150;
     const tabH = 38;
     const tabGap = 16;
-    const tabs: { id: 'game' | 'map' | 'ascendancy'; label: string; x: number; w: number }[] =
-      (this.activeView === 'inventory' || this.activeView === 'tree')
+    const tabs: { id: 'game' | 'map'; label: string; x: number; w: number }[] =
+      (this.activeView === 'inventory' || this.activeView === 'tree' || this.activeView === 'ascendancy')
         ? [{ id: 'game', label: this.currentZone.isTown ? 'TOWN' : 'COMBAT', x: midX - 75, w: 150 }]
         : [
-            { id: 'game', label: this.currentZone.isTown ? 'TOWN' : 'COMBAT', x: midX - tabW - tabW / 2 - tabGap, w: tabW },
-            { id: 'map', label: 'MAP', x: midX - tabW / 2, w: tabW },
-            { id: 'ascendancy', label: 'ASCENDANCY', x: midX + tabW / 2 + tabGap, w: tabW }
+            { id: 'game', label: this.currentZone.isTown ? 'TOWN' : 'COMBAT', x: midX - tabW - tabGap / 2, w: tabW },
+            { id: 'map', label: 'MAP', x: midX + tabGap / 2, w: tabW }
           ];
 
     tabs.forEach(tab => {
@@ -2273,10 +2275,11 @@ export class GameEngine {
     this.ctx.fillStyle = 'rgba(15, 23, 42, 0.6)';
     this.ctx.fillRect(cfgX + 4, cfgY + 4, cfgSize - 8, cfgSize - 8);
 
-    // Settings Icon
+    // Settings Icon (Sprite sheet: 32x64 with 32x32 frames - top: normal, bottom: hover)
     const cfgTex = this.textures.get('icon_settings');
     if (cfgTex) {
-      this.ctx.drawImage(cfgTex, cfgX + 7, cfgY + 7, cfgSize - 14, cfgSize - 14);
+      const srcY = isCfgHover ? 32 : 0;
+      this.ctx.drawImage(cfgTex, 0, srcY, 32, 32, cfgX + 7, cfgY + 7, cfgSize - 14, cfgSize - 14);
     } else {
       this.ctx.fillStyle = '#fef08a';
       this.ctx.font = this.getFont(7);
@@ -2592,11 +2595,13 @@ export class GameEngine {
     const utilSize = 40;
     const utilY = this.canvas.height - 46;
     const utilSpacing = 8;
-    const utilStartX = this.canvas.width - (3 * utilSize + 2 * utilSpacing) - 24;
+    const utilCount = 4;
+    const utilStartX = this.canvas.width - (utilCount * utilSize + (utilCount - 1) * utilSpacing) - 24;
 
     const utilitySlots = [
-      { key: '0', icon: this.player.autoCombat ? 'icon_auto_on' : 'icon_auto_off', label: 'AUTO', active: this.player.autoCombat },
+      { key: '0', icon: 'icon_auto', label: 'AUTO', active: this.player.autoCombat },
       { key: 'P', icon: 'icon_tree', label: 'TREE', active: this.activeView === 'tree' },
+      { key: 'K', icon: 'icon_ascendancy', label: 'ASC', active: this.activeView === 'ascendancy' },
       { key: 'I', icon: 'icon_bag', label: 'BAG', active: this.activeView === 'inventory' }
     ];
 
@@ -2605,18 +2610,25 @@ export class GameEngine {
       const ux = utilStartX + i * (utilSize + utilSpacing);
       const isHover = this.mouseX >= ux && this.mouseX <= ux + utilSize && this.mouseY >= utilY && this.mouseY <= utilY + utilSize;
 
-      const frame = slot.active ? 'buttonPressed9-Slice' : (isHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice');
+      // Keep buttonNormal9-Slice even on hover so the frame doesn't turn red; highlight only when active or pressed
+      const frame = slot.active ? 'buttonPressed9-Slice' : 'buttonNormal9-Slice';
       this.draw9Slice(frame, ux, utilY, utilSize, utilSize);
 
       const tex = this.textures.get(slot.icon);
       if (tex) {
-        this.ctx.drawImage(tex, ux + 7, utilY + 5, utilSize - 14, utilSize - 14);
+        // If texture is a 32x64 sprite sheet, slice top 32x32 for normal, bottom 32x32 for hover/active
+        if (tex.height >= 60) {
+          const srcY = (isHover || slot.active) ? 32 : 0;
+          this.ctx.drawImage(tex, 0, srcY, 32, 32, ux + 7, utilY + 5, utilSize - 14, utilSize - 14);
+        } else {
+          this.ctx.drawImage(tex, ux + 7, utilY + 5, utilSize - 14, utilSize - 14);
+        }
       }
 
       // Keybind badge
       this.ctx.fillStyle = '#0f172a';
       this.ctx.fillRect(ux + 2, utilY + 2, 13, 10);
-      this.ctx.fillStyle = slot.active ? '#4ade80' : '#f8fafc';
+      this.ctx.fillStyle = slot.active ? '#4ade80' : (isHover ? '#fef08a' : '#f8fafc');
       this.ctx.font = this.getFont(6);
       this.ctx.fillText(slot.key, ux + 4, utilY + 9);
     }
