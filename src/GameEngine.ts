@@ -104,6 +104,33 @@ export class GameEngine {
   public readonly minFontScale: number = 0.7;
   public readonly maxFontScale: number = 1.5;
 
+  // Custom Cursor Scale
+  public cursorScale: number = 1.0;
+  public readonly minCursorScale: number = 0.75;
+  public readonly maxCursorScale: number = 2.0;
+
+  public updateCursor() {
+    const img = new Image();
+    img.src = '/textures/ui/cursor_triangle.png';
+    img.onload = () => {
+      const nw = Math.max(12, Math.round(16 * this.cursorScale));
+      const nh = Math.max(12, Math.round(16 * this.cursorScale));
+      const c = document.createElement('canvas');
+      c.width = nw;
+      c.height = nh;
+      const ctx = c.getContext('2d');
+      if (ctx) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(img, 0, 0, nw, nh);
+        const dataUrl = c.toDataURL('image/png');
+        const cursorStyle = `url('${dataUrl}') 0 0, crosshair`;
+        this.canvas.style.cursor = cursorStyle;
+        const container = document.getElementById('game-container');
+        if (container) container.style.cursor = cursorStyle;
+      }
+    };
+  }
+
   public getFont(baseSize: number, family: string = 'PressStart2P, monospace'): string {
     const scaledSize = Math.max(5, Math.round(baseSize * this.fontScale));
     return `${scaledSize}px ${family}`;
@@ -331,7 +358,7 @@ export class GameEngine {
   ];
 
   public selectedClassIndex: number = 0; // Default: Warrior (Defined at character creation)
-  public selectedAscendancyIds: string[] = ['vanguard']; // Max 2 active ascendancies allowed
+  public selectedAscendancyIds: string[] = []; // Starts with 0 active ascendancies (Select up to 2 via Ascendancy screen)
 
   // Subsystems
   public passiveTree: PassiveTree = new PassiveTree();
@@ -483,6 +510,7 @@ export class GameEngine {
     this.player.gold = 0;
     this.passiveTree.resetTree();
     this.passiveTree.availablePoints = 0; // Starts with 0 points at level 1
+    this.selectedAscendancyIds = []; // Reset ascendancies to none
     this.recalculateStats();
     this.player.hp = this.player.maxHp;
     this.player.mana = this.player.maxMana;
@@ -1193,6 +1221,28 @@ export class GameEngine {
           this.fontScale = Math.max(this.minFontScale, parseFloat((this.fontScale - 0.1).toFixed(2)));
           return;
         }
+
+        // Click Cursor Scale Buttons (+ CURSOR and - CURSOR side-by-side below FONT badge)
+        const cursorBtnStartY = fontBtnStartY + fontBtnH + 20;
+        const cursorBtnW = Math.floor((zoomBtnW - zoomBtnGap) / 2);
+        const cursorBtnH = 32;
+
+        // Click + CURSOR
+        if (this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + cursorBtnW && this.mouseY >= cursorBtnStartY && this.mouseY <= cursorBtnStartY + cursorBtnH) {
+          audio.play('ui_click', 0.6);
+          this.cursorScale = Math.min(this.maxCursorScale, parseFloat((this.cursorScale + 0.25).toFixed(2)));
+          this.updateCursor();
+          return;
+        }
+
+        // Click - CURSOR
+        const minusCursorX = classBtnStartX + cursorBtnW + zoomBtnGap;
+        if (this.mouseX >= minusCursorX && this.mouseX <= minusCursorX + cursorBtnW && this.mouseY >= cursorBtnStartY && this.mouseY <= cursorBtnStartY + cursorBtnH) {
+          audio.play('ui_click', 0.6);
+          this.cursorScale = Math.max(this.minCursorScale, parseFloat((this.cursorScale - 0.25).toFixed(2)));
+          this.updateCursor();
+          return;
+        }
       }
 
       // Check click on bottom action bar elements
@@ -1282,7 +1332,7 @@ export class GameEngine {
           // Verify that click was strictly on the arena floor (not over HUD, top bar, class buttons or bottom bars)
           const isOverTopBar = this.mouseY <= 68;
           const isOverBottomBar = this.mouseY >= this.canvas.height - 90;
-          const isOverRightUI = this.mouseX >= this.canvas.width - 180 && this.mouseY <= 400;
+          const isOverRightUI = this.mouseX >= this.canvas.width - 180 && this.mouseY <= 620;
           const isOverVitalsMini = this.mouseX <= 360 && this.mouseY <= 190;
 
           if (isOverTopBar || isOverBottomBar || isOverRightUI || isOverVitalsMini) {
@@ -1913,7 +1963,7 @@ export class GameEngine {
         // Avoid drag-moving if cursor goes over UI elements
         const isOverTopBar = this.mouseY <= 68;
         const isOverBottomBar = this.mouseY >= this.canvas.height - 90;
-        const isOverRightUI = this.mouseX >= this.canvas.width - 180 && this.mouseY <= 400;
+        const isOverRightUI = this.mouseX >= this.canvas.width - 180 && this.mouseY <= 620;
         const isOverVitalsMini = this.mouseX <= 360 && this.mouseY <= 190;
 
         if (!isOverTopBar && !isOverBottomBar && !isOverRightUI && !isOverVitalsMini) {
@@ -2624,7 +2674,10 @@ export class GameEngine {
 
       this.ctx.fillStyle = '#fca5a5';
       this.ctx.font = this.getFont(8);
-      this.ctx.fillText(`${curClass.name.toUpperCase()} • ${activeAscNames || 'NONE'}`, vPanelX + vPanelW / 2, vPanelY + 94);
+      const classDisplayText = activeAscNames
+        ? `${curClass.name.toUpperCase()} • ${activeAscNames}`
+        : curClass.name.toUpperCase();
+      this.ctx.fillText(classDisplayText, vPanelX + vPanelW / 2, vPanelY + 94);
       this.ctx.textAlign = 'left';
 
       // 3. Vertical Class Selector Buttons (Moved to the right side of the screen)
@@ -2712,6 +2765,33 @@ export class GameEngine {
       this.ctx.fillStyle = '#94a3b8';
       this.ctx.font = this.getFont(7);
       this.ctx.fillText(`FONT: ${(this.fontScale * 100).toFixed(0)}%`, classBtnStartX + zoomBtnW / 2, fontBtnStartY + fontBtnH + 14);
+      this.ctx.textAlign = 'left';
+
+      // Cursor Scale Buttons (+ CURSOR and - CURSOR side-by-side below FONT badge)
+      const cursorBtnStartY = fontBtnStartY + fontBtnH + 20;
+      const cursorBtnW = Math.floor((zoomBtnW - zoomBtnGap) / 2);
+      const cursorBtnH = 32;
+
+      // Button: + CURSOR
+      const cursorPlusHover = this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + cursorBtnW && this.mouseY >= cursorBtnStartY && this.mouseY <= cursorBtnStartY + cursorBtnH;
+      this.draw9Slice(cursorPlusHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', classBtnStartX, cursorBtnStartY, cursorBtnW, cursorBtnH);
+      this.ctx.fillStyle = cursorPlusHover ? '#ffffff' : '#cbd5e1';
+      this.ctx.font = this.getFont(7);
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText('+ CURSOR', classBtnStartX + cursorBtnW / 2, cursorBtnStartY + 20);
+
+      // Button: - CURSOR
+      const minusCursorX = classBtnStartX + cursorBtnW + zoomBtnGap;
+      const cursorMinusHover = this.mouseX >= minusCursorX && this.mouseX <= minusCursorX + cursorBtnW && this.mouseY >= cursorBtnStartY && this.mouseY <= cursorBtnStartY + cursorBtnH;
+      this.draw9Slice(cursorMinusHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', minusCursorX, cursorBtnStartY, cursorBtnW, cursorBtnH);
+      this.ctx.fillStyle = cursorMinusHover ? '#ffffff' : '#cbd5e1';
+      this.ctx.font = this.getFont(7);
+      this.ctx.fillText('- CURSOR', minusCursorX + cursorBtnW / 2, cursorBtnStartY + 20);
+
+      // Current Cursor Scale indicator badge
+      this.ctx.fillStyle = '#94a3b8';
+      this.ctx.font = this.getFont(7);
+      this.ctx.fillText(`CURSOR: ${(this.cursorScale * 100).toFixed(0)}%`, classBtnStartX + zoomBtnW / 2, cursorBtnStartY + cursorBtnH + 14);
       this.ctx.textAlign = 'left';
 
       // 5. Bottom Functional Hotbar (Only in Combat View)
@@ -2946,19 +3026,25 @@ export class GameEngine {
     // All Stats Categories Rendered Vertically
     const currentClass = this.characterClasses[this.selectedClassIndex] || this.characterClasses[0];
 
+    const overviewItems: { label: string; val: string; color?: string }[] = [
+      { label: 'CLASS', val: currentClass.name }
+    ];
+    if (this.selectedAscendancyIds.length > 0) {
+      overviewItems.push({ label: 'ASCENDANCY', val: this.selectedAscendancyIds.join(' / ').toUpperCase() });
+    }
+    overviewItems.push(
+      { label: 'LEVEL', val: `${this.player.level}` },
+      { label: 'WORLD TIER', val: `Tier ${this.player.worldTier}` },
+      { label: 'MOVE SPEED', val: `${Math.round(this.player.speed)}` },
+      { label: 'PASSIVES', val: `${this.passiveTree.allocatedNodes.size}` },
+      { label: 'LIFE REGEN', val: `+${this.player.lifeRegen.toFixed(1)}/s` },
+      { label: 'MANA REGEN', val: `+${this.player.manaRegen.toFixed(1)}/s` }
+    );
+
     const statSections: { title: string; items: { label: string; val: string; color?: string }[] }[] = [
       {
         title: 'OVERVIEW',
-        items: [
-          { label: 'CLASS', val: currentClass.name },
-          { label: 'ASCENDANCY', val: this.selectedAscendancyIds.join(' / ').toUpperCase() || 'NONE' },
-          { label: 'LEVEL', val: `${this.player.level}` },
-          { label: 'WORLD TIER', val: `Tier ${this.player.worldTier}` },
-          { label: 'MOVE SPEED', val: `${Math.round(this.player.speed)}` },
-          { label: 'PASSIVES', val: `${this.passiveTree.allocatedNodes.size}` },
-          { label: 'LIFE REGEN', val: `+${this.player.lifeRegen.toFixed(1)}/s` },
-          { label: 'MANA REGEN', val: `+${this.player.manaRegen.toFixed(1)}/s` }
-        ]
+        items: overviewItems
       },
       {
         title: 'OFFENSE',
@@ -3423,9 +3509,8 @@ export class GameEngine {
           audio.play('ui_click', 0.6);
           const idx = this.selectedAscendancyIds.indexOf(asc.id);
           if (idx !== -1) {
-            if (this.selectedAscendancyIds.length > 1) {
-              this.selectedAscendancyIds.splice(idx, 1);
-            }
+            // Deselect clicked ascendancy (allows having 0 selected)
+            this.selectedAscendancyIds.splice(idx, 1);
           } else {
             if (this.selectedAscendancyIds.length < 2) {
               this.selectedAscendancyIds.push(asc.id);

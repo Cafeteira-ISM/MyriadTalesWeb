@@ -21,6 +21,7 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
   - `dialog_retrat.png` (48x48) como moldura para o retrato/avatar dos NPCs.
 - [ ] **Ferreiro / Forja (Blacksmith):** Modal central para melhorias de equipamentos, refino e fusão/corrupção de itens (*Taint Forge*).
 - [ ] **Mercador (Shopkeeper):** Sistema de compra e venda de itens por Gold (equipamentos e consumíveis de vida/mana).
+- [ ] **Capitão dos Mercenários (Ajudantes / Pets):** NPC no hub da cidade responsável por apresentar, recrutar e gerenciar o ajudante ativo do jogador por Gold (ver `[TASK-09]`).
 - [ ] **Mestre de Habilidades / Guardião:** Diálogos, lore e objetivos de progressão.
 
 ---
@@ -99,6 +100,41 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
 
 ---
 
+### [TASK-08] Escala Dinâmica do Cursor do Mouse (`+ CURSOR` / `- CURSOR`)
+- [x] Adicionar controles para ajustar dinamicamente o tamanho do cursor pixel art (`cursor_triangle.png`):
+  - Escala inicial padrão de 100% (ajustável de 75% a 200% em passos de 25%).
+  - Geração dinâmica do cursor via offscreen Canvas com imagem Crisp Pixelated e hotspot `0, 0`.
+  - Botões `+ CURSOR` e `- CURSOR` posicionados logo abaixo dos botões de escala de fonte na lateral direita, com badge de porcentagem (`CURSOR: X%`).
+  - Áudio de clique `ui_click` integrado em ambos os botões.
+
+---
+
+### [TASK-09] Sistema de Ajudantes / Companheiros de Combate (Estilo Diablo 2)
+- [ ] Implementar a mecânica de Ajudante Ativo (Companheiro/Pet) que acompanha o jogador na arena de combate.
+- [ ] **Sem necessidade de equipamentos ou inventário próprio** (o ajudante escala automaticamente suas forças com o nível/status do jogador).
+- [ ] **3 Tipos de Ajudantes Disponíveis:**
+  1. **O Velho Guardião (Frontline & Sobrevivência):**
+     - Um guerreiro humano idoso, veterano rabugento que vive reclamando das dores nas costas e do peso da armadura.
+     - Combate corpo a corpo na linha de frente com espada/escudo enferrujado.
+     - **Aura:** Concede aura passiva constante de aumento de Armadura e regeneração de vida (`+HP/s`) ao jogador.
+     - Habilidade ativa de Provocação (*Taunt*): grita uma reclamação que puxa a atenção e atrai todos os monstros para si, aliviando o jogador.
+  2. **O Cão Artilheiro (Dano à Distância & Utilidade):**
+     - Um cachorro falante, simpático e tático, carregando uma torreta mecânica montada nas costas (*turret*).
+     - Posiciona-se à meia distância atrás do herói descarregando disparos rápidos automáticos da torreta.
+     - **Aura:** Concede aura passiva constante de velocidade de ataque e chance de acerto crítico ao jogador.
+     - Habilidade de apoio: rajadas concentradas de tiros perfurantes com estilhaços contra grupos de monstros (sem knockback).
+  3. **O Mago Anão (Suporte Elemental & Recursos):**
+     - Um anão erudito, arrogante e sabichão que se gaba de saber todas as magias e teorias cósmicas do universo.
+     - Orbita o jogador levitando ou com passos curtos conjurando feitiços arcanos.
+     - **Aura:** Concede aura passiva constante de regeneração acelerada de Mana (`+MP/s`) ao jogador.
+     - Habilidade de controle de grupo: pulso elemental com congelamento/choque que atordoa grupos de monstros.
+- [ ] **Integração no Motor de Jogo:**
+  - Renderização integrada no **Y-sorting** do [GameEngine.ts](file:///c:/Users/igorm/OneDrive/Documents/GitHub/MyriadTalesWeb/src/GameEngine.ts) para sobreposição de profundidade perfeita com herói e monstros.
+  - IA suave de perseguição/lealdade: segue o jogador, ataca o alvo mais próximo e teleporta suavemente para perto caso fique muito distante.
+  - Contratação e troca de ajudante gerenciadas no NPC *Capitão dos Mercenários* no hub da cidade (`[TASK-02]`).
+
+---
+
 ## 2. Tarefas Concluídas Recentemente
 
 - [x] Resolução nativa Full HD (1920x1080) com renderizador culling e câmera perfeitamente ancorada no herói.
@@ -113,3 +149,4 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
 - [x] Padronização global de áudio de clique (`ui_click`) em todos os botões interativos do jogo.
 - [x] Travamento de progressão estrita entre Atos (Cidades e primeiros mapas dos Atos 2 e 3 liberados apenas após a derrota do respectivo Boss).
 - [x] Renderização por Profundidade Y-Sorting (Anti-Allocation) para Herói e Monstros, eliminando falhas visuais de sobreposição em tempo real.
+- [x] Correção do fluxo de Ascendências: o personagem agora nasce sem nenhuma ascendência ativa (`NONE`, array vazio), podendo desmarcar todas e escolhendo livremente as especializações ao atingir os marcos do jogo.

@@ -56,7 +56,7 @@
   - **Mage:** Pyromancer, Cryomancer, Stormcaller.
   - **Hunter:** Deadeye, Beastmaster, Trapper.
   - **Rogue:** Assassin, Trickster, Bloodweaver.
-* **Regra de SeleÃ§Ã£o:** O jogador pode escolher **atÃ© 2 AscendÃ¢ncias ativas simultaneamente de qualquer classe** (ex: Berserker + Trickster).
+* **Regra de SeleÃ§Ã£o:** O jogador inicia a jornada com **0 AscendÃ¢ncias ativas** (`selectedAscendancyIds = []`, exibindo estritamente o nome limpo da classe no HUD como `WARRIOR`, sem sufixos `NONE`, e omitindo a linha no painel de atributos), podendo escolher e desmarcar livremente **atÃ© 2 AscendÃ¢ncias simultaneamente de qualquer classe** (ex: Berserker + Trickster). Ao resetar o personagem, as ascendências são limpas de volta para 0.
 * **Pasta de Assets Dedicada para Icones de Ascendancia:**
   - Localizacao: `public/textures/ascendancy/`
   - Sprites com nomes padronizados (32x32) prontos para substituicao por pixel art final:
@@ -423,5 +423,32 @@
     - **Arquitetura Zero-Allocation (Anti-Garbage Collection):**
       - Utilizado o buffer reutilizável `ySortList: { type: 'hero' | 'monster'; y: number; index: number }[]` como propriedade fixa da classe.
       - A cada frame do loop `draw()`, o tamanho do buffer é resetado com `this.ySortList.length = 0` (sem criar novos arrays nem instanciar objetos no heap), preenchido com as entidades ativas e ordenado via `sort((a, b) => a.y - b.y)` de alta performance, garantindo 60 FPS contínuos e sem picos de GC.
+
+40. **Escala Dinâmica do Cursor do Mouse (`GameEngine.ts`):**
+    - **Controles de Acessibilidade e Tamanho do Cursor:**
+      - Adicionados os botões `+ CURSOR` e `- CURSOR` posicionados na lateral direita logo abaixo dos botões de escala de fonte (`FONT`).
+      - Variação dinâmica entre **75% e 200%** (em passos de 25%) com badge numérico em tempo real (`CURSOR: 100%`).
+      - O redimensionamento é realizado via offscreen Canvas preservando o estilo pixel art sem interpolação suave (`imageSmoothingEnabled = false`) e aplicando via CSS `cursor: url(...) 0 0, auto` com hotspot preciso na ponta do triângulo (`0, 0`).
+      - Integração completa com o sistema de som `ui_click` ao interagir com os botões.
+    - **Isolamento de Cliques na UI Lateral Direita (`isOverRightUI`):**
+      - A zona de bloqueio de cliques no chão e hold-to-walk foi estendida de `y <= 400` para `y <= 620` (`this.mouseX >= canvas.width - 180 && this.mouseY <= 620`).
+      - Garante que nenhum clique em qualquer botão da coluna lateral direita (Classes, Zoom, Reset, Fonte ou Cursor) vaze ou dispare movimento acidental do herói no chão da arena.
+
+41. **Arquitetura de Ajudantes / Companheiros de Combate (Roadmap):**
+    - **Inspiração Diablo 2 (Hirelings / Pets):**
+      - Sistema de companheiro leal que segue o jogador na arena de combate.
+      - **Sem necessidade de equipamentos ou inventário próprio:** O ajudante escala seu dano e sobrevivência dinamicamente com base no nível e atributos do jogador.
+      - **3 Arquétipos de Suporte Carismáticos com Auras:**
+        1. *O Velho Guardião:* Humano idoso e veterano rabugento que reclama constantemente das dores nas costas e do peso da armadura. Frontline melee, projeta uma **Aura de Proteção** constante concedendo Armadura e regeneração de vida (`+HP/s`) ao jogador, além da habilidade ativa de Provocação (*Taunt* que atrai os monstros para si).
+        2. *O Cão Artilheiro:* Um cachorro falante e simpático carregando uma torreta mecânica montada nas costas (*turret*). Atacante à distância de disparos velozes, projeta uma **Aura de Fúria/Velocidade** constante concedendo velocidade de ataque e chance crítica ao jogador, com rajadas concentradas de tiros perfurantes (sem knockback).
+        3. *O Mago Anão:* Um anão erudito e sabichão que se gaba de conhecer todos os segredos arcanos do cosmos. Suporte mágico orbitando o jogador, projeta uma **Aura de Meditação** constante concedendo regeneração acelerada de Mana (`+MP/s`), com pulsos periódicos de congelamento e choque em área.
+      - **Integração Técnica:**
+        - Entidade renderizada através do buffer de **Y-sorting** do `GameEngine.ts` para sobreposição perfeita de profundidade.
+        - Gerenciamento e contratação por Gold no hub da cidade através do NPC *Capitão dos Mercenários* (`[TASK-02]`).
+
+
+
+
+
 
 
