@@ -16,6 +16,9 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
 ### [TASK-02] NPCs e Interações no Hub da Cidade (Towns)
 - [ ] Spawnar entidades de NPCs na área segura das cidades (`act1_stage1`, `act2_stage1`, `act3_stage1`).
 - [ ] Todas as interações com NPCs abrem automaticamente a aba de inventário do jogador (lateral direita) e suas respectivas funções/interfaces são exibidas no centro da tela (inicialmente apenas o Ferreiro e o Mercador).
+- [ ] **UI de Diálogo e Retratos:** Utilizar os assets prontos e pré-carregados:
+  - `dialog_box_small.png` (112x48) e `dialog_box_medium.png` (224x96) para balões e caixas de conversa/interação.
+  - `dialog_retrat.png` (48x48) como moldura para o retrato/avatar dos NPCs.
 - [ ] **Ferreiro / Forja (Blacksmith):** Modal central para melhorias de equipamentos, refino e fusão/corrupção de itens (*Taint Forge*).
 - [ ] **Mercador (Shopkeeper):** Sistema de compra e venda de itens por Gold (equipamentos e consumíveis de vida/mana).
 - [ ] **Mestre de Habilidades / Guardião:** Diálogos, lore e objetivos de progressão.
@@ -62,6 +65,37 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
   - Ascendências ativas selecionadas (até 2 especializações).
   - Zonas e chefes derrotados no Mapa Mundi (`clearedWaypoints`).
 - [ ] Auto-save periódico e salvamento automático ao trocar de tela ou fechar a aba.
+
+---
+
+### [TASK-05] Sistema de Favoritar / Bloquear Itens (`star_favorite.png`)
+- [ ] Carregar a textura `public/textures/ui/star_favorite.png` (16x32 com frames 16x16: normal no topo, hover na base).
+- [ ] Adicionar atributo `isLocked?: boolean` ou `isFavorite?: boolean` no modelo de itens (`EquipmentItem`).
+- [ ] Permitir favoritar/bloquear itens via menu de contexto do clique direito (`Favorite / Lock`) ou clique com tecla modificadora (ex: `Alt + Clique`).
+- [ ] Exibir a estrelinha dourada sobreposta no canto superior do slot no inventário.
+- [ ] Travar ações destrutivas para itens favoritados (impedir de descartar na lixeira, vender no mercador ou sacrificar na forja sem desfavoritar antes).
+
+---
+
+### [TASK-06] Drop Visual de Moedas de Ouro no Chão (`gold_coin.png`)
+- [ ] Utilizar o spritesheet `public/textures/environment/gold_coin.png` (64x16 px, 4 frames de 16x16).
+- [ ] Criar entidade/pool leve para moedas caídas no chão ao eliminar monstros ou abrir baús:
+  - Animação de rotação contínua (loop nos 4 frames).
+  - Pequeno arco de salto/física balística leve ao ser dropada.
+  - Atração magnética suave em direção ao herói quando o jogador se aproxima (ou coleta automática ao passar por cima).
+  - Som de `coin` ao coletar e acréscimo dinâmico no contador de Gold com número flutuante `+X Gold`.
+
+---
+
+### [TASK-07] Tela de Carregamento nas Transições de Área (`LoadingScreen`)
+- [x] Protótipo visual validado na sandbox (`tests/loading-sandbox.html` e `tests/sandboxLoading.ts`).
+- [x] Conectado o sistema de carregamento ao `travelToZone()` no motor principal (`GameEngine.ts`):
+  - Duração calibrada em 2.5s com fade-in e fade-out suaves.
+  - Fundo escuro estático (`#190100`) pronto para receber artes de fundo estáticas por Ato (`public/textures/ui/loading/loading_bg_act1.png`).
+  - Título `MYRIAD TALES` no topo superior.
+  - Dicas dinâmicas de combate/lore sem acentos no centro da tela.
+  - Barra de progresso inferior centralizada (`y = 994`), preparada para a moldura/borda artística (`public/textures/ui/loading/loading_bar_frame.png`).
+  - Animação de rotação do `loading_icon.png` (48x48 px) alinhada no canto inferior direito.
 
 ---
 

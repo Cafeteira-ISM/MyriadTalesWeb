@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+    <title>Myriad Tales - Loading Screen Prototype</title>
+    <link rel="icon" type="image/x-icon" href="/icon.ico" />
+    <style>
+      @font-face {
+        font-family: 'PressStart2P';
+        src: url('/fonts/Daydream.otf') format('opentype');
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        user-select: none;
+      }
+      body {
+        background-color: #06050b;
+        color: #e2e8f0;
+        font-family: 'PressStart2P', monospace;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        width: 100vw;
+        height: 100vh;
+      }
+      #sandbox-container {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        max-width: 100vw;
+        max-height: 100vh;
+        background: #000;
+        box-shadow: 0 0 35px rgba(0, 0, 0, 0.95), 0 0 10px rgba(168, 85, 247, 0.25);
+        border: 2px solid #2d1f40;
+        cursor: crosshair;
+      }
+      canvas {
+        image-rendering: pixelated;
+        image-rendering: crisp-edges;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      #test-controls {
+        position: absolute;
+        top: 16px;
+        left: 16px;
+        z-index: 100;
+        display: flex;
+        gap: 10px;
+        background: rgba(15, 12, 25, 0.85);
+        padding: 8px 12px;
+        border: 1px solid #4a3b69;
+        border-radius: 4px;
+      }
+      .test-btn {
+        background: #1e1530;
+        color: #f1f5f9;
+        border: 1px solid #7c3aed;
+        padding: 6px 12px;
+        font-family: 'PressStart2P', monospace;
+        font-size: 10px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+      }
+      .test-btn:hover {
+        background: #4c1d95;
+        border-color: #a855f7;
+        color: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="sandbox-container">
+      <div id="test-controls">
+        <button id="btn-trigger" class="test-btn">TRIGGER LOADING (2.5s)</button>
+        <button id="btn-quick" class="test-btn">QUICK (1.2s)</button>
+        <button id="btn-toggle-auto" class="test-btn">AUTO REPEAT: OFF</button>
+      </div>
+      <canvas id="loadingCanvas" width="1920" height="1080"></canvas>
+    </div>
+    <script type="module" src="/tests/sandboxLoading.ts"></script>
+  </body>
+</html>

@@ -143,6 +143,26 @@ export class GameEngine {
 
   public worldMap: WorldMapEngine = new WorldMapEngine();
 
+  // Loading Screen State
+  public isLoadingScreen: boolean = false;
+  public loadingProgress: number = 0;
+  public loadingTimer: number = 0;
+  public loadingDuration: number = 2.5;
+  public loadingFadeAlpha: number = 0;
+  public loadingState: 'fade_in' | 'loading' | 'fade_out' = 'fade_in';
+  public loadingTipIndex: number = 0;
+  public loadingPendingZoneId: string | null = null;
+  public loadingIconFrame: number = 0;
+  public loadingIconTimer: number = 0;
+  public readonly loadingTips: { title: string; text: string }[] = [
+    { title: 'COMBATE TATICO', text: 'Inimigos de elite e mini-chefes possuem auras de dano elemental elevadas. Mantenha distancia!' },
+    { title: 'POCOES ALQUIMICAS', text: 'Use as pocoes de vida e mana na hotbar para sobreviver a ondas intensas de inimigos.' },
+    { title: 'ARVORE DE PASSIVAS', text: 'Gaste pontos de talento nas constelacoes estelares para desbloquear Keystones lendarias.' },
+    { title: 'ASCENDANCIA DIVINA', text: 'Ao atingir o nivel necessario, escolha sua especializacao de Ascendancia para obter poderes supremos.' },
+    { title: 'ZONAS SEGURAS', text: 'Cidades sao areas pacificas onde ferreiros e mercadores oferecem suprimentos vitais.' },
+    { title: 'BLOQUEIO DE ITENS', text: 'Favorite itens preciosos em seu inventario para evitar vendas ou destruicao acidental.' }
+  ];
+
   // Classes & Ascendancies
   public characterClasses: CharacterClass[] = [
     {
@@ -496,7 +516,27 @@ export class GameEngine {
     audio.play('level_up', 1.0);
   }
 
-  public travelToZone(waypointId: string) {
+  public travelToZone(waypointId: string, skipLoading: boolean = false) {
+    const wp = this.worldMap.waypoints.get(waypointId);
+    if (!wp) return;
+
+    if (!skipLoading) {
+      // Trigger smooth 2.5s loading screen transition
+      this.isLoadingScreen = true;
+      this.loadingProgress = 0;
+      this.loadingTimer = 0;
+      this.loadingDuration = 2.5;
+      this.loadingFadeAlpha = 0;
+      this.loadingState = 'fade_in';
+      this.loadingPendingZoneId = waypointId;
+      this.loadingTipIndex = Math.floor(Math.random() * this.loadingTips.length);
+      return;
+    }
+
+    this.applyZoneTransfer(waypointId);
+  }
+
+  public applyZoneTransfer(waypointId: string) {
     const wp = this.worldMap.waypoints.get(waypointId);
     if (!wp) return;
 
@@ -823,10 +863,21 @@ export class GameEngine {
       ['icon_tree', '/textures/icons/actions/passive_tree.png'],
       ['icon_ascendancy', '/textures/icons/actions/ascendancy.png'],
       ['icon_settings', '/textures/icons/actions/settings.png'],
+      ['btn_accept', '/textures/icons/actions/btn_accept.png'],
+      ['btn_reject', '/textures/icons/actions/btn_reject.png'],
       // Consumables & Currency
       ['icon_potion_hp', '/textures/icons/consumables/potion_health.png'],
       ['icon_potion_mana', '/textures/icons/consumables/potion_mana.png'],
-      ['icon_gold', '/textures/icons/currency/gold_coin.png']
+      ['icon_gold', '/textures/icons/currency/gold_coin.png'],
+      ['anim_gold_coin', '/textures/environment/gold_coin.png'],
+      // Dialog UI
+      ['dialog_box_small', '/textures/ui/dialog_box_small.png'],
+      ['dialog_box_medium', '/textures/ui/dialog_box_medium.png'],
+      ['dialog_retrat', '/textures/ui/dialog_retrat.png'],
+      // Loading Screen UI
+      ['loading_bg_act1', '/textures/ui/loading/loading_bg_act1.png'],
+      ['loading_bar_frame', '/textures/ui/loading/loading_bar_frame.png'],
+      ['loading_icon', '/textures/ui/loading_icon.png']
     ];
 
     const promises = list.map(([key, src]) => {
@@ -1785,12 +1836,16 @@ export class GameEngine {
     const dt = Math.min(0.1, (currentTime - this.lastTime) / 1000.0);
     this.lastTime = currentTime;
 
-    if (this.activeView === 'game') {
-      this.update(dt);
-    } else if (this.activeView === 'tree') {
-      this.passiveTree.update(dt);
-    } else if (this.activeView === 'map') {
-      this.worldMap.update(dt);
+    if (this.isLoadingScreen) {
+      this.updateLoadingScreen(dt);
+    } else {
+      if (this.activeView === 'game') {
+        this.update(dt);
+      } else if (this.activeView === 'tree') {
+        this.passiveTree.update(dt);
+      } else if (this.activeView === 'map') {
+        this.worldMap.update(dt);
+      }
     }
     this.draw();
 
@@ -2019,7 +2074,155 @@ export class GameEngine {
     if (this.victoryBannerTimer > 0) {
       this.victoryBannerTimer = Math.max(0, this.victoryBannerTimer - dt);
     }
+  }
 
+  private updateLoadingScreen(dt: number) {
+    // 1. Loading icon animation (144x16 => 9 frames of 16x16)
+    this.loadingIconTimer += dt;
+    if (this.loadingIconTimer >= 0.08) {
+      this.loadingIconTimer = 0;
+      this.loadingIconFrame = (this.loadingIconFrame + 1) % 9;
+    }
+
+    // 2. Loading state machine
+    if (this.loadingState === 'fade_in') {
+      this.loadingFadeAlpha += dt * 3.5;
+      if (this.loadingFadeAlpha >= 1.0) {
+        this.loadingFadeAlpha = 1.0;
+        this.loadingState = 'loading';
+
+        // Apply zone change behind the completely black screen
+        if (this.loadingPendingZoneId) {
+          this.applyZoneTransfer(this.loadingPendingZoneId);
+          this.loadingPendingZoneId = null;
+          // Switch view back to game arena
+          this.activeView = 'game';
+        }
+      }
+    } else if (this.loadingState === 'loading') {
+      this.loadingTimer += dt;
+      this.loadingProgress = Math.min(this.loadingTimer / this.loadingDuration, 1.0);
+
+      if (this.loadingTimer >= this.loadingDuration) {
+        // Cut the loading screen directly, and transition into the fading black curtain plane
+        this.loadingState = 'fade_out';
+        this.loadingFadeAlpha = 1.0; // Start dark curtain plane fully opaque
+      }
+    } else if (this.loadingState === 'fade_out') {
+      // Fade out ONLY the dark plane over the newly loaded area (~1.0s)
+      this.loadingFadeAlpha -= dt * 1.0;
+      if (this.loadingFadeAlpha <= 0) {
+        this.loadingFadeAlpha = 0;
+        this.isLoadingScreen = false;
+      }
+    }
+  }
+
+  private drawLoadingScreen() {
+    this.ctx.save();
+
+    // If we reached the fade_out stage, the loading screen is closed and we ONLY draw the fading black plane
+    if (this.loadingState === 'fade_out') {
+      this.ctx.globalAlpha = Math.max(0, Math.min(1, this.loadingFadeAlpha));
+      this.ctx.fillStyle = '#050204';
+      this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+      this.ctx.restore();
+      return;
+    }
+
+    // Otherwise (fade_in and loading), render the full solid loading screen
+    this.ctx.globalAlpha = Math.max(0, Math.min(1, this.loadingFadeAlpha));
+
+    // 1. Static dark background (Image asset if loaded, or fallback solid color #190100)
+    const bgTex = this.textures.get('loading_bg_act1');
+    if (bgTex) {
+      this.ctx.drawImage(bgTex, 0, 0, this.canvas.width, this.canvas.height);
+    } else {
+      this.ctx.fillStyle = '#190100';
+      this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    }
+
+    // 2. Central Title (flat pixel art font)
+    this.ctx.textAlign = 'center';
+    this.ctx.font = this.getFont(24);
+    this.ctx.fillStyle = '#e2e8f0';
+    this.ctx.fillText('MYRIAD TALES', this.canvas.width / 2, 220);
+
+    // 3. Tips & Lore (Dead Center of the screen)
+    const tip = this.loadingTips[this.loadingTipIndex];
+    if (tip) {
+      const tipCenterY = 510;
+
+      // Tip Header
+      this.ctx.font = this.getFont(10);
+      this.ctx.fillStyle = '#fbbf24';
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText(`DICA: ${tip.title}`, this.canvas.width / 2, tipCenterY);
+
+      // Tip Description
+      this.ctx.font = this.getFont(8);
+      this.ctx.fillStyle = '#cbd5e1';
+      this.ctx.fillText(tip.text, this.canvas.width / 2, tipCenterY + 36);
+    }
+
+    // 4. Progress Bar (Bottom Center - Vertically aligned with loading icon)
+    const barWidth = 640;
+    const barHeight = 24;
+    const barX = (this.canvas.width - barWidth) / 2;
+    const barY = 994; // Center Y is 994 + 12 = 1006
+
+    // Background slot
+    this.ctx.fillStyle = '#0a0000';
+    this.ctx.fillRect(barX, barY, barWidth, barHeight);
+
+    // Progress Fill (Solid #750601 flat tone)
+    const fillWidth = Math.max(0, Math.min(barWidth, barWidth * this.loadingProgress));
+    if (fillWidth > 0) {
+      this.ctx.fillStyle = '#750601';
+      this.ctx.fillRect(barX + 2, barY + 2, fillWidth - 4, barHeight - 4);
+    }
+
+    // Progress Bar Frame Art (Image asset or fallback rectangle #470400)
+    const barFrameTex = this.textures.get('loading_bar_frame');
+    if (barFrameTex) {
+      this.ctx.drawImage(barFrameTex, barX, barY, barWidth, barHeight);
+    } else {
+      this.ctx.strokeStyle = '#470400';
+      this.ctx.lineWidth = 2;
+      this.ctx.strokeRect(barX, barY, barWidth, barHeight);
+    }
+
+    // Percentage Text
+    this.ctx.font = this.getFont(8);
+    this.ctx.fillStyle = '#e2e8f0';
+    this.ctx.textAlign = 'center';
+    const percentStr = `${Math.floor(this.loadingProgress * 100)}%`;
+    this.ctx.fillText(percentStr, this.canvas.width / 2, barY + barHeight / 2 + 4);
+
+    // 5. Animated Loading Icon (Bottom Right corner)
+    const iconTex = this.textures.get('loading_icon');
+    if (iconTex) {
+      const scale = 3.0; // Scale 16x16 to 48x48
+      const drawW = 16 * scale;
+      const drawH = 16 * scale;
+      const iconX = this.canvas.width - drawW - 60;
+      const iconY = this.canvas.height - drawH - 50; // Y = 982 to 1030
+
+      this.ctx.imageSmoothingEnabled = false;
+      this.ctx.drawImage(
+        iconTex,
+        this.loadingIconFrame * 16,
+        0,
+        16,
+        16,
+        iconX,
+        iconY,
+        drawW,
+        drawH
+      );
+    }
+
+    this.ctx.restore();
   }
 
   private draw() {
@@ -2030,12 +2233,14 @@ export class GameEngine {
       this.passiveTree.draw(this.ctx, this.canvas.width, this.canvas.height, node?.id, this.mouseX, this.mouseY, this.isMouseDown);
       // Persistent Header Navigation Bar on top
       this.drawHUD();
+      if (this.isLoadingScreen) this.drawLoadingScreen();
       return;
     }
 
     if (this.activeView === 'ascendancy') {
       this.drawAscendancyScreen();
       this.drawHUD();
+      if (this.isLoadingScreen) this.drawLoadingScreen();
       return;
     }
 
@@ -2043,6 +2248,7 @@ export class GameEngine {
       const wp = this.worldMap.getWaypointAt(this.mouseX, this.mouseY);
       this.worldMap.draw(this.ctx, this.canvas.width, this.canvas.height, wp?.id, this.mouseX, this.mouseY, this.isMouseDown);
       this.drawHUD();
+      if (this.isLoadingScreen) this.drawLoadingScreen();
       return;
     }
 
@@ -2203,6 +2409,11 @@ export class GameEngine {
 
     // 7. Draw HUD & Persistent Navigation Header (Always on the highest layer)
     this.drawHUD();
+
+    // 8. Draw Loading Screen Transition (Absolute topmost layer covering everything during transitions)
+    if (this.isLoadingScreen) {
+      this.drawLoadingScreen();
+    }
   }
 
   private drawHUD() {

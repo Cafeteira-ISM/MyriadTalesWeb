@@ -8,6 +8,10 @@
     └── PassiveTree.ts             # Passive tree logic and constellation engine
 │
 └── tests/                         # Sandboxes and prototypes
+    ├── loading-sandbox.html       # Loading screen prototype sandbox HTML
+    ├── sandboxLoading.ts          # Prototype loading screen logic and state machine
+    ├── worldmap-sandbox.html      # World map sandbox HTML
+    ├── sandboxWorldMap.ts         # Prototype world map navigation script
     ├── tree-sandbox.html          # Passive tree sandbox HTML
     ├── SandboxPassiveTree.ts      # Prototype constellation tree logic
     ├── sandboxTree.ts             # Sandbox navigation script
@@ -394,3 +398,21 @@
       - **Ato 2 (`act2_stage1` - Port of Shadows & `act2_stage2` - Sunken Docks):** Nascem estritamente bloqueados (`locked`, nome em vermelho) e são desbloqueados em conjunto (`unlocked`) assim que o Boss do Ato 1 (`act1_stage8` - *The Forsaken Keep*) é derrotado (`cleared`).
       - **Ato 3 (`act3_stage1` - Iron Bastion & `act3_stage2` - Scorched Slopes):** Nascem estritamente bloqueados (`locked`, nome em vermelho) e são desbloqueados em conjunto (`unlocked`) assim que o Boss do Ato 2 (`act2_stage8` - *Lair of the Leviathan*) é derrotado (`cleared`).
     - **Bloqueio da Navegação de Atos (`>`):** A seta para avançar o ato no cabeçalho do mapa fica cinza inativa e não permite clique se o Boss do Ato correspondente não tiver sido concluído.
+
+38. **Tela de Carregamento nas Transições de Área (`GameEngine.ts`):**
+    - **Transição Cinematográfica com Fade e Cortina Escura:**
+      - **Duração do Carregamento:** 2.5s com progresso linear e texto de porcentagem (`0%` a `100%`).
+      - **Layout & Tipografia:**
+        - Título `MYRIAD TALES` no topo superior (`y = 220`).
+        - Dicas dinâmicas de combate/lore sem acentos no centro da tela (`y = 510`).
+        - Barra de progresso inferior centralizada (`y = 994`), com slot escuro (`#0a0000`) e preenchimento em vermelho rubi (`#750601`).
+        - Animação de rotação contínua do sprite `loading_icon.png` (9 frames de 16x16 escalados para 48x48) no canto inferior direito, com centro vertical perfeitamente alinhado com a barra de progresso.
+    - **Corte Imediato e Plano Escuro de Revelação (`fade_out`):**
+      - Ao atingir 100%, todos os textos, barras e ícones da tela de carregamento são cortados instantaneamente.
+      - Um plano escuro (`#050204`) sobreposto ao mapa recém-carregado esmaece suavemente durante 1.0s, revelando o cenário e os monstros emergindo das sombras.
+    - **Assets Padronizados Prontos para Edição:**
+      - Fundo estático: `public/textures/ui/loading/loading_bg_act1.png` (1920x1080).
+      - Moldura/Borda da barra: `public/textures/ui/loading/loading_bar_frame.png` (640x24).
+      - Ícone animado: `public/textures/ui/loading_icon.png` (144x16).
+    - **Ambiente de Sandbox:** Disponível e testável em `tests/loading-sandbox.html` e `tests/sandboxLoading.ts`.
+
