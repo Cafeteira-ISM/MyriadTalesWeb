@@ -88,11 +88,12 @@ export class GameEngine {
   // Active Screen state
   public activeView: 'game' | 'tree' | 'inventory' | 'ascendancy' | 'map' = 'game';
   public vitalsTab: 'overview' | 'offense' | 'defense' = 'overview';
+  public isSettingsOpen: boolean = false;
 
   // Gameplay World Camera Zoom (Only affects gameplay arena, UI stays 1:1)
-  public cameraZoom: number = 2.0;
+  public cameraZoom: number = 5.0;
   public readonly minCameraZoom: number = 0.5;
-  public readonly maxCameraZoom: number = 2.0;
+  public readonly maxCameraZoom: number = 5.0;
 
   // Mouse Click-to-Move Target (World coordinates)
   public targetMovePos: { x: number; y: number } | null = null;
@@ -100,7 +101,7 @@ export class GameEngine {
   private isGroundClickStarted: boolean = false;
 
   // Global Font Scale (Multiplier for all in-game fonts)
-  public fontScale: number = 1.0;
+  public fontScale: number = 1.2;
   public readonly minFontScale: number = 0.7;
   public readonly maxFontScale: number = 1.5;
 
@@ -190,8 +191,19 @@ export class GameEngine {
     { title: 'BLOQUEIO DE ITENS', text: 'Favorite itens preciosos em seu inventario para evitar vendas ou destruicao acidental.' }
   ];
 
+  // Town NPCs Interface & Active NPC Entities
+  public activeTownNPCs: {
+    id: string;
+    name: string;
+    role: string;
+    textureKey: string;
+    x: number;
+    y: number;
+    act: number;
+  }[] = [];
+
   // Zero-Allocation Y-Sort Render List
-  private ySortList: { type: 'hero' | 'monster'; y: number; index: number }[] = [];
+  private ySortList: { type: 'hero' | 'monster' | 'npc'; y: number; index: number }[] = [];
 
   // Classes & Ascendancies
   public characterClasses: CharacterClass[] = [
@@ -604,9 +616,67 @@ export class GameEngine {
       this.monsterPool.release(i);
     }
 
-    // Only spawn monsters if NOT in a safe town
+    // Clear and configure town NPCs
+    this.activeTownNPCs = [];
+
+    // Only spawn monsters if NOT in a safe town; otherwise spawn designated town NPCs
     if (!this.currentZone.isTown) {
       this.spawnMonsters();
+    } else {
+      this.setupTownNPCs();
+    }
+  }
+
+  private setupTownNPCs() {
+    this.activeTownNPCs = [];
+    const act = this.currentZone.act || 1;
+
+    // Guardian appears in all 3 Acts (Safe Hub Mentor & Lore)
+    this.activeTownNPCs.push({
+      id: 'guardian',
+      name: 'Guardian',
+      role: 'Progression & Lore',
+      textureKey: 'npc_guardian',
+      x: 620,
+      y: 620,
+      act: act
+    });
+
+    // Shopkeeper appears in all 3 Acts (General Goods & Potions)
+    this.activeTownNPCs.push({
+      id: 'shopkeeper',
+      name: 'Shopkeeper',
+      role: 'Merchant',
+      textureKey: 'npc_shopkeeper',
+      x: 780,
+      y: 620,
+      act: act
+    });
+
+    // Blacksmith ONLY appears in Act 2 town
+    if (act === 2) {
+      this.activeTownNPCs.push({
+        id: 'blacksmith',
+        name: 'Blacksmith',
+        role: 'Forge & Masterwork',
+        textureKey: 'npc_blacksmith',
+        x: 520,
+        y: 720,
+        act: 2
+      });
+    }
+
+    // Captain ONLY appears in Act 3 town
+    if (act === 3) {
+      this.activeTownNPCs.push({
+        id: 'captain',
+        name: 'Captain',
+        role: 'Mercenaries & Pets',
+        textureKey: 'npc_captain',
+        x: 880,
+        y: 720,
+        act: 3
+      });
     }
   }
 
@@ -886,6 +956,14 @@ export class GameEngine {
       ['armored_orc_hurt', '/textures/monsters/armored_orc_Hurt.png'],
       ['armored_orc_death', '/textures/monsters/armored_orc_Death.png'],
 
+      ['blood_monster_idle', '/textures/monsters/blood_monster_Idle.png'],
+      ['blood_monster_walk', '/textures/monsters/blood_monster_Walk.png'],
+      ['blood_monster_attack', '/textures/monsters/blood_monster_Attack01.png'],
+      ['blood_monster_attack01', '/textures/monsters/blood_monster_Attack01.png'],
+      ['blood_monster_attack02', '/textures/monsters/blood_monster_Attack02.png'],
+      ['blood_monster_hurt', '/textures/monsters/blood_monster_Hurt.png'],
+      ['blood_monster_death', '/textures/monsters/blood_monster_Death.png'],
+
       ['env_floor', '/textures/environment/floor.png'],
       ['env_wall', '/textures/environment/wall.png'],
       // Action icons
@@ -908,7 +986,12 @@ export class GameEngine {
       // Loading Screen UI
       ['loading_bg_act1', '/textures/ui/loading/loading_bg_act1.png'],
       ['loading_bar_frame', '/textures/ui/loading/loading_bar_frame.png'],
-      ['loading_icon', '/textures/ui/loading_icon.png']
+      ['loading_icon', '/textures/ui/loading_icon.png'],
+      // NPCs
+      ['npc_blacksmith', '/textures/npcs/blacksmith_Idle.png'],
+      ['npc_shopkeeper', '/textures/npcs/shopkeeper_Idle.png'],
+      ['npc_guardian', '/textures/npcs/guardian_Idle.png'],
+      ['npc_captain', '/textures/npcs/captain_Idle.png']
     ];
 
     const promises = list.map(([key, src]) => {
@@ -1054,7 +1137,14 @@ export class GameEngine {
         this.activeView = this.activeView === 'map' ? 'game' : 'map';
         audio.play('ui_click', 0.6);
       }
-      if (e.code === 'Escape') this.activeView = 'game';
+      if (e.code === 'Escape') {
+        if (this.isSettingsOpen) {
+          this.isSettingsOpen = false;
+          audio.play('ui_click', 0.6);
+        } else {
+          this.activeView = 'game';
+        }
+      }
     });
 
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
@@ -1096,6 +1186,13 @@ export class GameEngine {
         this.contextMenu = null;
       }
 
+      // If Settings Modal is open, handle its clicks exclusively
+      if (this.isSettingsOpen) {
+        if (this.handleSettingsClick(this.mouseX, this.mouseY)) {
+          return;
+        }
+      }
+
       // Check Top Header Navigation Tabs and Settings Button
       if (this.mouseY >= 14 && this.mouseY <= 56) {
         // Settings Button (at far right of top bar: canvas.width - 38 - 28)
@@ -1104,8 +1201,7 @@ export class GameEngine {
         const cfgY = 16;
         if (this.mouseX >= cfgX && this.mouseX <= cfgX + cfgSize && this.mouseY >= cfgY && this.mouseY <= cfgY + cfgSize) {
           audio.play('ui_click', 0.6);
-          // Placeholder action for settings panel
-          console.log('Settings button clicked');
+          this.isSettingsOpen = !this.isSettingsOpen;
           return;
         }
 
@@ -1351,6 +1447,19 @@ export class GameEngine {
             if (d <= 55 * (m.scale || 1.0)) {
               clickedMonster = true;
               break;
+            }
+          }
+
+          // In town, check if clicked on an NPC
+          if (this.currentZone.isTown) {
+            for (const npc of this.activeTownNPCs) {
+              const d = Math.hypot(npc.x - worldClickX, npc.y - worldClickY);
+              if (d <= 45) {
+                audio.play('ui_click', 0.6);
+                // Open inventory tab on right UI as requested in TASK-02
+                this.activeView = 'inventory';
+                return;
+              }
             }
           }
 
@@ -1751,12 +1860,28 @@ export class GameEngine {
 
     if (isMajorBoss) {
       m.id = 'act_boss';
-      m.name = `${this.currentZone.name} Overlord`;
-      m.animPrefix = 'demon';
-      m.hp = 1800;
-      m.maxHp = 1800;
-      m.speed = 115;
-      m.scale = 1.8;
+      const act = this.currentZone.act || 1;
+      
+      // Blood Monster Act Bosses
+      if (act === 1) {
+        m.name = 'Malakor, Blood Overlord';
+        m.hp = 1800;
+        m.maxHp = 1800;
+        m.speed = 100;
+      } else if (act === 2) {
+        m.name = 'Gorgoroth, Leviathan of Blood';
+        m.hp = 3600;
+        m.maxHp = 3600;
+        m.speed = 110;
+      } else {
+        m.name = 'Ignis Bloodreaper, Apex of Doom';
+        m.hp = 6500;
+        m.maxHp = 6500;
+        m.speed = 125;
+      }
+
+      m.animPrefix = 'blood_monster';
+      m.scale = 2.0; // Imposing boss size (100x100 frame scaled)
       m.isBoss = true;
       m.isMiniBoss = true;
     } else {
@@ -2314,7 +2439,8 @@ export class GameEngine {
     const screenCenterY = this.canvas.height / 2;
     this.ctx.translate(screenCenterX, screenCenterY);
     this.ctx.scale(this.cameraZoom, this.cameraZoom);
-    this.ctx.translate(-this.player.x, -this.player.y);
+    this.ctx.translate(-Math.round(this.player.x), -Math.round(this.player.y));
+    this.ctx.imageSmoothingEnabled = false;
 
     // 1. Draw Dungeon Floor Tiles with Camera Culling (Square 1400x1400 world)
     const floorTex = this.textures.get('env_floor');
@@ -2362,13 +2488,21 @@ export class GameEngine {
       }
     }
 
-    // 3. Y-Sorting: Build render list for depth sorting (Hero and Monsters) without dynamic allocations
+    // 3. Y-Sorting: Build render list for depth sorting (Hero, Monsters, and Town NPCs) without dynamic allocations
     this.ySortList.length = 0;
 
     // Add active monsters
     for (let i = 0; i < this.monsterPool.count; i++) {
       const m = this.monsterPool.getActive(i);
       this.ySortList.push({ type: 'monster', y: m.y, index: i });
+    }
+
+    // Add Town NPCs if in a safe town
+    if (this.currentZone.isTown) {
+      for (let i = 0; i < this.activeTownNPCs.length; i++) {
+        const npc = this.activeTownNPCs[i];
+        this.ySortList.push({ type: 'npc', y: npc.y, index: i });
+      }
     }
 
     // Add Hero
@@ -2402,6 +2536,45 @@ export class GameEngine {
           if (this.player.facingLeft) this.ctx.scale(-1, 1);
           this.ctx.drawImage(heroTex, currentFrame * heroFrameSize, 0, heroFrameSize, heroFrameSize, -40, -48, 80, 80);
           this.ctx.restore();
+        }
+      } else if (item.type === 'npc') {
+        // Draw Town NPC (supports both animated spritesheet or static 32x32)
+        const npc = this.activeTownNPCs[item.index];
+        if (npc) {
+          const npcTex = this.textures.get(npc.textureKey);
+          if (npcTex) {
+            this.ctx.save();
+            this.ctx.translate(npc.x, npc.y);
+            const isSpritesheet = npcTex.width > npcTex.height;
+            if (isSpritesheet) {
+              const frameH = npcTex.height;
+              const frameW = frameH;
+              const totalFrames = Math.max(1, Math.floor(npcTex.width / frameW));
+              const currentFrame = Math.floor(this.player.animTimer) % totalFrames;
+              if (frameH <= 32) {
+                // 32x32 frame spritesheet (192x32): 1:1 scale grounded at feet (-16, -26, 32, 32) matching hero height
+                this.ctx.drawImage(npcTex, currentFrame * frameW, 0, frameW, frameH, -16, -26, 32, 32);
+              } else {
+                // 100x100 frame spritesheet (600x100): 0.8x scale (-40, -48, 80, 80)
+                this.ctx.drawImage(npcTex, currentFrame * frameW, 0, frameW, frameH, -40, -48, 80, 80);
+              }
+            } else {
+              // Draw static 32x32 pixel art sprite directly at 1:1 scale
+              this.ctx.drawImage(npcTex, 0, 0, npcTex.width, npcTex.height, -16, -26, 32, 32);
+            }
+            this.ctx.restore();
+
+            // Nameplate (Clean name only, no role subtitle)
+            this.ctx.save();
+            this.ctx.font = this.getFont(6);
+            this.ctx.textAlign = 'center';
+            // Subtle drop shadow
+            this.ctx.fillStyle = '#000000';
+            this.ctx.fillText(npc.name.toUpperCase(), npc.x + 1, npc.y - 48);
+            this.ctx.fillStyle = '#fbbf24'; // Warm gold for NPC names
+            this.ctx.fillText(npc.name.toUpperCase(), npc.x, npc.y - 49);
+            this.ctx.restore();
+          }
         }
       } else {
         // Draw Monster
@@ -2586,6 +2759,11 @@ export class GameEngine {
       this.ctx.textAlign = 'center';
       this.ctx.fillText('CFG', cfgX + cfgSize / 2, cfgY + cfgSize / 2 + 3);
       this.ctx.textAlign = 'left';
+    }
+
+    // Draw Settings Modal overlay on top of HUD if active
+    if (this.isSettingsOpen) {
+      this.drawSettingsModal();
     }
 
     // 2. Character Vitals Mini-Bar (Top-Left underneath header during combat)
@@ -3533,6 +3711,403 @@ export class GameEngine {
       case 'Unique': return '#fb923c';
       default: return '#e2e8f0';
     }
+  }
+
+  // -------------------------------------------------------------
+  // SETTINGS & DEBUG TEST MODAL
+  // -------------------------------------------------------------
+  public handleSettingsClick(x: number, y: number): boolean {
+    const modalW = 560;
+    const modalH = 680;
+    const modalX = Math.floor((this.canvas.width - modalW) / 2);
+    const modalY = Math.floor((this.canvas.height - modalH) / 2);
+
+    // If click is outside modal, close it
+    if (x < modalX || x > modalX + modalW || y < modalY || y > modalY + modalH) {
+      audio.play('ui_click', 0.6);
+      this.isSettingsOpen = false;
+      return true;
+    }
+
+    // Close button [X] at top-right
+    const closeBtnSize = 28;
+    const closeBtnX = modalX + modalW - closeBtnSize - 16;
+    const closeBtnY = modalY + 16;
+    if (x >= closeBtnX && x <= closeBtnX + closeBtnSize && y >= closeBtnY && y <= closeBtnY + closeBtnSize) {
+      audio.play('ui_click', 0.6);
+      this.isSettingsOpen = false;
+      return true;
+    }
+
+    // Inner content area calculations
+    const contentX = modalX + 28;
+    const contentW = modalW - 56;
+    let curY = modalY + 70;
+
+    // 1. Audio Section (Mute / Sound Toggle)
+    const audioBtnW = 140;
+    const audioBtnH = 32;
+    const audioBtnY = curY + 22;
+    if (x >= contentX && x <= contentX + audioBtnW && y >= audioBtnY && y <= audioBtnY + audioBtnH) {
+      audio.play('ui_click', 0.6);
+      audio.toggleMute();
+      return true;
+    }
+
+    curY += 76; // Skip Audio Section
+
+    // 2. Camera Zoom Controls (- / + / RESET)
+    const btnW = 56;
+    const btnH = 32;
+    const zoomRowY = curY + 22;
+    // Minus Zoom
+    if (x >= contentX && x <= contentX + btnW && y >= zoomRowY && y <= zoomRowY + btnH) {
+      audio.play('ui_click', 0.6);
+      this.cameraZoom = Math.max(this.minCameraZoom, parseFloat((this.cameraZoom - 0.25).toFixed(2)));
+      return true;
+    }
+    // Plus Zoom
+    const plusZoomX = contentX + btnW + 10;
+    if (x >= plusZoomX && x <= plusZoomX + btnW && y >= zoomRowY && y <= zoomRowY + btnH) {
+      audio.play('ui_click', 0.6);
+      this.cameraZoom = Math.min(this.maxCameraZoom, parseFloat((this.cameraZoom + 0.25).toFixed(2)));
+      return true;
+    }
+    // Reset Zoom to 500%
+    const resetZoomX = plusZoomX + btnW + 10;
+    const resetBtnW = 100;
+    if (x >= resetZoomX && x <= resetZoomX + resetBtnW && y >= zoomRowY && y <= zoomRowY + btnH) {
+      audio.play('ui_click', 0.6);
+      this.cameraZoom = 5.0;
+      return true;
+    }
+
+    curY += 76; // Skip Zoom Section
+
+    // 3. Global Font Scale Controls (- / + / RESET)
+    const fontRowY = curY + 22;
+    // Minus Font
+    if (x >= contentX && x <= contentX + btnW && y >= fontRowY && y <= fontRowY + btnH) {
+      audio.play('ui_click', 0.6);
+      this.fontScale = Math.max(this.minFontScale, parseFloat((this.fontScale - 0.1).toFixed(2)));
+      return true;
+    }
+    // Plus Font
+    const plusFontX = contentX + btnW + 10;
+    if (x >= plusFontX && x <= plusFontX + btnW && y >= fontRowY && y <= fontRowY + btnH) {
+      audio.play('ui_click', 0.6);
+      this.fontScale = Math.min(this.maxFontScale, parseFloat((this.fontScale + 0.1).toFixed(2)));
+      return true;
+    }
+    // Reset Font to 120%
+    const resetFontX = plusFontX + btnW + 10;
+    if (x >= resetFontX && x <= resetFontX + resetBtnW && y >= fontRowY && y <= fontRowY + btnH) {
+      audio.play('ui_click', 0.6);
+      this.fontScale = 1.2;
+      return true;
+    }
+
+    curY += 76; // Skip Font Section
+
+    // 4. Custom Cursor Scale Controls (- / + / RESET)
+    const cursorRowY = curY + 22;
+    // Minus Cursor
+    if (x >= contentX && x <= contentX + btnW && y >= cursorRowY && y <= cursorRowY + btnH) {
+      audio.play('ui_click', 0.6);
+      this.cursorScale = Math.max(this.minCursorScale, parseFloat((this.cursorScale - 0.25).toFixed(2)));
+      this.updateCursor();
+      return true;
+    }
+    // Plus Cursor
+    const plusCursorX = contentX + btnW + 10;
+    if (x >= plusCursorX && x <= plusCursorX + btnW && y >= cursorRowY && y <= cursorRowY + btnH) {
+      audio.play('ui_click', 0.6);
+      this.cursorScale = Math.min(this.maxCursorScale, parseFloat((this.cursorScale + 0.25).toFixed(2)));
+      this.updateCursor();
+      return true;
+    }
+    // Reset Cursor to 100%
+    const resetCursorX = plusCursorX + btnW + 10;
+    if (x >= resetCursorX && x <= resetCursorX + resetBtnW && y >= cursorRowY && y <= cursorRowY + btnH) {
+      audio.play('ui_click', 0.6);
+      this.cursorScale = 1.0;
+      this.updateCursor();
+      return true;
+    }
+
+    curY += 76; // Skip Cursor Section
+
+    // 5. Test Actions Row 1: +1000 Gold, Level Up, Full Heal
+    const testBtnW = Math.floor((contentW - 16) / 3);
+    const testRow1Y = curY + 22;
+
+    // +1000 Gold
+    if (x >= contentX && x <= contentX + testBtnW && y >= testRow1Y && y <= testRow1Y + btnH) {
+      audio.play('gold_drop', 0.8);
+      this.player.gold += 1000;
+      return true;
+    }
+
+    // Level Up
+    const lvlBtnX = contentX + testBtnW + 8;
+    if (x >= lvlBtnX && x <= lvlBtnX + testBtnW && y >= testRow1Y && y <= testRow1Y + btnH) {
+      audio.play('level_up', 0.9);
+      this.player.level += 1;
+      this.player.nextLevelXp = Math.floor(this.player.nextLevelXp * 1.5);
+      this.passiveTree.availablePoints += 1;
+      this.recalculateStats();
+      this.player.hp = this.player.maxHp;
+      this.player.mana = this.player.maxMana;
+      return true;
+    }
+
+    // Full Heal
+    const healBtnX = lvlBtnX + testBtnW + 8;
+    if (x >= healBtnX && x <= healBtnX + testBtnW && y >= testRow1Y && y <= testRow1Y + btnH) {
+      audio.play('potion_drink', 0.85);
+      this.player.hp = this.player.maxHp;
+      this.player.mana = this.player.maxMana;
+      return true;
+    }
+
+    // 5b. Test Actions Row 2: Reset Character (Level 1)
+    const testRow2Y = testRow1Y + btnH + 10;
+    const fullResetBtnW = contentW;
+    if (x >= contentX && x <= contentX + fullResetBtnW && y >= testRow2Y && y <= testRow2Y + btnH) {
+      audio.play('ui_click', 0.6);
+      this.resetCharacter();
+      return true;
+    }
+
+    return true; // Click inside modal was consumed
+  }
+
+  private drawSettingsModal() {
+    // Dim background behind modal
+    this.ctx.fillStyle = 'rgba(5, 5, 8, 0.85)';
+    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+    const modalW = 560;
+    const modalH = 680;
+    const modalX = Math.floor((this.canvas.width - modalW) / 2);
+    const modalY = Math.floor((this.canvas.height - modalH) / 2);
+
+    // Modal Frame
+    this.draw9Slice('mainPanel9-Slice', modalX, modalY, modalW, modalH);
+
+    // Header Title & Top Ornate
+    this.drawOrnateSprite('ornateDesign3', modalX + (modalW - 120) / 2, modalY + 12, 120, 22);
+    this.ctx.fillStyle = '#fef08a';
+    this.ctx.font = this.getFont(12);
+    this.ctx.textAlign = 'center';
+    this.ctx.fillText('SETTINGS & TEST LAB', modalX + modalW / 2, modalY + 50);
+
+    // Close Button [X]
+    const closeBtnSize = 28;
+    const closeBtnX = modalX + modalW - closeBtnSize - 16;
+    const closeBtnY = modalY + 16;
+    const isCloseHover = this.mouseX >= closeBtnX && this.mouseX <= closeBtnX + closeBtnSize && this.mouseY >= closeBtnY && this.mouseY <= closeBtnY + closeBtnSize;
+    this.draw9Slice(isCloseHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', closeBtnX, closeBtnY, closeBtnSize, closeBtnSize);
+    this.ctx.fillStyle = isCloseHover ? '#ef4444' : '#f87171';
+    this.ctx.font = this.getFont(9);
+    this.ctx.fillText('X', closeBtnX + closeBtnSize / 2, closeBtnY + closeBtnSize / 2 + 3);
+
+    // Content area
+    const contentX = modalX + 28;
+    const contentW = modalW - 56;
+    let curY = modalY + 70;
+
+    this.drawOrnateSprite('dividerMiddle', contentX, curY, contentW, 10);
+    curY += 16;
+
+    // --- 1. AUDIO SECTION ---
+    this.ctx.textAlign = 'left';
+    this.ctx.fillStyle = '#38bdf8';
+    this.ctx.font = this.getFont(9);
+    this.ctx.fillText('1. AUDIO & SOUND FX', contentX, curY + 10);
+
+    const audioBtnW = 140;
+    const audioBtnH = 32;
+    const audioBtnY = curY + 20;
+    const isAudioHover = this.mouseX >= contentX && this.mouseX <= contentX + audioBtnW && this.mouseY >= audioBtnY && this.mouseY <= audioBtnY + audioBtnH;
+    this.draw9Slice(isAudioHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', contentX, audioBtnY, audioBtnW, audioBtnH);
+
+    this.ctx.fillStyle = audio.isMuted ? '#f87171' : '#4ade80';
+    this.ctx.font = this.getFont(8);
+    this.ctx.textAlign = 'center';
+    this.ctx.fillText(audio.isMuted ? 'SOUND: MUTED' : 'SOUND: ON', contentX + audioBtnW / 2, audioBtnY + 20);
+
+    curY += 66;
+    this.drawOrnateSprite('dividerMiddle', contentX, curY, contentW, 10);
+    curY += 16;
+
+    // --- 2. CAMERA ZOOM SECTION ---
+    this.ctx.textAlign = 'left';
+    this.ctx.fillStyle = '#fbbf24';
+    this.ctx.font = this.getFont(9);
+    this.ctx.fillText('2. CAMERA ZOOM', contentX, curY + 10);
+
+    const btnW = 56;
+    const btnH = 32;
+    const zoomRowY = curY + 20;
+
+    // Minus Button
+    const minusZoomHover = this.mouseX >= contentX && this.mouseX <= contentX + btnW && this.mouseY >= zoomRowY && this.mouseY <= zoomRowY + btnH;
+    this.draw9Slice(minusZoomHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', contentX, zoomRowY, btnW, btnH);
+    this.ctx.fillStyle = minusZoomHover ? '#ffffff' : '#cbd5e1';
+    this.ctx.font = this.getFont(10);
+    this.ctx.textAlign = 'center';
+    this.ctx.fillText('-', contentX + btnW / 2, zoomRowY + 21);
+
+    // Plus Button
+    const plusZoomX = contentX + btnW + 10;
+    const plusZoomHover = this.mouseX >= plusZoomX && this.mouseX <= plusZoomX + btnW && this.mouseY >= zoomRowY && this.mouseY <= zoomRowY + btnH;
+    this.draw9Slice(plusZoomHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', plusZoomX, zoomRowY, btnW, btnH);
+    this.ctx.fillStyle = plusZoomHover ? '#ffffff' : '#cbd5e1';
+    this.ctx.fillText('+', plusZoomX + btnW / 2, zoomRowY + 21);
+
+    // Reset Button
+    const resetZoomX = plusZoomX + btnW + 10;
+    const resetBtnW = 100;
+    const resetZoomHover = this.mouseX >= resetZoomX && this.mouseX <= resetZoomX + resetBtnW && this.mouseY >= zoomRowY && this.mouseY <= zoomRowY + btnH;
+    this.draw9Slice(resetZoomHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', resetZoomX, zoomRowY, resetBtnW, btnH);
+    this.ctx.fillStyle = resetZoomHover ? '#ffffff' : '#94a3b8';
+    this.ctx.font = this.getFont(8);
+    this.ctx.fillText('RESET (500%)', resetZoomX + resetBtnW / 2, zoomRowY + 20);
+
+    // Value Display Badge
+    this.ctx.fillStyle = '#fef08a';
+    this.ctx.font = this.getFont(10);
+    this.ctx.textAlign = 'right';
+    this.ctx.fillText(`${(this.cameraZoom * 100).toFixed(0)}%`, contentX + contentW, zoomRowY + 22);
+
+    curY += 66;
+    this.drawOrnateSprite('dividerMiddle', contentX, curY, contentW, 10);
+    curY += 16;
+
+    // --- 3. FONT SCALE SECTION ---
+    this.ctx.textAlign = 'left';
+    this.ctx.fillStyle = '#fbbf24';
+    this.ctx.font = this.getFont(9);
+    this.ctx.fillText('3. FONT SCALE', contentX, curY + 10);
+
+    const fontRowY = curY + 20;
+
+    // Minus Font Button
+    const minusFontHover = this.mouseX >= contentX && this.mouseX <= contentX + btnW && this.mouseY >= fontRowY && this.mouseY <= fontRowY + btnH;
+    this.draw9Slice(minusFontHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', contentX, fontRowY, btnW, btnH);
+    this.ctx.fillStyle = minusFontHover ? '#ffffff' : '#cbd5e1';
+    this.ctx.font = this.getFont(10);
+    this.ctx.textAlign = 'center';
+    this.ctx.fillText('-', contentX + btnW / 2, fontRowY + 21);
+
+    // Plus Font Button
+    const plusFontX = contentX + btnW + 10;
+    const plusFontHover = this.mouseX >= plusFontX && this.mouseX <= plusFontX + btnW && this.mouseY >= fontRowY && this.mouseY <= fontRowY + btnH;
+    this.draw9Slice(plusFontHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', plusFontX, fontRowY, btnW, btnH);
+    this.ctx.fillStyle = plusFontHover ? '#ffffff' : '#cbd5e1';
+    this.ctx.fillText('+', plusFontX + btnW / 2, fontRowY + 21);
+
+    // Reset Font Button
+    const resetFontX = plusFontX + btnW + 10;
+    const resetFontHover = this.mouseX >= resetFontX && this.mouseX <= resetFontX + resetBtnW && this.mouseY >= fontRowY && this.mouseY <= fontRowY + btnH;
+    this.draw9Slice(resetFontHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', resetFontX, fontRowY, resetBtnW, btnH);
+    this.ctx.fillStyle = resetFontHover ? '#ffffff' : '#94a3b8';
+    this.ctx.font = this.getFont(8);
+    this.ctx.fillText('RESET (120%)', resetFontX + resetBtnW / 2, fontRowY + 20);
+
+    // Font Scale Value
+    this.ctx.fillStyle = '#fef08a';
+    this.ctx.font = this.getFont(10);
+    this.ctx.textAlign = 'right';
+    this.ctx.fillText(`${(this.fontScale * 100).toFixed(0)}%`, contentX + contentW, fontRowY + 22);
+
+    curY += 66;
+    this.drawOrnateSprite('dividerMiddle', contentX, curY, contentW, 10);
+    curY += 16;
+
+    // --- 4. CURSOR SCALE SECTION ---
+    this.ctx.textAlign = 'left';
+    this.ctx.fillStyle = '#fbbf24';
+    this.ctx.font = this.getFont(9);
+    this.ctx.fillText('4. CURSOR SCALE', contentX, curY + 10);
+
+    const cursorRowY = curY + 20;
+
+    // Minus Cursor Button
+    const minusCursorHover = this.mouseX >= contentX && this.mouseX <= contentX + btnW && this.mouseY >= cursorRowY && this.mouseY <= cursorRowY + btnH;
+    this.draw9Slice(minusCursorHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', contentX, cursorRowY, btnW, btnH);
+    this.ctx.fillStyle = minusCursorHover ? '#ffffff' : '#cbd5e1';
+    this.ctx.font = this.getFont(10);
+    this.ctx.textAlign = 'center';
+    this.ctx.fillText('-', contentX + btnW / 2, cursorRowY + 21);
+
+    // Plus Cursor Button
+    const plusCursorX = contentX + btnW + 10;
+    const plusCursorHover = this.mouseX >= plusCursorX && this.mouseX <= plusCursorX + btnW && this.mouseY >= cursorRowY && this.mouseY <= cursorRowY + btnH;
+    this.draw9Slice(plusCursorHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', plusCursorX, cursorRowY, btnW, btnH);
+    this.ctx.fillStyle = plusCursorHover ? '#ffffff' : '#cbd5e1';
+    this.ctx.fillText('+', plusCursorX + btnW / 2, cursorRowY + 21);
+
+    // Reset Cursor Button
+    const resetCursorX = plusCursorX + btnW + 10;
+    const resetCursorHover = this.mouseX >= resetCursorX && this.mouseX <= resetCursorX + resetBtnW && this.mouseY >= cursorRowY && this.mouseY <= cursorRowY + btnH;
+    this.draw9Slice(resetCursorHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', resetCursorX, cursorRowY, resetBtnW, btnH);
+    this.ctx.fillStyle = resetCursorHover ? '#ffffff' : '#94a3b8';
+    this.ctx.font = this.getFont(8);
+    this.ctx.fillText('RESET (100%)', resetCursorX + resetBtnW / 2, cursorRowY + 20);
+
+    // Cursor Value
+    this.ctx.fillStyle = '#fef08a';
+    this.ctx.font = this.getFont(10);
+    this.ctx.textAlign = 'right';
+    this.ctx.fillText(`${(this.cursorScale * 100).toFixed(0)}%`, contentX + contentW, cursorRowY + 22);
+
+    curY += 66;
+    this.drawOrnateSprite('dividerMiddle', contentX, curY, contentW, 10);
+    curY += 16;
+
+    // --- 5. TEST LAB ACTIONS ---
+    this.ctx.textAlign = 'left';
+    this.ctx.fillStyle = '#f43f5e';
+    this.ctx.font = this.getFont(9);
+    this.ctx.fillText('5. TEST LAB & CHEATS', contentX, curY + 10);
+
+    const testBtnW = Math.floor((contentW - 16) / 3);
+    const testRow1Y = curY + 20;
+
+    // +1000 Gold Button
+    const goldHover = this.mouseX >= contentX && this.mouseX <= contentX + testBtnW && this.mouseY >= testRow1Y && this.mouseY <= testRow1Y + btnH;
+    this.draw9Slice(goldHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', contentX, testRow1Y, testBtnW, btnH);
+    this.ctx.fillStyle = goldHover ? '#ffffff' : '#facc15';
+    this.ctx.font = this.getFont(7);
+    this.ctx.textAlign = 'center';
+    this.ctx.fillText('+1000 GOLD', contentX + testBtnW / 2, testRow1Y + 20);
+
+    // Level Up Button
+    const lvlBtnX = contentX + testBtnW + 8;
+    const lvlHover = this.mouseX >= lvlBtnX && this.mouseX <= lvlBtnX + testBtnW && this.mouseY >= testRow1Y && this.mouseY <= testRow1Y + btnH;
+    this.draw9Slice(lvlHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', lvlBtnX, testRow1Y, testBtnW, btnH);
+    this.ctx.fillStyle = lvlHover ? '#ffffff' : '#38bdf8';
+    this.ctx.fillText('LEVEL UP (+1)', lvlBtnX + testBtnW / 2, testRow1Y + 20);
+
+    // Full Heal Button
+    const healBtnX = lvlBtnX + testBtnW + 8;
+    const healHover = this.mouseX >= healBtnX && this.mouseX <= healBtnX + testBtnW && this.mouseY >= testRow1Y && this.mouseY <= testRow1Y + btnH;
+    this.draw9Slice(healHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', healBtnX, testRow1Y, testBtnW, btnH);
+    this.ctx.fillStyle = healHover ? '#ffffff' : '#4ade80';
+    this.ctx.fillText('FULL HEAL', healBtnX + testBtnW / 2, testRow1Y + 20);
+
+    // Reset Character (Full Reset)
+    const testRow2Y = testRow1Y + btnH + 10;
+    const fullResetBtnW = contentW;
+    const resetCharHover = this.mouseX >= contentX && this.mouseX <= contentX + fullResetBtnW && this.mouseY >= testRow2Y && this.mouseY <= testRow2Y + btnH;
+    this.draw9Slice(resetCharHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', contentX, testRow2Y, fullResetBtnW, btnH);
+    this.ctx.fillStyle = resetCharHover ? '#ffffff' : '#f87171';
+    this.ctx.font = this.getFont(8);
+    this.ctx.fillText('RESET CHARACTER (LVL 1 & TREE)', contentX + fullResetBtnW / 2, testRow2Y + 20);
+
+    this.ctx.textAlign = 'left';
   }
 }
 

@@ -255,9 +255,9 @@
     - **Novos Monstros nas Masmorras:**
       - Spawns agora incluem variedade de inimigos: `Skeleton Warrior`, `Toxic Slime`, `Feral Werewolf`, `Armored Orc`, `Blood Demon` e `Orc Berserker`.
 17. **Câmera com Zoom Dinâmico e Controles de Viewport (`GameEngine.ts`):**
-    - Zoom dinâmico implementado na arena de combate/cidade variando de `50%` (0.5x grande angular) a `200%` (2.0x close-up nos pixels, agora definido como zoom inicial padrão de 200%).
-    - **Controle por Mouse Wheel:** Rolar a roda do mouse na gameplay aproxima ou afasta a visão suavemente em passos de 10%.
-    - **Dois Botões de Zoom Dedicados na UI (+ e -):** Empilhados verticalmente no painel direito diretamente abaixo dos 4 botões de classes (`+ ZOOM IN` e `- ZOOM OUT`), acompanhados de um indicador de porcentagem atual (ex: `ZOOM: 200%`).
+    - Zoom dinâmico implementado na arena de combate/cidade variando de `50%` (0.5x grande angular) a `500%` (5.0x close-up nos pixels, com zoom padrão ajustado para 300% / 3.0x para nitidez da pixel art).
+    - **Controle por Mouse Wheel:** Rolar a roda do mouse na gameplay aproxima ou afasta a visão suavemente em passos de 10% até o limite de 500%.
+    - **Dois Botões de Zoom Dedicados na UI (+ e -):** Empilhados verticalmente no painel direito diretamente abaixo dos 4 botões de classes (`+ ZOOM IN` e `- ZOOM OUT`), acompanhados de um indicador de porcentagem atual (ex: `ZOOM: 300%`), permitindo aproximar até 500%.
     - **Câmera Travada no Jogador (Player Follow Camera):** A câmera de renderização do mundo agora fica perfeitamente ancorada no herói (`translate(screenCenterX, screenCenterY); scale(zoom); translate(-player.x, -player.y)`), mantendo o personagem sempre no centro exato da tela enquanto ele se desloca.
     - **Área da Arena Quadrada Otimizada (`1400x1400`):** A dimensão padrão para todas as áreas de combate e cidades foi calibrada para `1400 x 1400` pixels simétricos, com paredes sólidas de perímetro nos 4 cantos. O jogador nasce no centro exato `(700, 700)`.
     - **Camera Culling no Renderizador:** O loop de renderização calcula o bounding box visível na tela e só desenha os tiles e monstros dentro do viewport ativo (anti-alocação e máxima performance a 60fps).
@@ -446,9 +446,64 @@
         - Entidade renderizada através do buffer de **Y-sorting** do `GameEngine.ts` para sobreposição perfeita de profundidade.
         - Gerenciamento e contratação por Gold no hub da cidade através do NPC *Capitão dos Mercenários* (`[TASK-02]`).
 
+42. **Sprites Oficiais dos NPCs em Pixel Art 32x32 (`public/textures/npcs/`):**
+    - **Integração dos Sprites Finais Desenhados:**
+      - Sprites de pixel art puros em **`32x32` pixels** nativos com fundo transparente, perfeitamente integrados e em harmonia com o estilo chibi 16-bit do jogo.
+      - Armazenados na pasta oficial `public/textures/npcs/`:
+        1. `blacksmith.png` (32x32): Blacksmith.
+        2. `shopkeeper.png` (32x32): Shopkeeper.
+        3. `guardian.png` (32x32): Guardian.
+        4. `captain.png` (32x32): Captain (responsável pelos Ajudantes / Mercenários).
+      - **Pré-carregamento no `GameEngine.ts`:**
+        - Mapeados e pré-carregados no dicionário de texturas via `loadPackTextures`:
+          - `npc_blacksmith` -> `/textures/npcs/blacksmith.png`
+          - `npc_shopkeeper` -> `/textures/npcs/shopkeeper.png`
+          - `npc_guardian` -> `/textures/npcs/guardian.png`
+          - `npc_captain` -> `/textures/npcs/captain.png`
+      - **Regras de Spawn Condicional por Cidade/Ato (`setupTownNPCs`):**
+        - **Ato 1 (`act1_stage1` - Oakhaven Town):** Apenas `Guardian` e `Shopkeeper`.
+        - **Ato 2 (`act2_stage1` - Port of Shadows):** `Guardian`, `Shopkeeper` e `Blacksmith`.
+        - **Ato 3 (`act3_stage1` - Iron Bastion):** `Guardian`, `Shopkeeper` e `Captain`.
+      - **Renderização e Interação:**
+        - Suporte dinâmico a formatos de spritesheet de NPCs: detecta automaticamente folhas de 100x100 (desenhadas em 80x80) e folhas tradicionais de 32x32 como a do Guardian 192x32 (desenhada 1:1 em 32x32 ancorada no chão), mantendo altura visual de ~18px idêntica ao herói.
+        - Exibem nameplate dourado limpo alinhado acima da cabeça (`y - 48`) apenas com o nome do NPC.
+        - Clicar sobre um NPC na cidade abre a aba de inventário do jogador (`activeView = 'inventory'`).
+
+43. **Chefes de Ato Oficiais: Blood Monster (`public/textures/monsters/blood_monster_*`):**
+    - **Integração das Spritesheets Oficiais do Blood Monster:**
+      - Extraídas do pacote oficial `Tiny RPG Character Asset Pack 02` (padrão 100x100 por frame):
+        - `blood_monster_Idle.png` (6 frames de 100x100)
+        - `blood_monster_Walk.png` (8 frames de 100x100)
+        - `blood_monster_Attack01.png` (8 frames de 100x100)
+        - `blood_monster_Attack02.png` (8 frames de 100x100)
+        - `blood_monster_Hurt.png` (4 frames de 100x100)
+        - `blood_monster_Death.png` (4 frames de 100x100)
+      - Registradas no `loadPackTextures` com prefixo `blood_monster`.
+    - **Configuração Escalar dos 3 Atos (`spawnMiniBoss(true)`):**
+      - **Ato 1 (The Forsaken Keep):** `Malakor, Blood Overlord` (1800 HP, Velocidade 100, Escala 2.0x, textura oficial `blood_monster`).
+      - **Ato 2 (Lair of the Leviathan):** `Gorgoroth, Leviathan of Blood` (3600 HP, Velocidade 110, Escala 2.0x, textura oficial `blood_monster`).
+      - **Ato 3 (The Crimson Peaks):** `Ignis Bloodreaper, Apex of Doom` (6500 HP, Velocidade 125, Escala 2.0x, textura oficial `blood_monster`).
+    - **Comportamento e Barra de Vida:**
+      - Barra de vida de chefe alargada (`barW = 70`) em vermelho escarlate (`#ef4444`) com nome exibido em destaque e congelamento de frame de morte no chão ao ser derrotado.
 
 
+44. **Nitidez e Recorte das Animações Idle das 4 Classes de Heróis:**
+    - **Restauração Nativa 1:1 das Spritesheets Idle (`public/textures/hero/*_Idle.png`):**
+      - As animações `Idle` das 4 classes (`warrior_Idle.png`, `mage_Idle.png`, `hunter_Idle.png`, `rogue_Idle.png`) foram restauradas diretamente para suas matrizes nativas pixel art de 600x100 (6 quadros de 100x100), removendo artefatos de interpolação.
+    - **Renderização Pixel-Perfect e Desativação de Suavização no Canvas:**
+      - Adicionada a instrução explícita `this.ctx.imageSmoothingEnabled = false` no pipeline de renderização do mundo logo após o transform da câmera no [GameEngine.ts](file:///c:/Users/igorm/OneDrive/Documents/GitHub/MyriadTalesWeb/src/GameEngine.ts).
+      - Aplicado alinhamento inteiro (`pixel snapping`) na posição de câmera (`Math.round(this.player.x)` e `Math.round(this.player.y)`), eliminando o desfoque de subpixel do navegador durante estados de repouso ou aproximação com zoom alto (até 500%).
+    - **Zoom e Escala de Fonte Padrão:**
+      - Zoom de câmera inicial configurado para `5.0` (500%).
+      - Escala global de fontes ajustada para `1.2` (120%) por padrão, garantindo excelente legibilidade em toda a interface.
 
-
-
-
+45. **Janela de Configurações e Laboratório de Testes (Settings & Test Lab Modal):**
+    - **Abertura e Integração:**
+      - Vinculada ao botão `CFG` na extremidade direita da barra superior de navegação (`x: canvas.width - 66, y: 16`), bem como fechamento via tecla `Escape` ou clique fora/no botão [X].
+      - Renderizada como modal flutuante centralizado (`560x680px`) com textura e moldura 9-slice ornamentada (`mainPanel9-Slice`).
+    - **Funcionalidades e Controles de Teste Integrados:**
+      1. **Áudio & SFX:** Botão para ativar/desativar mudo dos efeitos sonoros (`SOUND: ON` / `SOUND: MUTED`).
+      2. **Zoom da Câmera:** Controles finos de `-` (passo 0.25x), `+` (passo 0.25x) e `RESET (500%)`, com indicador em tempo real da porcentagem.
+      3. **Escala de Fonte:** Controles de `-` (passo 0.1x), `+` (passo 0.1x) e `RESET (120%)`.
+      4. **Escala do Cursor:** Controles de `-` (passo 0.25x), `+` (passo 0.25x) e `RESET (100%)`.
+      5. **Test Lab & Cheats:** Ações rápidas de depuração: `+1000 GOLD`, `LEVEL UP (+1)`, `FULL HEAL` e `RESET CHARACTER (LVL 1 & TREE)`.

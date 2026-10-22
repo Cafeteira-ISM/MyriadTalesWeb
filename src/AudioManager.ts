@@ -6,6 +6,7 @@ export class AudioManager {
   private ctx: AudioContext | null = null;
   private buffers: Map<string, AudioBuffer> = new Map();
   private soundVolume: number = 0.15; // Reduced to 15% volume (half of 30%)
+  public isMuted: boolean = false;
 
   private soundAliases: Record<string, string[]> = {
     'slash': ['slash.wav'],
@@ -99,6 +100,7 @@ export class AudioManager {
   }
 
   public play(name: string, volumeScale: number = 1.0, pitchVariation: number = 0.0): void {
+    if (this.isMuted) return;
     if (!this.ctx) return;
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
@@ -142,6 +144,11 @@ export class AudioManager {
 
   public setVolume(volume: number): void {
     this.soundVolume = Math.max(0.0, Math.min(1.0, volume));
+  }
+
+  public toggleMute(): boolean {
+    this.isMuted = !this.isMuted;
+    return this.isMuted;
   }
 }
 

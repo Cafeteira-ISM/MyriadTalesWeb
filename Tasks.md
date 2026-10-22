@@ -14,15 +14,24 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
 ---
 
 ### [TASK-02] NPCs e Interações no Hub da Cidade (Towns)
-- [ ] Spawnar entidades de NPCs na área segura das cidades (`act1_stage1`, `act2_stage1`, `act3_stage1`).
+- [x] **Spawn Condicional de NPCs por Ato (`act1_stage1`, `act2_stage1`, `act3_stage1`):**
+  - **Ato 1 (Oakhaven Town):** `Guardian` e `Shopkeeper`.
+  - **Ato 2 (Port of Shadows):** `Guardian`, `Shopkeeper` e `Blacksmith` (Forja).
+  - **Ato 3 (Iron Bastion):** `Guardian`, `Shopkeeper` e `Captain` (Mercenários / Pets).
+- [x] **Renderização Integrada no Y-Sorting:** NPCs renderizados com ordenação por profundidade Y no motor, badge de nome dourado e subtítulo de função.
 - [ ] Todas as interações com NPCs abrem automaticamente a aba de inventário do jogador (lateral direita) e suas respectivas funções/interfaces são exibidas no centro da tela (inicialmente apenas o Ferreiro e o Mercador).
+- [x] **Sprites Oficiais dos NPCs (Pixel Art 32x32):** Desenhados e salvos em `public/textures/npcs/` com pré-carregamento no `GameEngine.ts`:
+  - `blacksmith.png` (32x32): Blacksmith.
+  - `shopkeeper.png` (32x32): Shopkeeper.
+  - `guardian.png` (32x32): Guardian.
+  - `captain.png` (32x32): Captain (Capitão dos Mercenários).
 - [ ] **UI de Diálogo e Retratos:** Utilizar os assets prontos e pré-carregados:
   - `dialog_box_small.png` (112x48) e `dialog_box_medium.png` (224x96) para balões e caixas de conversa/interação.
   - `dialog_retrat.png` (48x48) como moldura para o retrato/avatar dos NPCs.
 - [ ] **Ferreiro / Forja (Blacksmith):** Modal central para melhorias de equipamentos, refino e fusão/corrupção de itens (*Taint Forge*).
 - [ ] **Mercador (Shopkeeper):** Sistema de compra e venda de itens por Gold (equipamentos e consumíveis de vida/mana).
-- [ ] **Capitão dos Mercenários (Ajudantes / Pets):** NPC no hub da cidade responsável por apresentar, recrutar e gerenciar o ajudante ativo do jogador por Gold (ver `[TASK-09]`).
-- [ ] **Mestre de Habilidades / Guardião:** Diálogos, lore e objetivos de progressão.
+- [ ] **Captain (Ajudantes / Pets):** NPC no hub da cidade responsável por apresentar, recrutar e gerenciar o ajudante ativo do jogador por Gold (ver `[TASK-09]`).
+- [ ] **Guardian:** Diálogos, lore e objetivos de progressão.
 
 ---
 
