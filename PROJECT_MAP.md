@@ -497,13 +497,19 @@
       - Zoom de câmera inicial configurado para `5.0` (500%).
       - Escala global de fontes ajustada para `1.2` (120%) por padrão, garantindo excelente legibilidade em toda a interface.
 
-45. **Janela de Configurações e Laboratório de Testes (Settings & Test Lab Modal):**
-    - **Abertura e Integração:**
-      - Vinculada ao botão `CFG` na extremidade direita da barra superior de navegação (`x: canvas.width - 66, y: 16`), bem como fechamento via tecla `Escape` ou clique fora/no botão [X].
-      - Renderizada como modal flutuante centralizado (`560x680px`) com textura e moldura 9-slice ornamentada (`mainPanel9-Slice`).
-    - **Funcionalidades e Controles de Teste Integrados:**
-      1. **Áudio & SFX:** Botão para ativar/desativar mudo dos efeitos sonoros (`SOUND: ON` / `SOUND: MUTED`).
-      2. **Zoom da Câmera:** Controles finos de `-` (passo 0.25x), `+` (passo 0.25x) e `RESET (500%)`, com indicador em tempo real da porcentagem.
-      3. **Escala de Fonte:** Controles de `-` (passo 0.1x), `+` (passo 0.1x) e `RESET (120%)`.
-      4. **Escala do Cursor:** Controles de `-` (passo 0.25x), `+` (passo 0.25x) e `RESET (100%)`.
-      5. **Test Lab & Cheats:** Ações rápidas de depuração: `+1000 GOLD`, `LEVEL UP (+1)`, `FULL HEAL` e `RESET CHARACTER (LVL 1 & TREE)`.
+45. **Tela de Configurações e Laboratório de Testes (Settings & Test Lab Dedicated View):**
+    - **Visualização Exclusiva e Limpeza da Gameplay:**
+      - Acessível pelo botão `CFG` na barra superior ou alternável com `Escape`. A tela principal de combate/cidade fica oculta, exibindo unicamente o cabeçalho superior e uma única janela unificada esticada (`width: canvas.width - 48px`, `height: canvas.height - 94px`) com moldura 9-slice rúnica ocupando todo o enquadramento até próximo às bordas.
+      - Todos os botões laterais de debug (seleção de classes, zoom e escalas) foram permanentemente removidos da tela de jogo.
+    - **Navegação Superior por 3 Abas (`GRAPHICS`, `AUDIO`, `DEVTOOLS`):**
+      - **Aba GRAPHICS:**
+        - Títulos padronizados em amarelo ouro (`#fef08a`) e sem prefixos numéricos (`CAMERA ZOOM`, `FONT SCALE`, `CURSOR SCALE`).
+        1. **CAMERA ZOOM:** Controles `-`, `+` e botão compacto `RESET` (restaura 500%) com leitura em tempo real da porcentagem.
+        2. **FONT SCALE:** Controles `-`, `+` e botão compacto `RESET` (restaura 120%) da fonte CozetteVector.
+        3. **CURSOR SCALE:** Controles `-`, `+` e botão compacto `RESET` (restaura 100%) do cursor triangular.
+      - **Aba AUDIO:**
+        - Títulos padronizados em amarelo ouro (`#fef08a`):
+        1. **MASTER AUDIO:** Botão de switch global (`ON` / `OFF`) para controle de som geral.
+        2. **SOUND EFFECTS:** Botão de switch específico (`ON` / `OFF`) para efeitos de magias, ataques e impactos de combate.
+      - **Aba DEVTOOLS:**
+        1. **Switch Hero Class:** 4 botões compactos na lateral direita (`WARRIOR`, `MAGE`, `HUNTER`, `ROGUE`) com indicador `ACTIVE` em verde para alternância de classe em tempo de execução.

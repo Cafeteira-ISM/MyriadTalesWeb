@@ -6,7 +6,8 @@ export class AudioManager {
   private ctx: AudioContext | null = null;
   private buffers: Map<string, AudioBuffer> = new Map();
   private soundVolume: number = 0.15; // Reduced to 15% volume (half of 30%)
-  public isMuted: boolean = false;
+  public isMuted: boolean = false; // Master Mute
+  public isEffectsMuted: boolean = false; // Effects Mute (spells, attacks, combat)
 
   private soundAliases: Record<string, string[]> = {
     'slash': ['slash.wav'],
@@ -101,6 +102,16 @@ export class AudioManager {
 
   public play(name: string, volumeScale: number = 1.0, pitchVariation: number = 0.0): void {
     if (this.isMuted) return;
+
+    // Combat sound effects (spells, attacks, hits, hurts, deaths)
+    const combatEffects = [
+      'slash', 'hit', 'blunt_hit', 'crit_hit', 'fireball',
+      'arrow_shot', 'monster_hurt', 'monster_death', 'player_hurt'
+    ];
+    if (this.isEffectsMuted && combatEffects.includes(name)) {
+      return;
+    }
+
     if (!this.ctx) return;
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
@@ -149,6 +160,11 @@ export class AudioManager {
   public toggleMute(): boolean {
     this.isMuted = !this.isMuted;
     return this.isMuted;
+  }
+
+  public toggleEffectsMute(): boolean {
+    this.isEffectsMuted = !this.isEffectsMuted;
+    return this.isEffectsMuted;
   }
 }
 

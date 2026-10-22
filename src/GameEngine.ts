@@ -86,9 +86,9 @@ export class GameEngine {
   public ornateSheet: HTMLImageElement | null = null;
 
   // Active Screen state
-  public activeView: 'game' | 'tree' | 'inventory' | 'ascendancy' | 'map' = 'game';
+  public activeView: 'game' | 'tree' | 'inventory' | 'ascendancy' | 'map' | 'settings' = 'game';
+  public settingsTab: 'graphics' | 'audio' | 'devtools' = 'graphics';
   public vitalsTab: 'overview' | 'offense' | 'defense' = 'overview';
-  public isSettingsOpen: boolean = false;
 
   // Gameplay World Camera Zoom (Only affects gameplay arena, UI stays 1:1)
   public cameraZoom: number = 5.0;
@@ -1138,12 +1138,7 @@ export class GameEngine {
         audio.play('ui_click', 0.6);
       }
       if (e.code === 'Escape') {
-        if (this.isSettingsOpen) {
-          this.isSettingsOpen = false;
-          audio.play('ui_click', 0.6);
-        } else {
-          this.activeView = 'game';
-        }
+        this.activeView = 'game';
       }
     });
 
@@ -1186,13 +1181,6 @@ export class GameEngine {
         this.contextMenu = null;
       }
 
-      // If Settings Modal is open, handle its clicks exclusively
-      if (this.isSettingsOpen) {
-        if (this.handleSettingsClick(this.mouseX, this.mouseY)) {
-          return;
-        }
-      }
-
       // Check Top Header Navigation Tabs and Settings Button
       if (this.mouseY >= 14 && this.mouseY <= 56) {
         // Settings Button (at far right of top bar: canvas.width - 38 - 28)
@@ -1201,14 +1189,14 @@ export class GameEngine {
         const cfgY = 16;
         if (this.mouseX >= cfgX && this.mouseX <= cfgX + cfgSize && this.mouseY >= cfgY && this.mouseY <= cfgY + cfgSize) {
           audio.play('ui_click', 0.6);
-          this.isSettingsOpen = !this.isSettingsOpen;
+          this.activeView = this.activeView === 'settings' ? 'game' : 'settings';
           return;
         }
 
         const midX = Math.floor(this.canvas.width / 2);
         const tabW = 150;
         const tabGap = 16;
-        if (this.activeView === 'inventory' || this.activeView === 'tree' || this.activeView === 'ascendancy') {
+        if (this.activeView === 'inventory' || this.activeView === 'tree' || this.activeView === 'ascendancy' || this.activeView === 'settings') {
           if (this.mouseX >= midX - 75 && this.mouseX <= midX + 75) {
             audio.play('ui_click', 0.6);
             this.activeView = 'game';
@@ -1251,92 +1239,9 @@ export class GameEngine {
         }
       }
 
-      // Check clicks on Vertical Class Selector Buttons in gameplay view
-      if (this.activeView === 'game') {
-        const classBtnW = 160;
-        const classBtnH = 36;
-        const classBtnGap = 8;
-        const classBtnStartX = this.canvas.width - classBtnW - 16;
-        const classBtnStartY = 68;
-
-        for (let c = 0; c < this.characterClasses.length; c++) {
-          const by = classBtnStartY + c * (classBtnH + classBtnGap);
-          if (this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + classBtnW && this.mouseY >= by && this.mouseY <= by + classBtnH) {
-            audio.play('ui_click', 0.6);
-            this.selectedClassIndex = c;
-            this.recalculateStats();
-            return;
-          }
-        }
-
-        // Check clicks on Zoom Buttons (+ and -) below class buttons
-        const zoomBtnStartY = classBtnStartY + this.characterClasses.length * (classBtnH + classBtnGap) + 8;
-        const zoomBtnW = 160;
-        const zoomBtnH = 34;
-        const zoomBtnGap = 6;
-
-        // Click + ZOOM IN
-        if (this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + zoomBtnW && this.mouseY >= zoomBtnStartY && this.mouseY <= zoomBtnStartY + zoomBtnH) {
-          audio.play('ui_click', 0.6);
-          this.cameraZoom = Math.min(this.maxCameraZoom, parseFloat((this.cameraZoom + 0.1).toFixed(2)));
-          return;
-        }
-
-        // Click - ZOOM OUT
-        const minusY = zoomBtnStartY + zoomBtnH + zoomBtnGap;
-        if (this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + zoomBtnW && this.mouseY >= minusY && this.mouseY <= minusY + zoomBtnH) {
-          audio.play('ui_click', 0.6);
-          this.cameraZoom = Math.max(this.minCameraZoom, parseFloat((this.cameraZoom - 0.1).toFixed(2)));
-          return;
-        }
-
-        // Click RESET (Level 1 reset button below zoom out)
-        const resetY = minusY + zoomBtnH + zoomBtnGap;
-        if (this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + zoomBtnW && this.mouseY >= resetY && this.mouseY <= resetY + zoomBtnH) {
-          audio.play('ui_click', 0.6);
-          this.resetCharacter();
-          return;
-        }
-
-        // Click Font Scale Buttons (+ FONT and - FONT side-by-side below RESET)
-        const fontBtnStartY = resetY + zoomBtnH + zoomBtnGap;
-        const fontBtnW = Math.floor((zoomBtnW - zoomBtnGap) / 2); // 77px each
-        const fontBtnH = 32;
-
-        // Click + FONT
-        if (this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + fontBtnW && this.mouseY >= fontBtnStartY && this.mouseY <= fontBtnStartY + fontBtnH) {
-          audio.play('ui_click', 0.6);
-          this.fontScale = Math.min(this.maxFontScale, parseFloat((this.fontScale + 0.1).toFixed(2)));
-          return;
-        }
-
-        // Click - FONT
-        const minusFontX = classBtnStartX + fontBtnW + zoomBtnGap;
-        if (this.mouseX >= minusFontX && this.mouseX <= minusFontX + fontBtnW && this.mouseY >= fontBtnStartY && this.mouseY <= fontBtnStartY + fontBtnH) {
-          audio.play('ui_click', 0.6);
-          this.fontScale = Math.max(this.minFontScale, parseFloat((this.fontScale - 0.1).toFixed(2)));
-          return;
-        }
-
-        // Click Cursor Scale Buttons (+ CURSOR and - CURSOR side-by-side below FONT badge)
-        const cursorBtnStartY = fontBtnStartY + fontBtnH + 20;
-        const cursorBtnW = Math.floor((zoomBtnW - zoomBtnGap) / 2);
-        const cursorBtnH = 32;
-
-        // Click + CURSOR
-        if (this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + cursorBtnW && this.mouseY >= cursorBtnStartY && this.mouseY <= cursorBtnStartY + cursorBtnH) {
-          audio.play('ui_click', 0.6);
-          this.cursorScale = Math.min(this.maxCursorScale, parseFloat((this.cursorScale + 0.25).toFixed(2)));
-          this.updateCursor();
-          return;
-        }
-
-        // Click - CURSOR
-        const minusCursorX = classBtnStartX + cursorBtnW + zoomBtnGap;
-        if (this.mouseX >= minusCursorX && this.mouseX <= minusCursorX + cursorBtnW && this.mouseY >= cursorBtnStartY && this.mouseY <= cursorBtnStartY + cursorBtnH) {
-          audio.play('ui_click', 0.6);
-          this.cursorScale = Math.max(this.minCursorScale, parseFloat((this.cursorScale - 0.25).toFixed(2)));
-          this.updateCursor();
+      // Check clicks when inside Settings screen view
+      if (this.activeView === 'settings') {
+        if (this.handleSettingsClick(this.mouseX, this.mouseY)) {
           return;
         }
       }
@@ -1428,10 +1333,9 @@ export class GameEngine {
           // Verify that click was strictly on the arena floor (not over HUD, top bar, class buttons or bottom bars)
           const isOverTopBar = this.mouseY <= 68;
           const isOverBottomBar = this.mouseY >= this.canvas.height - 90;
-          const isOverRightUI = this.mouseX >= this.canvas.width - 180 && this.mouseY <= 620;
           const isOverVitalsMini = this.mouseX <= 360 && this.mouseY <= 190;
 
-          if (isOverTopBar || isOverBottomBar || isOverRightUI || isOverVitalsMini) {
+          if (isOverTopBar || isOverBottomBar || isOverVitalsMini) {
             return;
           }
 
@@ -2430,6 +2334,13 @@ export class GameEngine {
       return;
     }
 
+    if (this.activeView === 'settings') {
+      this.drawSettingsScreen();
+      this.drawHUD();
+      if (this.isLoadingScreen) this.drawLoadingScreen();
+      return;
+    }
+
     // -------------------------------------------------------------
     // GAMEPLAY WORLD RENDERING (Camera Anchored Directly to Player)
     // -------------------------------------------------------------
@@ -2742,28 +2653,24 @@ export class GameEngine {
     const isCfgHover = this.mouseX >= cfgX && this.mouseX <= cfgX + cfgSize && this.mouseY >= cfgY && this.mouseY <= cfgY + cfgSize;
     const isCfgPress = isCfgHover && this.isMouseDown;
 
-    this.draw9Slice(isCfgPress ? 'buttonPressed9-Slice' : (isCfgHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice'), cfgX, cfgY, cfgSize, cfgSize);
+    const isCfgSelected = this.activeView === 'settings';
+    this.draw9Slice(isCfgPress ? 'buttonPressed9-Slice' : (isCfgHover || isCfgSelected ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice'), cfgX, cfgY, cfgSize, cfgSize);
 
     // Inner socket aesthetic (matching skill slots)
-    this.ctx.fillStyle = 'rgba(15, 23, 42, 0.6)';
+    this.ctx.fillStyle = isCfgSelected ? 'rgba(56, 189, 248, 0.25)' : 'rgba(15, 23, 42, 0.6)';
     this.ctx.fillRect(cfgX + 4, cfgY + 4, cfgSize - 8, cfgSize - 8);
 
     // Settings Icon (Sprite sheet: 32x64 with 32x32 frames - top: normal, bottom: hover)
     const cfgTex = this.textures.get('icon_settings');
     if (cfgTex) {
-      const srcY = isCfgHover ? 32 : 0;
+      const srcY = (isCfgHover || isCfgSelected) ? 32 : 0;
       this.ctx.drawImage(cfgTex, 0, srcY, 32, 32, cfgX + 7, cfgY + 7, cfgSize - 14, cfgSize - 14);
     } else {
-      this.ctx.fillStyle = '#fef08a';
+      this.ctx.fillStyle = isCfgSelected ? '#38bdf8' : '#fef08a';
       this.ctx.font = this.getFont(7);
       this.ctx.textAlign = 'center';
       this.ctx.fillText('CFG', cfgX + cfgSize / 2, cfgY + cfgSize / 2 + 3);
       this.ctx.textAlign = 'left';
-    }
-
-    // Draw Settings Modal overlay on top of HUD if active
-    if (this.isSettingsOpen) {
-      this.drawSettingsModal();
     }
 
     // 2. Character Vitals Mini-Bar (Top-Left underneath header during combat)
@@ -2856,120 +2763,6 @@ export class GameEngine {
         ? `${curClass.name.toUpperCase()} • ${activeAscNames}`
         : curClass.name.toUpperCase();
       this.ctx.fillText(classDisplayText, vPanelX + vPanelW / 2, vPanelY + 94);
-      this.ctx.textAlign = 'left';
-
-      // 3. Vertical Class Selector Buttons (Moved to the right side of the screen)
-      const classBtnW = 160;
-      const classBtnH = 36;
-      const classBtnGap = 8;
-      const classBtnStartX = this.canvas.width - classBtnW - 16;
-      const classBtnStartY = 68;
-
-      for (let c = 0; c < this.characterClasses.length; c++) {
-        const cls = this.characterClasses[c];
-        const by = classBtnStartY + c * (classBtnH + classBtnGap);
-        const isHover = this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + classBtnW && this.mouseY >= by && this.mouseY <= by + classBtnH;
-        const isSelected = this.selectedClassIndex === c;
-
-        const slice = isSelected ? 'buttonPressed9-Slice' : (isHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice');
-        this.draw9Slice(slice, classBtnStartX, by, classBtnW, classBtnH);
-
-        this.ctx.fillStyle = isSelected ? '#fef08a' : (isHover ? '#ffffff' : '#cbd5e1');
-        this.ctx.font = this.getFont(9);
-        this.ctx.textAlign = 'center';
-        this.ctx.fillText(cls.name.toUpperCase(), classBtnStartX + classBtnW / 2, by + 23);
-        this.ctx.textAlign = 'left';
-      }
-
-      // 4. Zoom Buttons (+ and -) stacked vertically below Class Selector Buttons
-      const zoomBtnStartY = classBtnStartY + this.characterClasses.length * (classBtnH + classBtnGap) + 8;
-      const zoomBtnW = 160;
-      const zoomBtnH = 34;
-      const zoomBtnGap = 6;
-
-      // Button: Zoom In (+)
-      const plusHover = this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + zoomBtnW && this.mouseY >= zoomBtnStartY && this.mouseY <= zoomBtnStartY + zoomBtnH;
-      this.draw9Slice(plusHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', classBtnStartX, zoomBtnStartY, zoomBtnW, zoomBtnH);
-      this.ctx.fillStyle = plusHover ? '#ffffff' : '#cbd5e1';
-      this.ctx.font = this.getFont(10);
-      this.ctx.textAlign = 'center';
-      this.ctx.fillText('+ ZOOM IN', classBtnStartX + zoomBtnW / 2, zoomBtnStartY + 22);
-
-      // Button: Zoom Out (-)
-      const minusY = zoomBtnStartY + zoomBtnH + zoomBtnGap;
-      const minusHover = this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + zoomBtnW && this.mouseY >= minusY && this.mouseY <= minusY + zoomBtnH;
-      this.draw9Slice(minusHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', classBtnStartX, minusY, zoomBtnW, zoomBtnH);
-      this.ctx.fillStyle = minusHover ? '#ffffff' : '#cbd5e1';
-      this.ctx.font = this.getFont(10);
-      this.ctx.fillText('- ZOOM OUT', classBtnStartX + zoomBtnW / 2, minusY + 22);
-
-      // Button: RESET Character (Level 1 reset)
-      const resetY = minusY + zoomBtnH + zoomBtnGap;
-      const resetHover = this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + zoomBtnW && this.mouseY >= resetY && this.mouseY <= resetY + zoomBtnH;
-      this.draw9Slice(resetHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', classBtnStartX, resetY, zoomBtnW, zoomBtnH);
-      this.ctx.fillStyle = resetHover ? '#ffffff' : '#f87171';
-      this.ctx.font = this.getFont(10);
-      this.ctx.textAlign = 'center';
-      this.ctx.fillText('RESET', classBtnStartX + zoomBtnW / 2, resetY + 22);
-
-      // Current Zoom indicator badge
-      this.ctx.fillStyle = '#94a3b8';
-      this.ctx.font = this.getFont(7);
-      this.ctx.fillText(`ZOOM: ${(this.cameraZoom * 100).toFixed(0)}%`, classBtnStartX + zoomBtnW / 2, resetY + zoomBtnH + 14);
-      this.ctx.textAlign = 'left';
-
-      // Font Scale Buttons (+ FONT and - FONT side-by-side below RESET badge)
-      const fontBtnStartY = resetY + zoomBtnH + 20;
-      const fontBtnW = Math.floor((zoomBtnW - zoomBtnGap) / 2); // 77px each
-      const fontBtnH = 32;
-
-      // Button: + FONT
-      const fontPlusHover = this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + fontBtnW && this.mouseY >= fontBtnStartY && this.mouseY <= fontBtnStartY + fontBtnH;
-      this.draw9Slice(fontPlusHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', classBtnStartX, fontBtnStartY, fontBtnW, fontBtnH);
-      this.ctx.fillStyle = fontPlusHover ? '#ffffff' : '#cbd5e1';
-      this.ctx.font = this.getFont(8);
-      this.ctx.textAlign = 'center';
-      this.ctx.fillText('+ FONT', classBtnStartX + fontBtnW / 2, fontBtnStartY + 20);
-
-      // Button: - FONT
-      const minusFontX = classBtnStartX + fontBtnW + zoomBtnGap;
-      const fontMinusHover = this.mouseX >= minusFontX && this.mouseX <= minusFontX + fontBtnW && this.mouseY >= fontBtnStartY && this.mouseY <= fontBtnStartY + fontBtnH;
-      this.draw9Slice(fontMinusHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', minusFontX, fontBtnStartY, fontBtnW, fontBtnH);
-      this.ctx.fillStyle = fontMinusHover ? '#ffffff' : '#cbd5e1';
-      this.ctx.font = this.getFont(8);
-      this.ctx.fillText('- FONT', minusFontX + fontBtnW / 2, fontBtnStartY + 20);
-
-      // Current Font Scale indicator badge
-      this.ctx.fillStyle = '#94a3b8';
-      this.ctx.font = this.getFont(7);
-      this.ctx.fillText(`FONT: ${(this.fontScale * 100).toFixed(0)}%`, classBtnStartX + zoomBtnW / 2, fontBtnStartY + fontBtnH + 14);
-      this.ctx.textAlign = 'left';
-
-      // Cursor Scale Buttons (+ CURSOR and - CURSOR side-by-side below FONT badge)
-      const cursorBtnStartY = fontBtnStartY + fontBtnH + 20;
-      const cursorBtnW = Math.floor((zoomBtnW - zoomBtnGap) / 2);
-      const cursorBtnH = 32;
-
-      // Button: + CURSOR
-      const cursorPlusHover = this.mouseX >= classBtnStartX && this.mouseX <= classBtnStartX + cursorBtnW && this.mouseY >= cursorBtnStartY && this.mouseY <= cursorBtnStartY + cursorBtnH;
-      this.draw9Slice(cursorPlusHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', classBtnStartX, cursorBtnStartY, cursorBtnW, cursorBtnH);
-      this.ctx.fillStyle = cursorPlusHover ? '#ffffff' : '#cbd5e1';
-      this.ctx.font = this.getFont(7);
-      this.ctx.textAlign = 'center';
-      this.ctx.fillText('+ CURSOR', classBtnStartX + cursorBtnW / 2, cursorBtnStartY + 20);
-
-      // Button: - CURSOR
-      const minusCursorX = classBtnStartX + cursorBtnW + zoomBtnGap;
-      const cursorMinusHover = this.mouseX >= minusCursorX && this.mouseX <= minusCursorX + cursorBtnW && this.mouseY >= cursorBtnStartY && this.mouseY <= cursorBtnStartY + cursorBtnH;
-      this.draw9Slice(cursorMinusHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', minusCursorX, cursorBtnStartY, cursorBtnW, cursorBtnH);
-      this.ctx.fillStyle = cursorMinusHover ? '#ffffff' : '#cbd5e1';
-      this.ctx.font = this.getFont(7);
-      this.ctx.fillText('- CURSOR', minusCursorX + cursorBtnW / 2, cursorBtnStartY + 20);
-
-      // Current Cursor Scale indicator badge
-      this.ctx.fillStyle = '#94a3b8';
-      this.ctx.font = this.getFont(7);
-      this.ctx.fillText(`CURSOR: ${(this.cursorScale * 100).toFixed(0)}%`, classBtnStartX + zoomBtnW / 2, cursorBtnStartY + cursorBtnH + 14);
       this.ctx.textAlign = 'left';
 
       // 5. Bottom Functional Hotbar (Only in Combat View)
@@ -3714,398 +3507,411 @@ export class GameEngine {
   }
 
   // -------------------------------------------------------------
-  // SETTINGS & DEBUG TEST MODAL
+  // SETTINGS & TEST LAB DEDICATED SCREEN (TABBED UNIFIED WINDOW)
   // -------------------------------------------------------------
   public handleSettingsClick(x: number, y: number): boolean {
-    const modalW = 560;
-    const modalH = 680;
-    const modalX = Math.floor((this.canvas.width - modalW) / 2);
-    const modalY = Math.floor((this.canvas.height - modalH) / 2);
+    const startY = 70;
+    const modalX = 24;
+    const modalW = this.canvas.width - 48;
+    const modalH = this.canvas.height - startY - 24;
 
-    // If click is outside modal, close it
-    if (x < modalX || x > modalX + modalW || y < modalY || y > modalY + modalH) {
-      audio.play('ui_click', 0.6);
-      this.isSettingsOpen = false;
-      return true;
+    const padX = 48;
+    const contentW = modalW - padX * 2;
+    const rightColW = Math.min(360, Math.floor(contentW * 0.35));
+    const rightColX = modalX + modalW - padX - rightColW;
+
+    // --- TAB BUTTON CLICKS (GRAPHICS / AUDIO / DEVTOOLS) ---
+    const tabs: { id: 'graphics' | 'audio' | 'devtools'; label: string }[] = [
+      { id: 'graphics', label: 'GRAPHICS' },
+      { id: 'audio', label: 'AUDIO' },
+      { id: 'devtools', label: 'DEVTOOLS' }
+    ];
+    const tabW = 160;
+    const tabH = 36;
+    const tabGap = 16;
+    const totalTabsW = tabs.length * tabW + (tabs.length - 1) * tabGap;
+    const tabsStartX = modalX + Math.floor((modalW - totalTabsW) / 2);
+    const tabsY = startY + 20;
+
+    for (let i = 0; i < tabs.length; i++) {
+      const tx = tabsStartX + i * (tabW + tabGap);
+      if (x >= tx && x <= tx + tabW && y >= tabsY && y <= tabsY + tabH) {
+        audio.play('ui_click', 0.6);
+        this.settingsTab = tabs[i].id;
+        return true;
+      }
     }
 
-    // Close button [X] at top-right
-    const closeBtnSize = 28;
-    const closeBtnX = modalX + modalW - closeBtnSize - 16;
-    const closeBtnY = modalY + 16;
-    if (x >= closeBtnX && x <= closeBtnX + closeBtnSize && y >= closeBtnY && y <= closeBtnY + closeBtnSize) {
-      audio.play('ui_click', 0.6);
-      this.isSettingsOpen = false;
-      return true;
+    let curY = startY + 84;
+
+    // --- GRAPHICS TAB CONTENT ---
+    if (this.settingsTab === 'graphics') {
+      const btnW = 50;
+      const btnH = 32;
+
+      // 1. Camera Zoom (- / + / RESET)
+      const zoomRowY = curY + 22;
+      if (x >= modalX + padX && x <= modalX + padX + btnW && y >= zoomRowY && y <= zoomRowY + btnH) {
+        audio.play('ui_click', 0.6);
+        this.cameraZoom = Math.max(this.minCameraZoom, parseFloat((this.cameraZoom - 0.25).toFixed(2)));
+        return true;
+      }
+      const plusZoomX = modalX + padX + btnW + 10;
+      if (x >= plusZoomX && x <= plusZoomX + btnW && y >= zoomRowY && y <= zoomRowY + btnH) {
+        audio.play('ui_click', 0.6);
+        this.cameraZoom = Math.min(this.maxCameraZoom, parseFloat((this.cameraZoom + 0.25).toFixed(2)));
+        return true;
+      }
+      const resetZoomX = plusZoomX + btnW + 10;
+      const resetBtnW = 80;
+      if (x >= resetZoomX && x <= resetZoomX + resetBtnW && y >= zoomRowY && y <= zoomRowY + btnH) {
+        audio.play('ui_click', 0.6);
+        this.cameraZoom = 5.0;
+        return true;
+      }
+
+      curY += 76;
+
+      // 2. Font Scale (- / + / RESET)
+      const fontRowY = curY + 22;
+      if (x >= modalX + padX && x <= modalX + padX + btnW && y >= fontRowY && y <= fontRowY + btnH) {
+        audio.play('ui_click', 0.6);
+        this.fontScale = Math.max(this.minFontScale, parseFloat((this.fontScale - 0.1).toFixed(2)));
+        return true;
+      }
+      const plusFontX = modalX + padX + btnW + 10;
+      if (x >= plusFontX && x <= plusFontX + btnW && y >= fontRowY && y <= fontRowY + btnH) {
+        audio.play('ui_click', 0.6);
+        this.fontScale = Math.min(this.maxFontScale, parseFloat((this.fontScale + 0.1).toFixed(2)));
+        return true;
+      }
+      const resetFontX = plusFontX + btnW + 10;
+      const resetFontBtnW = 80;
+      if (x >= resetFontX && x <= resetFontX + resetFontBtnW && y >= fontRowY && y <= fontRowY + btnH) {
+        audio.play('ui_click', 0.6);
+        this.fontScale = 1.2;
+        return true;
+      }
+
+      curY += 76;
+
+      // 3. Cursor Scale (- / + / RESET)
+      const cursorRowY = curY + 22;
+      if (x >= modalX + padX && x <= modalX + padX + btnW && y >= cursorRowY && y <= cursorRowY + btnH) {
+        audio.play('ui_click', 0.6);
+        this.cursorScale = Math.max(this.minCursorScale, parseFloat((this.cursorScale - 0.25).toFixed(2)));
+        this.updateCursor();
+        return true;
+      }
+      const plusCursorX = modalX + padX + btnW + 10;
+      if (x >= plusCursorX && x <= plusCursorX + btnW && y >= cursorRowY && y <= cursorRowY + btnH) {
+        audio.play('ui_click', 0.6);
+        this.cursorScale = Math.min(this.maxCursorScale, parseFloat((this.cursorScale + 0.25).toFixed(2)));
+        this.updateCursor();
+        return true;
+      }
+      const resetCursorX = plusCursorX + btnW + 10;
+      const resetCursorBtnW = 80;
+      if (x >= resetCursorX && x <= resetCursorX + resetCursorBtnW && y >= cursorRowY && y <= cursorRowY + btnH) {
+        audio.play('ui_click', 0.6);
+        this.cursorScale = 1.0;
+        this.updateCursor();
+        return true;
+      }
     }
 
-    // Inner content area calculations
-    const contentX = modalX + 28;
-    const contentW = modalW - 56;
-    let curY = modalY + 70;
+    // --- AUDIO TAB CONTENT ---
+    if (this.settingsTab === 'audio') {
+      const audioBtnW = 120;
+      const audioBtnH = 34;
 
-    // 1. Audio Section (Mute / Sound Toggle)
-    const audioBtnW = 140;
-    const audioBtnH = 32;
-    const audioBtnY = curY + 22;
-    if (x >= contentX && x <= contentX + audioBtnW && y >= audioBtnY && y <= audioBtnY + audioBtnH) {
-      audio.play('ui_click', 0.6);
-      audio.toggleMute();
-      return true;
+      // 1. Master Audio Toggle
+      const masterBtnY = curY + 22;
+      if (x >= modalX + padX && x <= modalX + padX + audioBtnW && y >= masterBtnY && y <= masterBtnY + audioBtnH) {
+        audio.play('ui_click', 0.6);
+        audio.toggleMute();
+        return true;
+      }
+
+      // 2. Sound Effects Toggle (Spells and Attacks)
+      const effectsSectionY = curY + 76;
+      const effectsBtnY = effectsSectionY + 22;
+      if (x >= modalX + padX && x <= modalX + padX + audioBtnW && y >= effectsBtnY && y <= effectsBtnY + audioBtnH) {
+        audio.play('ui_click', 0.6);
+        audio.toggleEffectsMute();
+        return true;
+      }
     }
 
-    curY += 76; // Skip Audio Section
+    // --- DEVTOOLS TAB CONTENT ---
+    if (this.settingsTab === 'devtools') {
+      // DevTools Right Column: Class Switcher Buttons
+      const classBtnW = rightColW;
+      const classBtnH = 38;
+      const classBtnGap = 10;
+      const classStartY = startY + modalH - (4 * classBtnH + 3 * classBtnGap + 40);
 
-    // 2. Camera Zoom Controls (- / + / RESET)
-    const btnW = 56;
-    const btnH = 32;
-    const zoomRowY = curY + 22;
-    // Minus Zoom
-    if (x >= contentX && x <= contentX + btnW && y >= zoomRowY && y <= zoomRowY + btnH) {
-      audio.play('ui_click', 0.6);
-      this.cameraZoom = Math.max(this.minCameraZoom, parseFloat((this.cameraZoom - 0.25).toFixed(2)));
-      return true;
-    }
-    // Plus Zoom
-    const plusZoomX = contentX + btnW + 10;
-    if (x >= plusZoomX && x <= plusZoomX + btnW && y >= zoomRowY && y <= zoomRowY + btnH) {
-      audio.play('ui_click', 0.6);
-      this.cameraZoom = Math.min(this.maxCameraZoom, parseFloat((this.cameraZoom + 0.25).toFixed(2)));
-      return true;
-    }
-    // Reset Zoom to 500%
-    const resetZoomX = plusZoomX + btnW + 10;
-    const resetBtnW = 100;
-    if (x >= resetZoomX && x <= resetZoomX + resetBtnW && y >= zoomRowY && y <= zoomRowY + btnH) {
-      audio.play('ui_click', 0.6);
-      this.cameraZoom = 5.0;
-      return true;
+      for (let c = 0; c < this.characterClasses.length; c++) {
+        const by = classStartY + c * (classBtnH + classBtnGap);
+        if (x >= rightColX && x <= rightColX + classBtnW && y >= by && y <= by + classBtnH) {
+          audio.play('ui_click', 0.6);
+          this.selectedClassIndex = c;
+          this.recalculateStats();
+          return true;
+        }
+      }
     }
 
-    curY += 76; // Skip Zoom Section
-
-    // 3. Global Font Scale Controls (- / + / RESET)
-    const fontRowY = curY + 22;
-    // Minus Font
-    if (x >= contentX && x <= contentX + btnW && y >= fontRowY && y <= fontRowY + btnH) {
-      audio.play('ui_click', 0.6);
-      this.fontScale = Math.max(this.minFontScale, parseFloat((this.fontScale - 0.1).toFixed(2)));
-      return true;
-    }
-    // Plus Font
-    const plusFontX = contentX + btnW + 10;
-    if (x >= plusFontX && x <= plusFontX + btnW && y >= fontRowY && y <= fontRowY + btnH) {
-      audio.play('ui_click', 0.6);
-      this.fontScale = Math.min(this.maxFontScale, parseFloat((this.fontScale + 0.1).toFixed(2)));
-      return true;
-    }
-    // Reset Font to 120%
-    const resetFontX = plusFontX + btnW + 10;
-    if (x >= resetFontX && x <= resetFontX + resetBtnW && y >= fontRowY && y <= fontRowY + btnH) {
-      audio.play('ui_click', 0.6);
-      this.fontScale = 1.2;
-      return true;
-    }
-
-    curY += 76; // Skip Font Section
-
-    // 4. Custom Cursor Scale Controls (- / + / RESET)
-    const cursorRowY = curY + 22;
-    // Minus Cursor
-    if (x >= contentX && x <= contentX + btnW && y >= cursorRowY && y <= cursorRowY + btnH) {
-      audio.play('ui_click', 0.6);
-      this.cursorScale = Math.max(this.minCursorScale, parseFloat((this.cursorScale - 0.25).toFixed(2)));
-      this.updateCursor();
-      return true;
-    }
-    // Plus Cursor
-    const plusCursorX = contentX + btnW + 10;
-    if (x >= plusCursorX && x <= plusCursorX + btnW && y >= cursorRowY && y <= cursorRowY + btnH) {
-      audio.play('ui_click', 0.6);
-      this.cursorScale = Math.min(this.maxCursorScale, parseFloat((this.cursorScale + 0.25).toFixed(2)));
-      this.updateCursor();
-      return true;
-    }
-    // Reset Cursor to 100%
-    const resetCursorX = plusCursorX + btnW + 10;
-    if (x >= resetCursorX && x <= resetCursorX + resetBtnW && y >= cursorRowY && y <= cursorRowY + btnH) {
-      audio.play('ui_click', 0.6);
-      this.cursorScale = 1.0;
-      this.updateCursor();
-      return true;
-    }
-
-    curY += 76; // Skip Cursor Section
-
-    // 5. Test Actions Row 1: +1000 Gold, Level Up, Full Heal
-    const testBtnW = Math.floor((contentW - 16) / 3);
-    const testRow1Y = curY + 22;
-
-    // +1000 Gold
-    if (x >= contentX && x <= contentX + testBtnW && y >= testRow1Y && y <= testRow1Y + btnH) {
-      audio.play('gold_drop', 0.8);
-      this.player.gold += 1000;
-      return true;
-    }
-
-    // Level Up
-    const lvlBtnX = contentX + testBtnW + 8;
-    if (x >= lvlBtnX && x <= lvlBtnX + testBtnW && y >= testRow1Y && y <= testRow1Y + btnH) {
-      audio.play('level_up', 0.9);
-      this.player.level += 1;
-      this.player.nextLevelXp = Math.floor(this.player.nextLevelXp * 1.5);
-      this.passiveTree.availablePoints += 1;
-      this.recalculateStats();
-      this.player.hp = this.player.maxHp;
-      this.player.mana = this.player.maxMana;
-      return true;
-    }
-
-    // Full Heal
-    const healBtnX = lvlBtnX + testBtnW + 8;
-    if (x >= healBtnX && x <= healBtnX + testBtnW && y >= testRow1Y && y <= testRow1Y + btnH) {
-      audio.play('potion_drink', 0.85);
-      this.player.hp = this.player.maxHp;
-      this.player.mana = this.player.maxMana;
-      return true;
-    }
-
-    // 5b. Test Actions Row 2: Reset Character (Level 1)
-    const testRow2Y = testRow1Y + btnH + 10;
-    const fullResetBtnW = contentW;
-    if (x >= contentX && x <= contentX + fullResetBtnW && y >= testRow2Y && y <= testRow2Y + btnH) {
-      audio.play('ui_click', 0.6);
-      this.resetCharacter();
-      return true;
-    }
-
-    return true; // Click inside modal was consumed
+    return true;
   }
 
-  private drawSettingsModal() {
-    // Dim background behind modal
-    this.ctx.fillStyle = 'rgba(5, 5, 8, 0.85)';
+  private drawSettingsScreen() {
+    // 0. Dark void backdrop
+    this.ctx.fillStyle = '#0b0c10';
     this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
-    const modalW = 560;
-    const modalH = 680;
-    const modalX = Math.floor((this.canvas.width - modalW) / 2);
-    const modalY = Math.floor((this.canvas.height - modalH) / 2);
+    const startY = 70;
+    const modalX = 24;
+    const modalW = this.canvas.width - 48;
+    const modalH = this.canvas.height - startY - 24;
 
-    // Modal Frame
-    this.draw9Slice('mainPanel9-Slice', modalX, modalY, modalW, modalH);
+    // Single unified window frame
+    this.draw9Slice('mainPanel9-Slice', modalX, startY, modalW, modalH);
 
-    // Header Title & Top Ornate
-    this.drawOrnateSprite('ornateDesign3', modalX + (modalW - 120) / 2, modalY + 12, 120, 22);
-    this.ctx.fillStyle = '#fef08a';
-    this.ctx.font = this.getFont(12);
-    this.ctx.textAlign = 'center';
-    this.ctx.fillText('SETTINGS & TEST LAB', modalX + modalW / 2, modalY + 50);
+    // ==========================================
+    // TOP NAVIGATION TABS: GRAPHICS / AUDIO / DEVTOOLS
+    // ==========================================
+    const tabs: { id: 'graphics' | 'audio' | 'devtools'; label: string }[] = [
+      { id: 'graphics', label: 'GRAPHICS' },
+      { id: 'audio', label: 'AUDIO' },
+      { id: 'devtools', label: 'DEVTOOLS' }
+    ];
+    const tabW = 160;
+    const tabH = 36;
+    const tabGap = 16;
+    const totalTabsW = tabs.length * tabW + (tabs.length - 1) * tabGap;
+    const tabsStartX = modalX + Math.floor((modalW - totalTabsW) / 2);
+    const tabsY = startY + 20;
 
-    // Close Button [X]
-    const closeBtnSize = 28;
-    const closeBtnX = modalX + modalW - closeBtnSize - 16;
-    const closeBtnY = modalY + 16;
-    const isCloseHover = this.mouseX >= closeBtnX && this.mouseX <= closeBtnX + closeBtnSize && this.mouseY >= closeBtnY && this.mouseY <= closeBtnY + closeBtnSize;
-    this.draw9Slice(isCloseHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', closeBtnX, closeBtnY, closeBtnSize, closeBtnSize);
-    this.ctx.fillStyle = isCloseHover ? '#ef4444' : '#f87171';
-    this.ctx.font = this.getFont(9);
-    this.ctx.fillText('X', closeBtnX + closeBtnSize / 2, closeBtnY + closeBtnSize / 2 + 3);
+    for (let i = 0; i < tabs.length; i++) {
+      const tab = tabs[i];
+      const tx = tabsStartX + i * (tabW + tabGap);
+      const isSelected = this.settingsTab === tab.id;
+      const isHover = this.mouseX >= tx && this.mouseX <= tx + tabW && this.mouseY >= tabsY && this.mouseY <= tabsY + tabH;
 
-    // Content area
-    const contentX = modalX + 28;
-    const contentW = modalW - 56;
-    let curY = modalY + 70;
+      const slice = isSelected ? 'buttonPressed9-Slice' : (isHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice');
+      this.draw9Slice(slice, tx, tabsY, tabW, tabH);
 
-    this.drawOrnateSprite('dividerMiddle', contentX, curY, contentW, 10);
-    curY += 16;
+      this.ctx.textAlign = 'center';
+      this.ctx.font = this.getFont(10);
+      this.ctx.fillStyle = isSelected ? '#fef08a' : (isHover ? '#ffffff' : '#cbd5e1');
+      this.ctx.fillText(tab.label, tx + tabW / 2, tabsY + 23);
+    }
 
-    // --- 1. AUDIO SECTION ---
-    this.ctx.textAlign = 'left';
-    this.ctx.fillStyle = '#38bdf8';
-    this.ctx.font = this.getFont(9);
-    this.ctx.fillText('1. AUDIO & SOUND FX', contentX, curY + 10);
+    // Top divider below tabs
+    this.drawOrnateSprite('dividerMiddle', modalX + 32, startY + 68, modalW - 64, 10);
 
-    const audioBtnW = 140;
-    const audioBtnH = 32;
-    const audioBtnY = curY + 20;
-    const isAudioHover = this.mouseX >= contentX && this.mouseX <= contentX + audioBtnW && this.mouseY >= audioBtnY && this.mouseY <= audioBtnY + audioBtnH;
-    this.draw9Slice(isAudioHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', contentX, audioBtnY, audioBtnW, audioBtnH);
+    const padX = 48;
+    const contentW = modalW - padX * 2;
+    const leftColW = Math.min(600, Math.floor(contentW * 0.52));
+    const rightColW = Math.min(360, Math.floor(contentW * 0.35));
+    const rightColX = modalX + modalW - padX - rightColW;
 
-    this.ctx.fillStyle = audio.isMuted ? '#f87171' : '#4ade80';
-    this.ctx.font = this.getFont(8);
-    this.ctx.textAlign = 'center';
-    this.ctx.fillText(audio.isMuted ? 'SOUND: MUTED' : 'SOUND: ON', contentX + audioBtnW / 2, audioBtnY + 20);
+    let curY = startY + 84;
 
-    curY += 66;
-    this.drawOrnateSprite('dividerMiddle', contentX, curY, contentW, 10);
-    curY += 16;
+    // ==========================================
+    // 1. TAB: GRAPHICS
+    // ==========================================
+    if (this.settingsTab === 'graphics') {
+      const btnW = 50;
+      const btnH = 32;
+      const resetBtnW = 80;
 
-    // --- 2. CAMERA ZOOM SECTION ---
-    this.ctx.textAlign = 'left';
-    this.ctx.fillStyle = '#fbbf24';
-    this.ctx.font = this.getFont(9);
-    this.ctx.fillText('2. CAMERA ZOOM', contentX, curY + 10);
+      // --- A. CAMERA ZOOM ---
+      this.ctx.textAlign = 'left';
+      this.ctx.fillStyle = '#fef08a';
+      this.ctx.font = this.getFont(9);
+      this.ctx.fillText('CAMERA ZOOM', modalX + padX, curY + 10);
 
-    const btnW = 56;
-    const btnH = 32;
-    const zoomRowY = curY + 20;
+      const zoomRowY = curY + 20;
+      const minusZoomHover = this.mouseX >= modalX + padX && this.mouseX <= modalX + padX + btnW && this.mouseY >= zoomRowY && this.mouseY <= zoomRowY + btnH;
+      this.draw9Slice(minusZoomHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', modalX + padX, zoomRowY, btnW, btnH);
+      this.ctx.fillStyle = minusZoomHover ? '#ffffff' : '#cbd5e1';
+      this.ctx.font = this.getFont(10);
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText('-', modalX + padX + btnW / 2, zoomRowY + 21);
 
-    // Minus Button
-    const minusZoomHover = this.mouseX >= contentX && this.mouseX <= contentX + btnW && this.mouseY >= zoomRowY && this.mouseY <= zoomRowY + btnH;
-    this.draw9Slice(minusZoomHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', contentX, zoomRowY, btnW, btnH);
-    this.ctx.fillStyle = minusZoomHover ? '#ffffff' : '#cbd5e1';
-    this.ctx.font = this.getFont(10);
-    this.ctx.textAlign = 'center';
-    this.ctx.fillText('-', contentX + btnW / 2, zoomRowY + 21);
+      const plusZoomX = modalX + padX + btnW + 10;
+      const plusZoomHover = this.mouseX >= plusZoomX && this.mouseX <= plusZoomX + btnW && this.mouseY >= zoomRowY && this.mouseY <= zoomRowY + btnH;
+      this.draw9Slice(plusZoomHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', plusZoomX, zoomRowY, btnW, btnH);
+      this.ctx.fillStyle = plusZoomHover ? '#ffffff' : '#cbd5e1';
+      this.ctx.fillText('+', plusZoomX + btnW / 2, zoomRowY + 21);
 
-    // Plus Button
-    const plusZoomX = contentX + btnW + 10;
-    const plusZoomHover = this.mouseX >= plusZoomX && this.mouseX <= plusZoomX + btnW && this.mouseY >= zoomRowY && this.mouseY <= zoomRowY + btnH;
-    this.draw9Slice(plusZoomHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', plusZoomX, zoomRowY, btnW, btnH);
-    this.ctx.fillStyle = plusZoomHover ? '#ffffff' : '#cbd5e1';
-    this.ctx.fillText('+', plusZoomX + btnW / 2, zoomRowY + 21);
+      const resetZoomX = plusZoomX + btnW + 10;
+      const resetZoomHover = this.mouseX >= resetZoomX && this.mouseX <= resetZoomX + resetBtnW && this.mouseY >= zoomRowY && this.mouseY <= zoomRowY + btnH;
+      this.draw9Slice(resetZoomHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', resetZoomX, zoomRowY, resetBtnW, btnH);
+      this.ctx.fillStyle = resetZoomHover ? '#ffffff' : '#94a3b8';
+      this.ctx.font = this.getFont(8);
+      this.ctx.fillText('RESET', resetZoomX + resetBtnW / 2, zoomRowY + 20);
 
-    // Reset Button
-    const resetZoomX = plusZoomX + btnW + 10;
-    const resetBtnW = 100;
-    const resetZoomHover = this.mouseX >= resetZoomX && this.mouseX <= resetZoomX + resetBtnW && this.mouseY >= zoomRowY && this.mouseY <= zoomRowY + btnH;
-    this.draw9Slice(resetZoomHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', resetZoomX, zoomRowY, resetBtnW, btnH);
-    this.ctx.fillStyle = resetZoomHover ? '#ffffff' : '#94a3b8';
-    this.ctx.font = this.getFont(8);
-    this.ctx.fillText('RESET (500%)', resetZoomX + resetBtnW / 2, zoomRowY + 20);
+      this.ctx.fillStyle = '#fef08a';
+      this.ctx.font = this.getFont(10);
+      this.ctx.textAlign = 'right';
+      this.ctx.fillText(`${(this.cameraZoom * 100).toFixed(0)}%`, modalX + padX + leftColW, zoomRowY + 22);
 
-    // Value Display Badge
-    this.ctx.fillStyle = '#fef08a';
-    this.ctx.font = this.getFont(10);
-    this.ctx.textAlign = 'right';
-    this.ctx.fillText(`${(this.cameraZoom * 100).toFixed(0)}%`, contentX + contentW, zoomRowY + 22);
+      curY += 66;
+      this.drawOrnateSprite('dividerMiddle', modalX + padX, curY, leftColW, 8);
+      curY += 14;
 
-    curY += 66;
-    this.drawOrnateSprite('dividerMiddle', contentX, curY, contentW, 10);
-    curY += 16;
+      // --- B. FONT SCALE ---
+      this.ctx.textAlign = 'left';
+      this.ctx.fillStyle = '#fef08a';
+      this.ctx.font = this.getFont(9);
+      this.ctx.fillText('FONT SCALE', modalX + padX, curY + 10);
 
-    // --- 3. FONT SCALE SECTION ---
-    this.ctx.textAlign = 'left';
-    this.ctx.fillStyle = '#fbbf24';
-    this.ctx.font = this.getFont(9);
-    this.ctx.fillText('3. FONT SCALE', contentX, curY + 10);
+      const fontRowY = curY + 20;
+      const minusFontHover = this.mouseX >= modalX + padX && this.mouseX <= modalX + padX + btnW && this.mouseY >= fontRowY && this.mouseY <= fontRowY + btnH;
+      this.draw9Slice(minusFontHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', modalX + padX, fontRowY, btnW, btnH);
+      this.ctx.fillStyle = minusFontHover ? '#ffffff' : '#cbd5e1';
+      this.ctx.font = this.getFont(10);
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText('-', modalX + padX + btnW / 2, fontRowY + 21);
 
-    const fontRowY = curY + 20;
+      const plusFontX = modalX + padX + btnW + 10;
+      const plusFontHover = this.mouseX >= plusFontX && this.mouseX <= plusFontX + btnW && this.mouseY >= fontRowY && this.mouseY <= fontRowY + btnH;
+      this.draw9Slice(plusFontHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', plusFontX, fontRowY, btnW, btnH);
+      this.ctx.fillStyle = plusFontHover ? '#ffffff' : '#cbd5e1';
+      this.ctx.fillText('+', plusFontX + btnW / 2, fontRowY + 21);
 
-    // Minus Font Button
-    const minusFontHover = this.mouseX >= contentX && this.mouseX <= contentX + btnW && this.mouseY >= fontRowY && this.mouseY <= fontRowY + btnH;
-    this.draw9Slice(minusFontHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', contentX, fontRowY, btnW, btnH);
-    this.ctx.fillStyle = minusFontHover ? '#ffffff' : '#cbd5e1';
-    this.ctx.font = this.getFont(10);
-    this.ctx.textAlign = 'center';
-    this.ctx.fillText('-', contentX + btnW / 2, fontRowY + 21);
+      const resetFontX = plusFontX + btnW + 10;
+      const resetFontHover = this.mouseX >= resetFontX && this.mouseX <= resetFontX + resetBtnW && this.mouseY >= fontRowY && this.mouseY <= fontRowY + btnH;
+      this.draw9Slice(resetFontHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', resetFontX, fontRowY, resetBtnW, btnH);
+      this.ctx.fillStyle = resetFontHover ? '#ffffff' : '#94a3b8';
+      this.ctx.font = this.getFont(8);
+      this.ctx.fillText('RESET', resetFontX + resetBtnW / 2, fontRowY + 20);
 
-    // Plus Font Button
-    const plusFontX = contentX + btnW + 10;
-    const plusFontHover = this.mouseX >= plusFontX && this.mouseX <= plusFontX + btnW && this.mouseY >= fontRowY && this.mouseY <= fontRowY + btnH;
-    this.draw9Slice(plusFontHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', plusFontX, fontRowY, btnW, btnH);
-    this.ctx.fillStyle = plusFontHover ? '#ffffff' : '#cbd5e1';
-    this.ctx.fillText('+', plusFontX + btnW / 2, fontRowY + 21);
+      this.ctx.fillStyle = '#fef08a';
+      this.ctx.font = this.getFont(10);
+      this.ctx.textAlign = 'right';
+      this.ctx.fillText(`${(this.fontScale * 100).toFixed(0)}%`, modalX + padX + leftColW, fontRowY + 22);
 
-    // Reset Font Button
-    const resetFontX = plusFontX + btnW + 10;
-    const resetFontHover = this.mouseX >= resetFontX && this.mouseX <= resetFontX + resetBtnW && this.mouseY >= fontRowY && this.mouseY <= fontRowY + btnH;
-    this.draw9Slice(resetFontHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', resetFontX, fontRowY, resetBtnW, btnH);
-    this.ctx.fillStyle = resetFontHover ? '#ffffff' : '#94a3b8';
-    this.ctx.font = this.getFont(8);
-    this.ctx.fillText('RESET (120%)', resetFontX + resetBtnW / 2, fontRowY + 20);
+      curY += 66;
+      this.drawOrnateSprite('dividerMiddle', modalX + padX, curY, leftColW, 8);
+      curY += 14;
 
-    // Font Scale Value
-    this.ctx.fillStyle = '#fef08a';
-    this.ctx.font = this.getFont(10);
-    this.ctx.textAlign = 'right';
-    this.ctx.fillText(`${(this.fontScale * 100).toFixed(0)}%`, contentX + contentW, fontRowY + 22);
+      // --- C. CURSOR SCALE ---
+      this.ctx.textAlign = 'left';
+      this.ctx.fillStyle = '#fef08a';
+      this.ctx.font = this.getFont(9);
+      this.ctx.fillText('CURSOR SCALE', modalX + padX, curY + 10);
 
-    curY += 66;
-    this.drawOrnateSprite('dividerMiddle', contentX, curY, contentW, 10);
-    curY += 16;
+      const cursorRowY = curY + 20;
+      const minusCursorHover = this.mouseX >= modalX + padX && this.mouseX <= modalX + padX + btnW && this.mouseY >= cursorRowY && this.mouseY <= cursorRowY + btnH;
+      this.draw9Slice(minusCursorHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', modalX + padX, cursorRowY, btnW, btnH);
+      this.ctx.fillStyle = minusCursorHover ? '#ffffff' : '#cbd5e1';
+      this.ctx.font = this.getFont(10);
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText('-', modalX + padX + btnW / 2, cursorRowY + 21);
 
-    // --- 4. CURSOR SCALE SECTION ---
-    this.ctx.textAlign = 'left';
-    this.ctx.fillStyle = '#fbbf24';
-    this.ctx.font = this.getFont(9);
-    this.ctx.fillText('4. CURSOR SCALE', contentX, curY + 10);
+      const plusCursorX = modalX + padX + btnW + 10;
+      const plusCursorHover = this.mouseX >= plusCursorX && this.mouseX <= plusCursorX + btnW && this.mouseY >= cursorRowY && this.mouseY <= cursorRowY + btnH;
+      this.draw9Slice(plusCursorHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', plusCursorX, cursorRowY, btnW, btnH);
+      this.ctx.fillStyle = plusCursorHover ? '#ffffff' : '#cbd5e1';
+      this.ctx.fillText('+', plusCursorX + btnW / 2, cursorRowY + 21);
 
-    const cursorRowY = curY + 20;
+      const resetCursorX = plusCursorX + btnW + 10;
+      const resetCursorHover = this.mouseX >= resetCursorX && this.mouseX <= resetCursorX + resetBtnW && this.mouseY >= cursorRowY && this.mouseY <= cursorRowY + btnH;
+      this.draw9Slice(resetCursorHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', resetCursorX, cursorRowY, resetBtnW, btnH);
+      this.ctx.fillStyle = resetCursorHover ? '#ffffff' : '#94a3b8';
+      this.ctx.font = this.getFont(8);
+      this.ctx.fillText('RESET', resetCursorX + resetBtnW / 2, cursorRowY + 20);
 
-    // Minus Cursor Button
-    const minusCursorHover = this.mouseX >= contentX && this.mouseX <= contentX + btnW && this.mouseY >= cursorRowY && this.mouseY <= cursorRowY + btnH;
-    this.draw9Slice(minusCursorHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', contentX, cursorRowY, btnW, btnH);
-    this.ctx.fillStyle = minusCursorHover ? '#ffffff' : '#cbd5e1';
-    this.ctx.font = this.getFont(10);
-    this.ctx.textAlign = 'center';
-    this.ctx.fillText('-', contentX + btnW / 2, cursorRowY + 21);
+      this.ctx.fillStyle = '#fef08a';
+      this.ctx.font = this.getFont(10);
+      this.ctx.textAlign = 'right';
+      this.ctx.fillText(`${(this.cursorScale * 100).toFixed(0)}%`, modalX + padX + leftColW, cursorRowY + 22);
+    }
 
-    // Plus Cursor Button
-    const plusCursorX = contentX + btnW + 10;
-    const plusCursorHover = this.mouseX >= plusCursorX && this.mouseX <= plusCursorX + btnW && this.mouseY >= cursorRowY && this.mouseY <= cursorRowY + btnH;
-    this.draw9Slice(plusCursorHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', plusCursorX, cursorRowY, btnW, btnH);
-    this.ctx.fillStyle = plusCursorHover ? '#ffffff' : '#cbd5e1';
-    this.ctx.fillText('+', plusCursorX + btnW / 2, cursorRowY + 21);
+    // ==========================================
+    // 2. TAB: AUDIO
+    // ==========================================
+    if (this.settingsTab === 'audio') {
+      const audioBtnW = 120;
+      const audioBtnH = 34;
 
-    // Reset Cursor Button
-    const resetCursorX = plusCursorX + btnW + 10;
-    const resetCursorHover = this.mouseX >= resetCursorX && this.mouseX <= resetCursorX + resetBtnW && this.mouseY >= cursorRowY && this.mouseY <= cursorRowY + btnH;
-    this.draw9Slice(resetCursorHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', resetCursorX, cursorRowY, resetBtnW, btnH);
-    this.ctx.fillStyle = resetCursorHover ? '#ffffff' : '#94a3b8';
-    this.ctx.font = this.getFont(8);
-    this.ctx.fillText('RESET (100%)', resetCursorX + resetBtnW / 2, cursorRowY + 20);
+      // --- A. MASTER AUDIO ---
+      this.ctx.textAlign = 'left';
+      this.ctx.fillStyle = '#fef08a';
+      this.ctx.font = this.getFont(9);
+      this.ctx.fillText('MASTER AUDIO', modalX + padX, curY + 10);
 
-    // Cursor Value
-    this.ctx.fillStyle = '#fef08a';
-    this.ctx.font = this.getFont(10);
-    this.ctx.textAlign = 'right';
-    this.ctx.fillText(`${(this.cursorScale * 100).toFixed(0)}%`, contentX + contentW, cursorRowY + 22);
+      const masterBtnY = curY + 22;
+      const isMasterHover = this.mouseX >= modalX + padX && this.mouseX <= modalX + padX + audioBtnW && this.mouseY >= masterBtnY && this.mouseY <= masterBtnY + audioBtnH;
+      this.draw9Slice(isMasterHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', modalX + padX, masterBtnY, audioBtnW, audioBtnH);
 
-    curY += 66;
-    this.drawOrnateSprite('dividerMiddle', contentX, curY, contentW, 10);
-    curY += 16;
+      this.ctx.fillStyle = audio.isMuted ? '#f87171' : '#4ade80';
+      this.ctx.font = this.getFont(9);
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText(audio.isMuted ? 'OFF' : 'ON', modalX + padX + audioBtnW / 2, masterBtnY + 22);
 
-    // --- 5. TEST LAB ACTIONS ---
-    this.ctx.textAlign = 'left';
-    this.ctx.fillStyle = '#f43f5e';
-    this.ctx.font = this.getFont(9);
-    this.ctx.fillText('5. TEST LAB & CHEATS', contentX, curY + 10);
+      curY += 76;
+      this.drawOrnateSprite('dividerMiddle', modalX + padX, curY - 10, leftColW, 8);
 
-    const testBtnW = Math.floor((contentW - 16) / 3);
-    const testRow1Y = curY + 20;
+      // --- B. SOUND EFFECTS ---
+      this.ctx.textAlign = 'left';
+      this.ctx.fillStyle = '#fef08a';
+      this.ctx.font = this.getFont(9);
+      this.ctx.fillText('SOUND EFFECTS', modalX + padX, curY + 10);
 
-    // +1000 Gold Button
-    const goldHover = this.mouseX >= contentX && this.mouseX <= contentX + testBtnW && this.mouseY >= testRow1Y && this.mouseY <= testRow1Y + btnH;
-    this.draw9Slice(goldHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', contentX, testRow1Y, testBtnW, btnH);
-    this.ctx.fillStyle = goldHover ? '#ffffff' : '#facc15';
-    this.ctx.font = this.getFont(7);
-    this.ctx.textAlign = 'center';
-    this.ctx.fillText('+1000 GOLD', contentX + testBtnW / 2, testRow1Y + 20);
+      const effectsBtnY = curY + 22;
+      const isEffectsHover = this.mouseX >= modalX + padX && this.mouseX <= modalX + padX + audioBtnW && this.mouseY >= effectsBtnY && this.mouseY <= effectsBtnY + audioBtnH;
+      this.draw9Slice(isEffectsHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', modalX + padX, effectsBtnY, audioBtnW, audioBtnH);
 
-    // Level Up Button
-    const lvlBtnX = contentX + testBtnW + 8;
-    const lvlHover = this.mouseX >= lvlBtnX && this.mouseX <= lvlBtnX + testBtnW && this.mouseY >= testRow1Y && this.mouseY <= testRow1Y + btnH;
-    this.draw9Slice(lvlHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', lvlBtnX, testRow1Y, testBtnW, btnH);
-    this.ctx.fillStyle = lvlHover ? '#ffffff' : '#38bdf8';
-    this.ctx.fillText('LEVEL UP (+1)', lvlBtnX + testBtnW / 2, testRow1Y + 20);
+      this.ctx.fillStyle = audio.isEffectsMuted ? '#f87171' : '#4ade80';
+      this.ctx.font = this.getFont(9);
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText(audio.isEffectsMuted ? 'OFF' : 'ON', modalX + padX + audioBtnW / 2, effectsBtnY + 22);
+    }
 
-    // Full Heal Button
-    const healBtnX = lvlBtnX + testBtnW + 8;
-    const healHover = this.mouseX >= healBtnX && this.mouseX <= healBtnX + testBtnW && this.mouseY >= testRow1Y && this.mouseY <= testRow1Y + btnH;
-    this.draw9Slice(healHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', healBtnX, testRow1Y, testBtnW, btnH);
-    this.ctx.fillStyle = healHover ? '#ffffff' : '#4ade80';
-    this.ctx.fillText('FULL HEAL', healBtnX + testBtnW / 2, testRow1Y + 20);
+    // ==========================================
+    // 3. TAB: DEVTOOLS
+    // ==========================================
+    if (this.settingsTab === 'devtools') {
+      // DevTools Right Column: Class Switcher Buttons
+      const classBtnW = rightColW;
+      const classBtnH = 38;
+      const classBtnGap = 10;
+      const classStartY = startY + modalH - (4 * classBtnH + 3 * classBtnGap + 40);
 
-    // Reset Character (Full Reset)
-    const testRow2Y = testRow1Y + btnH + 10;
-    const fullResetBtnW = contentW;
-    const resetCharHover = this.mouseX >= contentX && this.mouseX <= contentX + fullResetBtnW && this.mouseY >= testRow2Y && this.mouseY <= testRow2Y + btnH;
-    this.draw9Slice(resetCharHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', contentX, testRow2Y, fullResetBtnW, btnH);
-    this.ctx.fillStyle = resetCharHover ? '#ffffff' : '#f87171';
-    this.ctx.font = this.getFont(8);
-    this.ctx.fillText('RESET CHARACTER (LVL 1 & TREE)', contentX + fullResetBtnW / 2, testRow2Y + 20);
+      this.ctx.textAlign = 'left';
+      this.ctx.fillStyle = '#fef08a';
+      this.ctx.font = this.getFont(9);
+      this.ctx.fillText('SWITCH HERO CLASS', rightColX, classStartY - 14);
+
+      this.drawOrnateSprite('dividerMiddle', rightColX, classStartY - 8, rightColW, 6);
+
+      for (let c = 0; c < this.characterClasses.length; c++) {
+        const cls = this.characterClasses[c];
+        const by = classStartY + c * (classBtnH + classBtnGap);
+        const isHover = this.mouseX >= rightColX && this.mouseX <= rightColX + classBtnW && this.mouseY >= by && this.mouseY <= by + classBtnH;
+        const isSelected = this.selectedClassIndex === c;
+
+        const slice = isSelected ? 'buttonPressed9-Slice' : (isHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice');
+        this.draw9Slice(slice, rightColX, by, classBtnW, classBtnH);
+
+        this.ctx.textAlign = 'left';
+        this.ctx.fillStyle = isSelected ? '#fef08a' : (isHover ? '#ffffff' : '#cbd5e1');
+        this.ctx.font = this.getFont(9);
+        this.ctx.fillText(cls.name.toUpperCase(), rightColX + 16, by + 24);
+
+        if (isSelected) {
+          this.ctx.fillStyle = '#4ade80';
+          this.ctx.font = this.getFont(7);
+          this.ctx.textAlign = 'right';
+          this.ctx.fillText('ACTIVE', rightColX + classBtnW - 14, by + 24);
+        }
+      }
+    }
 
     this.ctx.textAlign = 'left';
   }

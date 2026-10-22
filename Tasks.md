@@ -6,10 +6,16 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
 
 ## 1. Backlog de Tarefas Planejadas
 
-### [TASK-01] Janela de Configurações (`SettingsModal`)
-- [ ] Implementar a modal central de Configurações conectada ao botão `CFG` na barra superior.
-- [ ] Adicionar controle de volume de áudio (efeitos sonoros e som master).
-- [ ] Realocar os botões de desenvolvimento/debug (seleção de classe, botões de zoom, reset de nível e escala de fontes) que atualmente ficam na lateral direita da arena para dentro deste menu.
+### [TASK-01] Janela de Configurações (`SettingsModal` / Dedicated Screen)
+- [x] Implementar a tela dedicada de Configurações conectada ao botão `CFG` na barra superior e comutável com `Escape`.
+- [x] Ocultar cenário de combate, monstros e HUD inferior durante a exibição de configurações, mantendo unicamente a barra superior e uma única janela unificada esticada até as bordas (`width: canvas.width - 48px`, `height: canvas.height - 94px`).
+- [x] Implementar barra superior com 3 abas de navegação interna: `GRAPHICS`, `AUDIO` e `DEVTOOLS`.
+- [x] Separar os conteúdos por aba:
+  - **GRAPHICS:** Títulos em amarelo ouro `#fef08a` sem prefixos (`CAMERA ZOOM`, `FONT SCALE`, `CURSOR SCALE`), botões `-`, `+` e botão `RESET`.
+  - **AUDIO:**
+    - Master Audio: título em amarelo ouro `#fef08a` com botão de switch geral (`ON` / `OFF`).
+    - Sound Effects: título em amarelo ouro `#fef08a` com botão de switch específico para sons de ataques e magias (`ON` / `OFF`).
+  - **DEVTOOLS:** Botões compactos de troca de classe (`WARRIOR`, `MAGE`, `HUNTER`, `ROGUE`) com indicador `ACTIVE`.
 
 ---
 
@@ -159,3 +165,6 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
 - [x] Travamento de progressão estrita entre Atos (Cidades e primeiros mapas dos Atos 2 e 3 liberados apenas após a derrota do respectivo Boss).
 - [x] Renderização por Profundidade Y-Sorting (Anti-Allocation) para Herói e Monstros, eliminando falhas visuais de sobreposição em tempo real.
 - [x] Correção do fluxo de Ascendências: o personagem agora nasce sem nenhuma ascendência ativa (`NONE`, array vazio), podendo desmarcar todas e escolhendo livremente as especializações ao atingir os marcos do jogo.
+- [x] Zoom de câmera padrão ajustado para 500% (5.0x) e limite máximo aumentado para 500% com renderização nítida sem anti-aliasing blur.
+- [x] Escala global de fontes com padrão de 120% (1.2x).
+- [x] Tela de Configurações e Test Lab implementada como visualização própria de janela unificada (`activeView = 'settings'`), limpando totalmente a barra lateral direita do combate.
