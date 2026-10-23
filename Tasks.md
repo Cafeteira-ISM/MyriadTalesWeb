@@ -27,19 +27,25 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
   - **Ato 2 (Port of Shadows):** `Guardian`, `Shopkeeper` e `Blacksmith` (Forja).
   - **Ato 3 (Iron Bastion):** `Guardian`, `Shopkeeper` e `Captain` (Mercenários / Pets).
 - [x] **Renderização Integrada no Y-Sorting:** NPCs renderizados com ordenação por profundidade Y no motor, badge de nome dourado e subtítulo de função.
-- [ ] Todas as interações com NPCs abrem automaticamente a aba de inventário do jogador (lateral direita) e suas respectivas funções/interfaces são exibidas no centro da tela (inicialmente apenas o Ferreiro e o Mercador).
+- [x] Todas as interações com NPCs abrem automaticamente a aba de inventário do jogador (lateral direita) e suas respectivas funções/interfaces são exibidas no centro da tela (painel central rúnico de 960x880).
 - [x] **Sprites Oficiais dos NPCs (Pixel Art 32x32):** Desenhados e salvos em `public/textures/npcs/` com pré-carregamento no `GameEngine.ts`:
   - `blacksmith.png` (32x32): Blacksmith.
   - `shopkeeper.png` (32x32): Shopkeeper.
   - `guardian.png` (32x32): Guardian.
   - `captain.png` (32x32): Captain (Capitão dos Mercenários).
-- [ ] **UI de Diálogo e Retratos:** Utilizar os assets prontos e pré-carregados:
-  - `dialog_box_small.png` (112x48) e `dialog_box_medium.png` (224x96) para balões e caixas de conversa/interação.
-  - `dialog_retrat.png` (48x48) como moldura para o retrato/avatar dos NPCs.
+- [x] **Interação por Proximidade e Tecla [F] com Retrato Fixo no Centro Inferior:**
+  - Clique de mouse no NPC removido. Ao se aproximar de qualquer NPC na cidade (raio 80px), aparece o texto limpo e compacto `[F] INTERACT` em dourado com sombra sobre a cabeça do jogador.
+  - Pressionar a tecla `F` abre o balão de fala com retrato fixo no centro inferior da tela. Ao se afastar (> 110px), o diálogo se fecha automaticamente.
+  - O botão de ação com nome direto (`SHOP`, `TASKS`, `FORGE`, `PETS`) fica alinhado no canto inferior direito para abrir as funções do NPC.
+  - Clicar fora no chão ou pressionar `Escape` descarta o balão.
+- [x] **UI de Diálogo e Retratos:** Utilizar os assets prontos e pré-carregados:
+  - Balões de fala com `dialog_box_medium.png` e moldura de avatar `dialog_retrat.png`.
+  - Retratos/Fotos dedicados em PNG para cada NPC salvos em `public/textures/npcs/portraits/` (`guardian.png`, `shopkeeper.png`, `blacksmith.png`, `captain.png`) para fácil substituição e personalização de arte.
+  - Painéis centrais com divisores rúnicos e botões de ação contextuais.
+- [x] **Mercador (Shopkeeper):** Sistema completo de compra de itens (poções de vida/mana e 4 equipamentos escalados por Ato), botão de restock por 25 Gold e sistema de venda arrastando itens da mochila para o modal do mercador.
+- [x] **Guardian:** Painel central com diálogos de lore, introdução ao Ato e caixa de objetivos de expedição da zona atual.
 - [ ] **Ferreiro / Forja (Blacksmith):** Modal central para melhorias de equipamentos, refino e fusão/corrupção de itens (*Taint Forge*).
-- [ ] **Mercador (Shopkeeper):** Sistema de compra e venda de itens por Gold (equipamentos e consumíveis de vida/mana).
 - [ ] **Captain (Ajudantes / Pets):** NPC no hub da cidade responsável por apresentar, recrutar e gerenciar o ajudante ativo do jogador por Gold (ver `[TASK-09]`).
-- [ ] **Guardian:** Diálogos, lore e objetivos de progressão.
 
 ---
 

@@ -439,6 +439,18 @@ export class GameEngine {
     options: { label: string; action: () => void }[];
   } | null = null;
 
+  // Active NPC Interaction State (Modal center screen when talking to Town NPCs)
+  public activeNPCId: 'guardian' | 'shopkeeper' | 'blacksmith' | 'captain' | null = null;
+  public activeNPCBubble: {
+    npcId: 'guardian' | 'shopkeeper' | 'blacksmith' | 'captain';
+    text: string;
+    actionLabel: string;
+    x: number;
+    y: number;
+  } | null = null;
+  public shopkeeperItems: { item: EquipmentItem; cost: number }[] = [];
+  public nearbyInteractNPC: { id: string; name: string } | null = null;
+
   // Hovered item / node tooltip state
   public hoveredItem: EquipmentItem | null = null;
   public hoveredNode: PassiveNode | null = null;
@@ -700,6 +712,55 @@ export class GameEngine {
         y: 720,
         act: 3
       });
+    }
+
+    // Initialize Shopkeeper wares for the current act if empty
+    this.refreshShopkeeperWares(act);
+  }
+
+  public refreshShopkeeperWares(act: number) {
+    this.shopkeeperItems = [];
+
+    // Health Potion
+    this.shopkeeperItems.push({
+      item: {
+        uid: 'shop_hp_pot',
+        baseId: 'potion_life',
+        name: 'Greater Life Flask',
+        slot: 'potion',
+        rarity: 'Normal',
+        itemLevel: act * 5,
+        prefixes: [],
+        suffixes: [],
+        isTainted: false,
+        icon: '/textures/icons/consumables/potion_health.png'
+      },
+      cost: 50
+    });
+
+    // Mana Potion
+    this.shopkeeperItems.push({
+      item: {
+        uid: 'shop_mana_pot',
+        baseId: 'potion_mana',
+        name: 'Elixir of Clarity',
+        slot: 'potion',
+        rarity: 'Normal',
+        itemLevel: act * 5,
+        prefixes: [],
+        suffixes: [],
+        isTainted: false,
+        icon: '/textures/icons/consumables/potion_mana.png'
+      },
+      cost: 40
+    });
+
+    // 4 Equipment wares scaled by act
+    for (let i = 0; i < 4; i++) {
+      const dropRarity = i === 3 ? 'Rare' : (i >= 1 ? 'Magic' : 'Normal');
+      const item = ItemGenerator.generateDrop(act * 8, dropRarity);
+      const cost = dropRarity === 'Rare' ? 350 : (dropRarity === 'Magic' ? 120 : 60);
+      this.shopkeeperItems.push({ item, cost });
     }
   }
 
@@ -1014,7 +1075,12 @@ export class GameEngine {
       ['npc_blacksmith', '/textures/npcs/blacksmith_Idle.png'],
       ['npc_shopkeeper', '/textures/npcs/shopkeeper_Idle.png'],
       ['npc_guardian', '/textures/npcs/guardian_Idle.png'],
-      ['npc_captain', '/textures/npcs/captain_Idle.png']
+      ['npc_captain', '/textures/npcs/captain_Idle.png'],
+      // NPC Portraits
+      ['portrait_blacksmith', '/textures/npcs/portraits/blacksmith.png'],
+      ['portrait_shopkeeper', '/textures/npcs/portraits/shopkeeper.png'],
+      ['portrait_guardian', '/textures/npcs/portraits/guardian.png'],
+      ['portrait_captain', '/textures/npcs/portraits/captain.png']
     ];
 
     const promises = list.map(([key, src]) => {
@@ -1160,7 +1226,28 @@ export class GameEngine {
         this.activeView = this.activeView === 'map' ? 'game' : 'map';
         audio.play('ui_click', 0.6);
       }
+      if (e.code === 'KeyF') {
+        if (this.currentZone.isTown && this.activeView === 'game' && this.nearbyInteractNPC) {
+          audio.play('ui_click', 0.6);
+          const greetings: Record<string, { text: string; action: string }> = {
+            guardian: { text: 'Traveler, vigilance is vital. The outlands stir.', action: 'TASKS' },
+            shopkeeper: { text: 'Looking for rare wares or potions today?', action: 'SHOP' },
+            blacksmith: { text: 'Need your blade honed or armor forged?', action: 'FORGE' },
+            captain: { text: 'Ready to rally companions for the peaks?', action: 'PETS' }
+          };
+          const g = greetings[this.nearbyInteractNPC.id] || { text: 'Greetings, hero of the realm.', action: 'TALK' };
+          this.activeNPCBubble = {
+            npcId: this.nearbyInteractNPC.id as 'guardian' | 'shopkeeper' | 'blacksmith' | 'captain',
+            text: g.text,
+            actionLabel: g.action,
+            x: this.player.x,
+            y: this.player.y
+          };
+        }
+      }
       if (e.code === 'Escape') {
+        this.activeNPCId = null;
+        this.activeNPCBubble = null;
         this.activeView = 'game';
       }
     });
@@ -1355,6 +1442,42 @@ export class GameEngine {
         }
       } else if (this.activeView === 'game') {
         if (e.button === 0) {
+          // Check click on active NPC speech balloon and action button (Fixed screen space at bottom-center)
+          if (this.currentZone.isTown && this.activeNPCBubble) {
+            const b = this.activeNPCBubble;
+            const bw = 460;
+            const bh = 196;
+            const rw = 100;
+            const rh = 100;
+            const totalW = rw + bw - 12;
+            const startX = Math.floor((this.canvas.width - totalW) / 2);
+            const rx = startX;
+            const bx = startX + rw - 12;
+            const by = this.canvas.height - bh - 24;
+            const ry = by + Math.floor((bh - rh) / 2);
+
+            // Action button coordinates
+            const actBtnW = 210;
+            const actBtnH = 38;
+            const actBtnX = bx + bw - actBtnW - 20;
+            const actBtnY = by + bh - actBtnH - 18;
+
+            const isClickOnActionBtn = this.mouseX >= actBtnX && this.mouseX <= actBtnX + actBtnW && this.mouseY >= actBtnY && this.mouseY <= actBtnY + actBtnH;
+            const inBox = this.mouseX >= bx && this.mouseX <= bx + bw && this.mouseY >= by && this.mouseY <= by + bh;
+            const inRetrat = this.mouseX >= rx && this.mouseX <= rx + rw && this.mouseY >= ry && this.mouseY <= ry + rh;
+
+            if (isClickOnActionBtn) {
+              audio.play('ui_click', 0.6);
+              this.activeNPCId = b.npcId;
+              this.activeNPCBubble = null;
+              this.activeView = 'inventory';
+              return;
+            } else if (inBox || inRetrat) {
+              // Click inside dialog balloon or portrait consumes click without opening modal or dismissing
+              return;
+            }
+          }
+
           // Verify that click was strictly on the arena floor (not over HUD, top bar, class buttons or bottom bars)
           const isOverTopBar = this.mouseY <= 68;
           const isOverBottomBar = this.mouseY >= this.canvas.height - 90;
@@ -1379,17 +1502,11 @@ export class GameEngine {
             }
           }
 
-          // In town, check if clicked on an NPC
-          if (this.currentZone.isTown) {
-            for (const npc of this.activeTownNPCs) {
-              const d = Math.hypot(npc.x - worldClickX, npc.y - worldClickY);
-              if (d <= 45) {
-                audio.play('ui_click', 0.6);
-                // Open inventory tab on right UI as requested in TASK-02
-                this.activeView = 'inventory';
-                return;
-              }
-            }
+
+
+          // If clicked elsewhere on the ground, dismiss any active speech balloon
+          if (this.activeNPCBubble) {
+            this.activeNPCBubble = null;
           }
 
           if (clickedMonster) {
@@ -1582,8 +1699,83 @@ export class GameEngine {
     // Check [X] close button (top right of right-top Equipment panel: 1420 + 475 - 40 = 1855)
     if (this.mouseX >= 1855 && this.mouseX <= 1883 && this.mouseY >= 82 && this.mouseY <= 110) {
       audio.play('ui_click', 0.6);
+      this.activeNPCId = null;
       this.activeView = 'game';
       return;
+    }
+
+    // Check Active NPC Center Modal Interaction clicks
+    if (this.activeNPCId) {
+      const modalX = 440;
+      const modalY = 70;
+      const modalW = 960;
+
+      // Close button for NPC Center modal [X] (top right: modalX + modalW - 36, modalY + 12)
+      const closeNpcX = modalX + modalW - 36;
+      const closeNpcY = modalY + 12;
+      if (this.mouseX >= closeNpcX && this.mouseX <= closeNpcX + 24 && this.mouseY >= closeNpcY && this.mouseY <= closeNpcY + 24) {
+        audio.play('ui_click', 0.6);
+        this.activeNPCId = null;
+        return;
+      }
+
+      // Shopkeeper Buy / Refresh interactions
+      if (this.activeNPCId === 'shopkeeper') {
+        // Refresh Wares Button (Gold cost: 25)
+        const refBtnX = modalX + modalW - 170;
+        const refBtnY = modalY + 140;
+        const refBtnW = 140;
+        const refBtnH = 32;
+        if (this.mouseX >= refBtnX && this.mouseX <= refBtnX + refBtnW && this.mouseY >= refBtnY && this.mouseY <= refBtnY + refBtnH) {
+          if (this.player.gold >= 25) {
+            this.player.gold -= 25;
+            audio.play('coin', 0.8);
+            this.refreshShopkeeperWares(this.currentZone.act || 1);
+          } else {
+            audio.play('ui_reject', 0.8);
+          }
+          return;
+        }
+
+        // Shop items Buy buttons
+        const startCardX = modalX + 40;
+        const startCardY = modalY + 195;
+        const cardW = 425;
+        const cardH = 92;
+        const cardGapX = 24;
+        const cardGapY = 16;
+
+        for (let i = 0; i < this.shopkeeperItems.length; i++) {
+          const entry = this.shopkeeperItems[i];
+          const col = i % 2;
+          const row = Math.floor(i / 2);
+          const cx = startCardX + col * (cardW + cardGapX);
+          const cy = startCardY + row * (cardH + cardGapY);
+
+          // Buy button on card
+          const buyBtnW = 90;
+          const buyBtnH = 30;
+          const buyBtnX = cx + cardW - buyBtnW - 12;
+          const buyBtnY = cy + cardH - buyBtnH - 12;
+
+          if (this.mouseX >= buyBtnX && this.mouseX <= buyBtnX + buyBtnW && this.mouseY >= buyBtnY && this.mouseY <= buyBtnY + buyBtnH) {
+            const emptyIdx = this.inventory.slice(0, 20).findIndex(s => s === null);
+            if (emptyIdx === -1) {
+              audio.play('ui_reject', 0.8);
+              return;
+            }
+            if (this.player.gold >= entry.cost) {
+              this.player.gold -= entry.cost;
+              this.inventory[emptyIdx] = { ...entry.item, uid: Math.random().toString(36).substring(2, 9) };
+              audio.play('coin', 0.9);
+              audio.play('item_rare', 0.6);
+            } else {
+              audio.play('ui_reject', 0.8);
+            }
+            return;
+          }
+        }
+      }
     }
 
     // Check Equipped slots drag start (centered around eqCenterX = 1550)
@@ -1669,6 +1861,26 @@ export class GameEngine {
       }
       audio.play('ui_click', 0.5);
       return;
+    }
+
+    // Check Selling item to Shopkeeper (Drag item to center shop panel)
+    if (this.activeNPCId === 'shopkeeper') {
+      const modalX = 440;
+      const modalY = 70;
+      const modalW = 960;
+      const modalH = 880;
+      if (this.mouseX >= modalX && this.mouseX <= modalX + modalW && this.mouseY >= modalY && this.mouseY <= modalY + modalH) {
+        const itemVal = dragged.item.rarity === 'Unique' ? 150 : (dragged.item.rarity === 'Rare' ? 65 : (dragged.item.rarity === 'Magic' ? 25 : 10));
+        this.player.gold += itemVal;
+        if (dragged.source === 'inventory' && dragged.index !== undefined) {
+          this.inventory[dragged.index] = null;
+        } else if (dragged.source === 'equipment' && dragged.slot) {
+          this.equipment[dragged.slot as keyof GameEngine['equipment']] = null;
+          this.recalculateStats();
+        }
+        audio.play('coin', 1.0);
+        return;
+      }
     }
 
     // Check target Equipped Slots drop (centered around eqCenterX = 1550)
@@ -2085,6 +2297,36 @@ export class GameEngine {
       this.player.mana = Math.min(this.player.maxMana, this.player.mana + this.player.manaRegen * dt);
     }
 
+    // Town Proximity: Check if player is near any NPC to prompt interaction
+    this.nearbyInteractNPC = null;
+    if (this.currentZone.isTown && this.activeView === 'game') {
+      let closestDist = 80; // Interaction radius (80px)
+      for (let i = 0; i < this.activeTownNPCs.length; i++) {
+        const npc = this.activeTownNPCs[i];
+        const dist = Math.hypot(npc.x - this.player.x, npc.y - this.player.y);
+        if (dist <= closestDist) {
+          closestDist = dist;
+          this.nearbyInteractNPC = { id: npc.id, name: npc.name };
+        }
+      }
+
+      // If player moves away from active NPC, dismiss speech balloon
+      if (this.activeNPCBubble) {
+        let isStillNear = false;
+        for (let i = 0; i < this.activeTownNPCs.length; i++) {
+          const npc = this.activeTownNPCs[i];
+          if (npc.id === this.activeNPCBubble.npcId) {
+            const dist = Math.hypot(npc.x - this.player.x, npc.y - this.player.y);
+            if (dist <= 110) isStillNear = true;
+            break;
+          }
+        }
+        if (!isStillNear) {
+          this.activeNPCBubble = null;
+        }
+      }
+    }
+
     for (let i = this.monsterPool.count - 1; i >= 0; i--) {
       const m = this.monsterPool.getActive(i);
       if (m.hitFlash > 0) m.hitFlash -= dt;
@@ -2477,6 +2719,25 @@ export class GameEngine {
           if (this.player.facingLeft) this.ctx.scale(-1, 1);
           this.ctx.drawImage(heroTex, currentFrame * heroFrameSize, 0, heroFrameSize, heroFrameSize, -40, -48, 80, 80);
           this.ctx.restore();
+
+          // Draw subtle "[F] INTERACT" text above player head when near an NPC in town
+          if (this.currentZone.isTown && this.nearbyInteractNPC && !this.activeNPCBubble) {
+            this.ctx.save();
+            this.ctx.font = this.getFont(6);
+            this.ctx.textAlign = 'center';
+
+            const promptText = '[F] INTERACT';
+            const textY = Math.round(this.player.y - 48);
+
+            // Subtle drop shadow
+            this.ctx.fillStyle = '#000000';
+            this.ctx.fillText(promptText, this.player.x + 1, textY + 1);
+
+            // Warm gold text
+            this.ctx.fillStyle = '#fef08a';
+            this.ctx.fillText(promptText, this.player.x, textY);
+            this.ctx.restore();
+          }
         }
       } else if (item.type === 'npc') {
         // Draw Town NPC (supports both animated spritesheet or static 32x32)
@@ -2585,6 +2846,8 @@ export class GameEngine {
         this.ctx.fillText(`${dn.amount}`, dn.x - 12, dn.y);
       }
     }
+
+
 
     // Restore context so UI, HUD, and Modals are rendered 1:1 on screen without any distortion
     this.ctx.restore();
@@ -2965,6 +3228,116 @@ export class GameEngine {
       this.ctx.font = this.getFont(6);
       this.ctx.fillText(slot.key, ux + 4, utilY + 9);
     }
+
+    // 3. NPC Speech Balloon & Portrait fixed at screen bottom-center (Only visible in town when active)
+    if (this.currentZone.isTown && this.activeNPCBubble && this.activeView === 'game') {
+      this.drawTownNPCBubble();
+    }
+  }
+
+  private drawTownNPCBubble() {
+    if (!this.activeNPCBubble) return;
+    const b = this.activeNPCBubble;
+
+    // Generous and legible dimensions for 1080p HUD
+    const bw = 460;
+    const bh = 196;
+    const rw = 100;
+    const rh = 100;
+    const totalW = rw + bw - 12;
+
+    // Fixed position centered horizontally at bottom of screen
+    const startX = Math.floor((this.canvas.width - totalW) / 2);
+    const rx = startX;
+    const bx = startX + rw - 12;
+    const by = this.canvas.height - bh - 24;
+    const ry = by + Math.floor((bh - rh) / 2);
+
+    // 1. Draw Portrait Frame & NPC Sprite on the left
+    const retratTex = this.textures.get('dialog_retrat');
+    if (retratTex) {
+      this.ctx.drawImage(retratTex, rx, ry, rw, rh);
+    } else {
+      this.draw9Slice('panelFrame9-Slice', rx, ry, rw, rh);
+    }
+
+    const portraitTex = this.textures.get(`portrait_${b.npcId}`);
+    if (portraitTex) {
+      this.ctx.drawImage(portraitTex, rx + 16, ry + 16, rw - 32, rh - 32);
+    } else {
+      const npcTexKey = `npc_${b.npcId}`;
+      const npcTex = this.textures.get(npcTexKey);
+      if (npcTex) {
+        const frameH = npcTex.height;
+        const frameW = frameH;
+        const totalFrames = Math.max(1, Math.floor(npcTex.width / frameW));
+        const currentFrame = Math.floor(this.player.animTimer) % totalFrames;
+
+        if (frameH <= 32) {
+          // 32x32 spritesheet (guardian)
+          const charW = 16;
+          const charH = 20;
+          const srcX = currentFrame * frameW + 8;
+          const srcY = 6;
+          this.ctx.drawImage(npcTex, srcX, srcY, charW, charH, rx + 24, ry + 20, 52, 60);
+        } else {
+          // 100x100 spritesheet (shopkeeper, blacksmith, captain)
+          const charW = 22;
+          const charH = 24;
+          const srcX = currentFrame * frameW + 39;
+          const srcY = 37;
+          this.ctx.drawImage(npcTex, srcX, srcY, charW, charH, rx + 22, ry + 18, 56, 64);
+        }
+      }
+    }
+
+    // 2. Draw Speech Balloon Box
+    const boxTex = this.textures.get('dialog_box_medium');
+    if (boxTex) {
+      this.ctx.drawImage(boxTex, bx, by, bw, bh);
+    } else {
+      this.draw9Slice('mainPanel9-Slice', bx, by, bw, bh);
+    }
+
+    // 3. Speech text lines (multiline breakdown inside balloon interior)
+    this.ctx.save();
+    this.ctx.font = this.getFont(10);
+    this.ctx.fillStyle = '#ffffff';
+    this.ctx.textAlign = 'left';
+
+    const textX = bx + 42;
+    const maxTextW = bw - 84;
+    const words = b.text.split(' ');
+    let curLine = '';
+    let textLineY = by + 68;
+
+    for (let n = 0; n < words.length; n++) {
+      const testLine = curLine + words[n] + ' ';
+      const metrics = this.ctx.measureText(testLine);
+      if (metrics.width > maxTextW && n > 0) {
+        this.ctx.fillText(curLine, textX, textLineY);
+        curLine = words[n] + ' ';
+        textLineY += 24;
+      } else {
+        curLine = testLine;
+      }
+    }
+    this.ctx.fillText(curLine, textX, textLineY);
+
+    // 4. Interactive Action Prompt Button: aligned to bottom-right corner of balloon sprite
+    const actBtnW = 210;
+    const actBtnH = 38;
+    const actBtnX = bx + bw - actBtnW - 20;
+    const actBtnY = by + bh - actBtnH - 18;
+
+    const isActHover = this.mouseX >= actBtnX && this.mouseX <= actBtnX + actBtnW && this.mouseY >= actBtnY && this.mouseY <= actBtnY + actBtnH;
+
+    this.draw9Slice(isActHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', actBtnX, actBtnY, actBtnW, actBtnH);
+    this.ctx.fillStyle = isActHover ? '#fef08a' : '#4ade80';
+    this.ctx.font = this.getFont(9);
+    this.ctx.textAlign = 'center';
+    this.ctx.fillText(b.actionLabel, actBtnX + actBtnW / 2, actBtnY + 24);
+    this.ctx.restore();
   }
 
   private drawInventoryModal() {
@@ -3265,6 +3638,12 @@ export class GameEngine {
     this.ctx.fillText('SORT BAG', sortX + sortW / 2, sortY + 21);
     this.ctx.textAlign = 'start';
 
+    // 6b. CENTER NPC INTERACTION MODAL (When talking to a Town NPC)
+    if (this.activeNPCId) {
+      const npcHovered = this.drawNPCCenterModal();
+      if (npcHovered) hovered = npcHovered;
+    }
+
     // 7. Tooltip
     if (hovered && !this.draggedItem && !this.contextMenu) {
       this.drawItemTooltip(hovered, this.mouseX + 16, this.mouseY);
@@ -3314,6 +3693,257 @@ export class GameEngine {
         this.ctx.restore();
       }
     }
+  }
+
+  private drawNPCCenterModal(): EquipmentItem | null {
+    if (!this.activeNPCId) return null;
+
+    const modalX = 440;
+    const modalY = 70;
+    const modalW = 960;
+    const modalH = 880;
+
+    // 1. Center Modal Background & 9-slice Frame
+    this.draw9Slice('mainPanel9-Slice', modalX, modalY, modalW, modalH);
+
+    // Ornate top design
+    this.drawOrnateSprite('ornateDesign8', modalX + Math.floor((modalW - 140) / 2), modalY + 8, 140, 18);
+
+    // Close [X] Button (Top Right of Center NPC Modal)
+    const closeBtnX = modalX + modalW - 36;
+    const closeBtnY = modalY + 12;
+    const isCloseHover = this.mouseX >= closeBtnX && this.mouseX <= closeBtnX + 24 && this.mouseY >= closeBtnY && this.mouseY <= closeBtnY + 24;
+    this.draw9Slice(isCloseHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', closeBtnX, closeBtnY, 24, 24);
+    this.ctx.fillStyle = isCloseHover ? '#f87171' : '#ffffff';
+    this.ctx.font = this.getFont(8);
+    this.ctx.textAlign = 'center';
+    this.ctx.fillText('X', closeBtnX + 12, closeBtnY + 16);
+    this.ctx.textAlign = 'left';
+
+    // 2. NPC Header & Retrat Avatar Frame
+    const avatarX = modalX + 32;
+    const avatarY = modalY + 36;
+    const avatarSize = 64;
+
+    // Retrat Frame
+    const retratTex = this.textures.get('dialog_retrat');
+    if (retratTex) {
+      this.ctx.drawImage(retratTex, avatarX, avatarY, avatarSize, avatarSize);
+    } else {
+      this.draw9Slice('panelFrame9-Slice', avatarX, avatarY, avatarSize, avatarSize);
+    }
+
+    // NPC Portrait inside frame
+    const portraitTex = this.textures.get(`portrait_${this.activeNPCId}`);
+    if (portraitTex) {
+      this.ctx.drawImage(portraitTex, avatarX + 8, avatarY + 8, avatarSize - 16, avatarSize - 16);
+    } else {
+      const npcTexKey = `npc_${this.activeNPCId}`;
+      const npcTex = this.textures.get(npcTexKey);
+      if (npcTex) {
+        const frameH = npcTex.height;
+        const frameW = frameH;
+        const totalFrames = Math.max(1, Math.floor(npcTex.width / frameW));
+        const currentFrame = Math.floor(this.player.animTimer) % totalFrames;
+        this.ctx.drawImage(npcTex, currentFrame * frameW, 0, frameW, frameH, avatarX + 8, avatarY + 8, avatarSize - 16, avatarSize - 16);
+      }
+    }
+
+    // NPC Name & Title
+    const nameX = avatarX + avatarSize + 20;
+    const npcNames: Record<string, { name: string; title: string }> = {
+      guardian: { name: 'VALERIUS, THE ANCIENT GUARDIAN', title: 'Defender of the Realm & Lore Master' },
+      shopkeeper: { name: 'BARNABY, WANDERING MERCHANT', title: 'Purveyor of Rare Wares & Potions' },
+      blacksmith: { name: 'DURGAN, RUNIC BLACKSMITH', title: 'Master of Taint Forge & Steel Refinement' },
+      captain: { name: 'CAPTAIN VANCE', title: 'Leader of Mercenaries & Animal Companions' }
+    };
+    const info = npcNames[this.activeNPCId] || { name: 'TOWN CITIZEN', title: 'Inhabitant' };
+
+    this.ctx.fillStyle = '#fef08a';
+    this.ctx.font = this.getFont(10);
+    this.ctx.fillText(info.name, nameX, avatarY + 22);
+
+    this.ctx.fillStyle = '#94a3b8';
+    this.ctx.font = this.getFont(7);
+    this.ctx.fillText(info.title, nameX, avatarY + 40);
+
+    // Divider below NPC profile
+    this.drawOrnateSprite('dividerMiddle', modalX + 32, avatarY + avatarSize + 12, modalW - 64, 12);
+
+    // 3. NPC-Specific Center Content
+    let hoveredShopItem: EquipmentItem | null = null;
+
+    if (this.activeNPCId === 'shopkeeper') {
+      // --- SHOPKEEPER MERCHANT STORE ---
+      this.ctx.fillStyle = '#fca5a5';
+      this.ctx.font = this.getFont(9);
+      this.ctx.fillText('MERCHANT WARES (CLICK BUY OR DRAG FROM SATCHEL TO SELL)', modalX + 36, modalY + 155);
+
+      // Refresh Button
+      const refBtnX = modalX + modalW - 170;
+      const refBtnY = modalY + 138;
+      const refBtnW = 140;
+      const refBtnH = 28;
+      const isRefHover = this.mouseX >= refBtnX && this.mouseX <= refBtnX + refBtnW && this.mouseY >= refBtnY && this.mouseY <= refBtnY + refBtnH;
+      this.draw9Slice(isRefHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', refBtnX, refBtnY, refBtnW, refBtnH);
+      this.ctx.fillStyle = isRefHover ? '#fef08a' : '#cbd5e1';
+      this.ctx.font = this.getFont(7);
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText('RESTOCK (25G)', refBtnX + refBtnW / 2, refBtnY + 17);
+      this.ctx.textAlign = 'left';
+
+      // Grid of Wares (2 columns x 3 rows)
+      const startCardX = modalX + 40;
+      const startCardY = modalY + 185;
+      const cardW = 425;
+      const cardH = 92;
+      const cardGapX = 24;
+      const cardGapY = 16;
+
+      for (let i = 0; i < this.shopkeeperItems.length; i++) {
+        const entry = this.shopkeeperItems[i];
+        const col = i % 2;
+        const row = Math.floor(i / 2);
+        const cx = startCardX + col * (cardW + cardGapX);
+        const cy = startCardY + row * (cardH + cardGapY);
+
+        const isCardHover = this.mouseX >= cx && this.mouseX <= cx + cardW && this.mouseY >= cy && this.mouseY <= cy + cardH;
+        this.draw9Slice(isCardHover ? 'buttonHovered9-Slice' : 'mainPanel9-Slice', cx, cy, cardW, cardH);
+
+        // Item Icon Socket
+        const iconSize = 48;
+        const iconSocketX = cx + 16;
+        const iconSocketY = cy + 18;
+        this.draw9Slice('panelFrame9-Slice', iconSocketX, iconSocketY, iconSize, iconSize);
+
+        if (entry.item.icon) {
+          const iconTex = this.getTexture(entry.item.icon);
+          if (iconTex && iconTex.complete && iconTex.naturalWidth > 0) {
+            if (entry.item.spriteRect) {
+              this.ctx.drawImage(iconTex, entry.item.spriteRect.x, entry.item.spriteRect.y, entry.item.spriteRect.w, entry.item.spriteRect.h, iconSocketX + 12, iconSocketY + 12, 24, 24);
+            } else {
+              this.ctx.drawImage(iconTex, iconSocketX + 12, iconSocketY + 12, 24, 24);
+            }
+          }
+        }
+
+        // Rarity triangle in top-right of socket
+        this.ctx.fillStyle = this.getRarityColor(entry.item.rarity);
+        this.ctx.beginPath();
+        this.ctx.moveTo(iconSocketX + iconSize - 2, iconSocketY + 2);
+        this.ctx.lineTo(iconSocketX + iconSize - 2, iconSocketY + 10);
+        this.ctx.lineTo(iconSocketX + iconSize - 10, iconSocketY + 2);
+        this.ctx.closePath();
+        this.ctx.fill();
+
+        // Item Name & Details
+        this.ctx.fillStyle = this.getRarityColor(entry.item.rarity);
+        this.ctx.font = this.getFont(8);
+        const displayName = entry.item.name.length > 20 ? entry.item.name.substring(0, 19) + '...' : entry.item.name;
+        this.ctx.fillText(displayName, cx + 76, cy + 30);
+
+        this.ctx.fillStyle = '#94a3b8';
+        this.ctx.font = this.getFont(6);
+        this.ctx.fillText(`${entry.item.slot.toUpperCase()} • ILVL ${entry.item.itemLevel}`, cx + 76, cy + 46);
+
+        // Price badge
+        this.ctx.fillStyle = '#ffd60a';
+        this.ctx.font = this.getFont(7);
+        this.ctx.fillText(`COST: ${entry.cost} GOLD`, cx + 76, cy + 66);
+
+        // Buy Button
+        const buyBtnW = 84;
+        const buyBtnH = 28;
+        const buyBtnX = cx + cardW - buyBtnW - 14;
+        const buyBtnY = cy + cardH - buyBtnH - 14;
+        const isBuyHover = this.mouseX >= buyBtnX && this.mouseX <= buyBtnX + buyBtnW && this.mouseY >= buyBtnY && this.mouseY <= buyBtnY + buyBtnH;
+        const canAfford = this.player.gold >= entry.cost;
+
+        this.draw9Slice(isBuyHover ? 'buttonHovered9-Slice' : (canAfford ? 'buttonNormal9-Slice' : 'buttonPressed9-Slice'), buyBtnX, buyBtnY, buyBtnW, buyBtnH);
+        this.ctx.fillStyle = canAfford ? (isBuyHover ? '#fef08a' : '#22c55e') : '#ef4444';
+        this.ctx.font = this.getFont(7);
+        this.ctx.textAlign = 'center';
+        this.ctx.fillText(canAfford ? 'BUY' : 'NO GOLD', buyBtnX + buyBtnW / 2, buyBtnY + 18);
+        this.ctx.textAlign = 'left';
+
+        // Hovered check for tooltip
+        if (isCardHover && !isBuyHover) {
+          hoveredShopItem = entry.item;
+        }
+      }
+
+      // Sell instructions footer
+      this.drawOrnateSprite('dividerMiddle', modalX + 40, modalY + 800, modalW - 80, 10);
+      this.ctx.fillStyle = '#94a3b8';
+      this.ctx.font = this.getFont(7);
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText('TIP: DRAG ANY UNWANTED ITEM FROM YOUR SATCHEL INTO THIS WINDOW TO SELL IT FOR GOLD', modalX + modalW / 2, modalY + 835);
+      this.ctx.textAlign = 'left';
+
+    } else {
+      // --- GUARDIAN / BLACKSMITH / CAPTAIN DIALOGUE BOX ---
+      const dialogBoxW = modalW - 80;
+      const dialogBoxH = 580;
+      const dialogBoxX = modalX + 40;
+      const dialogBoxY = modalY + 150;
+
+      this.draw9Slice('mainPanel9-Slice', dialogBoxX, dialogBoxY, dialogBoxW, dialogBoxH);
+
+      // Dialogue Text
+      this.ctx.fillStyle = '#fef08a';
+      this.ctx.font = this.getFont(9);
+      this.ctx.fillText('CONVERSATION & GUIDANCE', dialogBoxX + 32, dialogBoxY + 40);
+
+      this.drawOrnateSprite('dividerMiddle', dialogBoxX + 28, dialogBoxY + 54, dialogBoxW - 56, 10);
+
+      const dialogues: Record<string, string[]> = {
+        guardian: [
+          '"Greetings, traveler. You stand within Oakhaven, the last bastion of solace in this forsaken valley."',
+          '',
+          '"Vile horrors and blood fiends have overrun the outlands. The Forsaken Keep to the northeast brews with dark malice."',
+          '',
+          '"Hone your combat prowess in the wilds, allocate your celestial passives wisely, and reclaim the lost waypoints."',
+          '',
+          '"May the celestial stars illuminate your path against the creeping doom."'
+        ],
+        blacksmith: [
+          '"Ah! Welcome to the forge. The flames of the ancients burn hot here in the Port of Shadows."',
+          '',
+          '"I specialize in masterwork refinement and Taint Grafting."',
+          '',
+          '"Bring me rare armaments and sacrificial unique relics. With enough gold and blood, we will forge equipment fit for demigods."'
+        ],
+        captain: [
+          '"Hail, warrior! Beyond the Iron Bastion lies the searing heat of The Crimson Peaks."',
+          '',
+          '"My mercenary guild stands ready to deploy beasts and combat companions to aid your march."',
+          '',
+          '"Ensure your defenses are primed before scaling the volcanic caldera."'
+        ]
+      };
+
+      const lines = dialogues[this.activeNPCId] || ['"Stay vigilant out there, hero."'];
+      let lineY = dialogBoxY + 95;
+      for (const line of lines) {
+        this.ctx.fillStyle = line.startsWith('"') ? '#f1f5f9' : '#94a3b8';
+        this.ctx.font = this.getFont(7);
+        this.ctx.fillText(line, dialogBoxX + 32, lineY);
+        lineY += 28;
+      }
+
+      // Objective box
+      const questBoxY = dialogBoxY + dialogBoxH - 130;
+      this.draw9Slice('panelFrame9-Slice', dialogBoxX + 28, questBoxY, dialogBoxW - 56, 95);
+      this.ctx.fillStyle = '#facc15';
+      this.ctx.font = this.getFont(8);
+      this.ctx.fillText('CURRENT EXPEDITION OBJECTIVE:', dialogBoxX + 44, questBoxY + 30);
+
+      this.ctx.fillStyle = '#4ade80';
+      this.ctx.font = this.getFont(7);
+      this.ctx.fillText(`• Clear all combat sectors in Act ${this.currentZone.act || 1} and slay the Apex Blood Overlord.`, dialogBoxX + 44, questBoxY + 58);
+    }
+
+    return hoveredShopItem;
   }
 
   private drawItemTooltip(item: EquipmentItem, rawX: number, rawY: number) {

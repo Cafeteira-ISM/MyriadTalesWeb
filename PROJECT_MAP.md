@@ -522,3 +522,25 @@
       - Quando o herói anda em direção às paredes ou extremidades do mapa (ex: próximo a `x = 70` ou `x = 1330`), a câmera trava na borda do cenário sem avançar para o espaço vazio escuro além da arena.
       - As funções de projeção de clique `screenToWorldX` e `screenToWorldY` operam diretamente sobre as coordenadas da câmera travada, assegurando que o clique para andar e os ataques funcionem com máxima exatidão perto das bordas.
       - O zoom mínimo `minCameraZoom` foi ajustado para `1.38` (1920 / 1400 = 1.3714), garantindo matematicamente que o viewport Full HD 1080p jamais mostre o exterior das áreas de 1400x1400 mesmo em zoom máximo para trás.
+
+47. **Sistema de Interação com NPCs e Comércio (Town NPCs & Merchant Shop):**
+    - **Integração Visual com a Tela de Inventário:**
+      - Ao clicar em qualquer NPC nas cidades (`Guardian`, `Shopkeeper`, `Blacksmith`, `Captain`), a visão de inventário e equipamentos do jogador é aberta na lateral direita, enquanto um modal rúnico central (`960x880` px) é exibido entre os vitais (esquerda) e a mochila (direita).
+      - Moldura rúnica superior com avatar animado do NPC em `dialog_retrat.png`, nome dourado em maiúsculas e subtítulo de função.
+    - **Loja do Mercador (`Shopkeeper`):**
+      - **Catálogo de Mercadorias:** 6 itens à venda (poções de vida, poções de mana e 4 equipamentos de combate gerados proceduralmente e escalados pelo nível do Ato).
+      - **Cards de Produto:** Cada item possui miniatura, indicador de raridade, tipo, iLvl, custo em Gold e botão de compra `BUY` (verde se puder pagar, vermelho `NO GOLD` se insuficiente).
+      - **Restock:** Botão para renovar o catálogo de mercadorias por 25 Gold (`RESTOCK (25G)`).
+      - **Sistema de Venda Intuitivo:** O jogador pode arrastar qualquer item indesejado da sua mochila para dentro do modal do mercador para vendê-lo imediatamente por Gold com efeito sonoro de moedas.
+      - **Tooltip Flutuante:** Passar o mouse sobre qualquer item da loja exibe o tooltip rúnico com todos os atributos, afixos e bônus.
+    - **Balão de Fala Intermediário com Retrato (`dialog_box_medium` & `dialog_retrat`):**
+      - **Escala e Legibilidade em 1080p:** O balão de fala utiliza dimensões generosas (`460x196` px) e a moldura do retrato (`100x100` px), proporcionando leitura imediata e confortável da fonte no canvas Full HD.
+      - **Posição Fixa no Centro Inferior da Tela (Screen Space):** Em vez de se deslocar pelo mundo, todo o conjunto (Retrato + Balão + Botão de Ação) é renderizado como HUD fixo no centro inferior da tela (`this.canvas.height - bh - 24`), perfeitamente acessível e estável independente do zoom ou movimento da câmera.
+      - **Alinhamento do Retrato e do Botão:** A moldura do retrato fica encostada à esquerda do balão (`rx = startX`, `bx = startX + rw - 12`), e o botão de ação direto (`SHOP`, `TASKS`, `FORGE`, `PETS`) com `210x38` px fica posicionado no canto inferior direito, bem rente ao fim do balão (`actBtnX = bx + bw - actBtnW - 20`, `actBtnY = by + bh - actBtnH - 18`).
+      - **Fotos/Retratos PNG Dedicados:** Criados os arquivos PNG individuais na pasta `public/textures/npcs/portraits/` (`guardian.png`, `shopkeeper.png`, `blacksmith.png`, `captain.png`), permitindo substituição e customização direta de arte sem alterar as spritesheets de animação. Tanto o balão inferior quanto o modal central de NPC priorizam essas imagens.
+      - **Interação por Proximidade e Tecla [F] (Sem clique de mouse no NPC):** O clique de mouse diretamente no NPC foi removido para evitar interferências com movimentação e ataques. Ao se aproximar de qualquer NPC na cidade (raio de 80px), surge suavemente apenas o texto compacto `[F] INTERACT` em dourado com sombra projetada sobre a cabeça do jogador. Pressionar `F` abre o balão de diálogo e retrato do NPC no centro inferior da tela. Caso o jogador se afaste (distância > 110px), o diálogo se encerra automaticamente.
+      - **Abertura do Modal e Comércio:** A transição para o modal central e abertura da mochila ocorre ao clicar no botão de ação (`SHOP`, `TASKS`, `FORGE`, `PETS`). Clicar fora no chão ou pressionar `Escape` descarta o diálogo.
+    - **Diálogos e Objetivos (`Guardian`, `Blacksmith`, `Captain`):**
+      - Diálogos atmosféricos de lore narrados pelos guardiões e mestres de cada cidade.
+      - Caixa destacada de objetivo da expedição atual (`CURRENT EXPEDITION OBJECTIVE`), orientando o jogador sobre a progressão do Ato e a localização do chefe.
+      - Fechamento rápido por botão `[X]` dedicado ou tecla `Escape`.
