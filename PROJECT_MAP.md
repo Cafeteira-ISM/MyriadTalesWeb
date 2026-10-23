@@ -258,11 +258,11 @@
     - Zoom dinâmico implementado na arena de combate/cidade variando de `50%` (0.5x grande angular) a `500%` (5.0x close-up nos pixels, com zoom padrão ajustado para 300% / 3.0x para nitidez da pixel art).
     - **Controle por Mouse Wheel:** Rolar a roda do mouse na gameplay aproxima ou afasta a visão suavemente em passos de 10% até o limite de 500%.
     - **Dois Botões de Zoom Dedicados na UI (+ e -):** Empilhados verticalmente no painel direito diretamente abaixo dos 4 botões de classes (`+ ZOOM IN` e `- ZOOM OUT`), acompanhados de um indicador de porcentagem atual (ex: `ZOOM: 300%`), permitindo aproximar até 500%.
-    - **Câmera Travada no Jogador (Player Follow Camera):** A câmera de renderização do mundo agora fica perfeitamente ancorada no herói (`translate(screenCenterX, screenCenterY); scale(zoom); translate(-player.x, -player.y)`), mantendo o personagem sempre no centro exato da tela enquanto ele se desloca.
+    - **Câmera Travada no Jogador e Clamped aos Limites do Mapa:** A câmera segue o jogador suavemente, mas agora possui clamp estrito aos limites da arena (`1400x1400`). Quando o herói se aproxima das paredes ou bordas externas do mapa, a câmera para nos limites (`halfViewW` e `halfViewH`), impedindo completamente que a área preta/escura fora do cenário seja revelada.
     - **Área da Arena Quadrada Otimizada (`1400x1400`):** A dimensão padrão para todas as áreas de combate e cidades foi calibrada para `1400 x 1400` pixels simétricos, com paredes sólidas de perímetro nos 4 cantos. O jogador nasce no centro exato `(700, 700)`.
-    - **Camera Culling no Renderizador:** O loop de renderização calcula o bounding box visível na tela e só desenha os tiles e monstros dentro do viewport ativo (anti-alocação e máxima performance a 60fps).
+    - **Camera Culling no Renderizador:** O loop de renderização calcula o bounding box visível na tela baseado nas coordenadas da câmera clamped e só desenha os tiles e monstros dentro do viewport ativo (anti-alocação e máxima performance a 60fps).
     - **Separação Estrita entre Mundo e UI:** Apenas as entidades e tiles do jogo (piso, paredes, monstros, herói, números de dano) recebem a transformação do zoom e perseguição; toda a interface (HUD superior, vitais, botões, slots de habilidades, inventário e modal) permanece 1:1 estritamente nítida, sem deformações.
-    - **Cálculo de Orientação do Mouse (Facing):** A fórmula de projeção inversa `screenToWorldX` foi alinhada com o pivô central do canvas (`centerX`), garantindo que o personagem vire para a esquerda e para a direita acompanhando com precisão milimétrica a posição do ponteiro do mouse em qualquer nível de zoom.
+    - **Cálculo de Projeção Mouse-World (`screenToWorld`):** Baseado na posição exata da câmera clamped (`cameraX`, `cameraY`), garantindo que cliques no chão, ataques e mira do personagem continuem 100% precisos mesmo quando o jogador estiver encostado nas bordas do mapa.
 18. **World Map Full HD (1920x1080) & Seletor de Atos Destravado (`WorldMapEngine.ts`):**
     - **Alinhamento dos Waypoints ao Pergaminho Ilustrado:**
       - Os waypoints do **Ato 1** foram posicionados nos marcos da arte de pergaminho: Vila inicial (**Oakhaven Town**) nas casas à esquerda `(480, 770)`, floresta densa (**Whispering Woods**) nos pinheiros `(430, 530)`, mina de ferro nos contrafortes `(620, 470)`, fazenda e ponte do moinho (**Windmill Farmlands**) no moinho de vento `(1040, 560)`, e a fortaleza final (**The Forsaken Keep**) no topo da torre gótica à direita `(1650, 280)`.
@@ -500,6 +500,7 @@
 45. **Tela de Configurações e Laboratório de Testes (Settings & Test Lab Dedicated View):**
     - **Visualização Exclusiva e Limpeza da Gameplay:**
       - Acessível pelo botão `CFG` na barra superior ou alternável com `Escape`. A tela principal de combate/cidade fica oculta, exibindo unicamente o cabeçalho superior e uma única janela unificada esticada (`width: canvas.width - 48px`, `height: canvas.height - 94px`) com moldura 9-slice rúnica ocupando todo o enquadramento até próximo às bordas.
+      - Na visualização de Settings, os botões de abas centrais do topo (`MAP` e `TOWN` / `COMBAT`) são completamente ocultados, mantendo o topo limpo e reservado para as abas internas da própria janela e o botão `CFG` para fechá-la.
       - Todos os botões laterais de debug (seleção de classes, zoom e escalas) foram permanentemente removidos da tela de jogo.
     - **Navegação Superior por 3 Abas (`GRAPHICS`, `AUDIO`, `DEVTOOLS`):**
       - **Aba GRAPHICS:**
@@ -513,3 +514,11 @@
         2. **SOUND EFFECTS:** Botão de switch específico (`ON` / `OFF`) para efeitos de magias, ataques e impactos de combate.
       - **Aba DEVTOOLS:**
         1. **Switch Hero Class:** 4 botões compactos na lateral direita (`WARRIOR`, `MAGE`, `HUNTER`, `ROGUE`) com indicador `ACTIVE` em verde para alternância de classe em tempo de execução.
+
+46. **Bloqueio de Área Escura e Limites de Câmera (Camera Viewport Clamping):**
+    - **Contenção Estrita do Viewport dentro dos Limites do Cenário:**
+      - Implementado algoritmo de clamping na câmera em [GameEngine.ts](file:///c:/Users/igorm/OneDrive/Documents/GitHub/MyriadTalesWeb/src/GameEngine.ts) via `updateCamera()`.
+      - As coordenadas da câmera (`cameraX`, `cameraY`) são limitadas entre `halfViewW` e `mapWidth - halfViewW`, e entre `halfViewH` e `mapHeight - halfViewH`.
+      - Quando o herói anda em direção às paredes ou extremidades do mapa (ex: próximo a `x = 70` ou `x = 1330`), a câmera trava na borda do cenário sem avançar para o espaço vazio escuro além da arena.
+      - As funções de projeção de clique `screenToWorldX` e `screenToWorldY` operam diretamente sobre as coordenadas da câmera travada, assegurando que o clique para andar e os ataques funcionem com máxima exatidão perto das bordas.
+      - O zoom mínimo `minCameraZoom` foi ajustado para `1.38` (1920 / 1400 = 1.3714), garantindo matematicamente que o viewport Full HD 1080p jamais mostre o exterior das áreas de 1400x1400 mesmo em zoom máximo para trás.

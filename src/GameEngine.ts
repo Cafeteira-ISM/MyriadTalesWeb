@@ -92,7 +92,7 @@ export class GameEngine {
 
   // Gameplay World Camera Zoom (Only affects gameplay arena, UI stays 1:1)
   public cameraZoom: number = 5.0;
-  public readonly minCameraZoom: number = 0.5;
+  public readonly minCameraZoom: number = 1.38; // Clamped to never show black borders outside 1400x1400 arena (1920 / 1400 = 1.3714)
   public readonly maxCameraZoom: number = 5.0;
 
   // Mouse Click-to-Move Target (World coordinates)
@@ -137,12 +137,35 @@ export class GameEngine {
     return `${scaledSize}px ${family}`;
   }
 
+  // Camera Position (World coordinates, clamped to map boundaries)
+  public cameraX: number = 480;
+  public cameraY: number = 270;
+  public readonly mapWidth: number = 1400;
+  public readonly mapHeight: number = 1400;
+
+  public updateCamera() {
+    const halfViewW = (this.canvas.width / 2) / this.cameraZoom;
+    const halfViewH = (this.canvas.height / 2) / this.cameraZoom;
+
+    if (this.mapWidth <= halfViewW * 2) {
+      this.cameraX = this.mapWidth / 2;
+    } else {
+      this.cameraX = Math.max(halfViewW, Math.min(this.mapWidth - halfViewW, this.player.x));
+    }
+
+    if (this.mapHeight <= halfViewH * 2) {
+      this.cameraY = this.mapHeight / 2;
+    } else {
+      this.cameraY = Math.max(halfViewH, Math.min(this.mapHeight - halfViewH, this.player.y));
+    }
+  }
+
   public screenToWorldX(screenX: number): number {
-    return this.player.x + (screenX - this.canvas.width / 2) / this.cameraZoom;
+    return this.cameraX + (screenX - this.canvas.width / 2) / this.cameraZoom;
   }
 
   public screenToWorldY(screenY: number): number {
-    return this.player.y + (screenY - this.canvas.height / 2) / this.cameraZoom;
+    return this.cameraY + (screenY - this.canvas.height / 2) / this.cameraZoom;
   }
 
   // Current World Zone State
@@ -1196,7 +1219,9 @@ export class GameEngine {
         const midX = Math.floor(this.canvas.width / 2);
         const tabW = 150;
         const tabGap = 16;
-        if (this.activeView === 'inventory' || this.activeView === 'tree' || this.activeView === 'ascendancy' || this.activeView === 'settings') {
+        if (this.activeView === 'settings') {
+          // No top navigation tabs in settings
+        } else if (this.activeView === 'inventory' || this.activeView === 'tree' || this.activeView === 'ascendancy') {
           if (this.mouseX >= midX - 75 && this.mouseX <= midX + 75) {
             audio.play('ui_click', 0.6);
             this.activeView = 'game';
@@ -2156,6 +2181,9 @@ export class GameEngine {
     if (this.victoryBannerTimer > 0) {
       this.victoryBannerTimer = Math.max(0, this.victoryBannerTimer - dt);
     }
+
+    // Update clamped camera position
+    this.updateCamera();
   }
 
   private updateLoadingScreen(dt: number) {
@@ -2342,28 +2370,30 @@ export class GameEngine {
     }
 
     // -------------------------------------------------------------
-    // GAMEPLAY WORLD RENDERING (Camera Anchored Directly to Player)
+    // GAMEPLAY WORLD RENDERING (Camera Anchored and Clamped to Map)
     // -------------------------------------------------------------
+    this.updateCamera();
+
     this.ctx.save();
-    // Center camera viewport exactly on player's world position
+    // Center camera viewport on clamped world position
     const screenCenterX = this.canvas.width / 2;
     const screenCenterY = this.canvas.height / 2;
     this.ctx.translate(screenCenterX, screenCenterY);
     this.ctx.scale(this.cameraZoom, this.cameraZoom);
-    this.ctx.translate(-Math.round(this.player.x), -Math.round(this.player.y));
+    this.ctx.translate(-Math.round(this.cameraX), -Math.round(this.cameraY));
     this.ctx.imageSmoothingEnabled = false;
 
     // 1. Draw Dungeon Floor Tiles with Camera Culling (Square 1400x1400 world)
     const floorTex = this.textures.get('env_floor');
     if (floorTex) {
       const sz = 48;
-      // Calculate visible viewport bounding box in world space
+      // Calculate visible viewport bounding box in world space using clamped camera position
       const halfViewW = (screenCenterX / this.cameraZoom) + sz;
       const halfViewH = (screenCenterY / this.cameraZoom) + sz;
-      const startX = Math.max(0, Math.floor((this.player.x - halfViewW) / sz) * sz);
-      const endX = Math.min(1400, Math.ceil((this.player.x + halfViewW) / sz) * sz);
-      const startY = Math.max(0, Math.floor((this.player.y - halfViewH) / sz) * sz);
-      const endY = Math.min(1400, Math.ceil((this.player.y + halfViewH) / sz) * sz);
+      const startX = Math.max(0, Math.floor((this.cameraX - halfViewW) / sz) * sz);
+      const endX = Math.min(this.mapWidth, Math.ceil((this.cameraX + halfViewW) / sz) * sz);
+      const startY = Math.max(0, Math.floor((this.cameraY - halfViewH) / sz) * sz);
+      const endY = Math.min(this.mapHeight, Math.ceil((this.cameraY + halfViewH) / sz) * sz);
 
       for (let y = startY; y < endY; y += sz) {
         for (let x = startX; x < endX; x += sz) {
@@ -2624,12 +2654,14 @@ export class GameEngine {
     const tabH = 38;
     const tabGap = 16;
     const tabs: { id: 'game' | 'map'; label: string; x: number; w: number }[] =
-      (this.activeView === 'inventory' || this.activeView === 'tree' || this.activeView === 'ascendancy')
-        ? [{ id: 'game', label: this.currentZone.isTown ? 'TOWN' : 'COMBAT', x: midX - 75, w: 150 }]
-        : [
-            { id: 'game', label: this.currentZone.isTown ? 'TOWN' : 'COMBAT', x: midX - tabW - tabGap / 2, w: tabW },
-            { id: 'map', label: 'MAP', x: midX + tabGap / 2, w: tabW }
-          ];
+      this.activeView === 'settings'
+        ? []
+        : (this.activeView === 'inventory' || this.activeView === 'tree' || this.activeView === 'ascendancy')
+          ? [{ id: 'game', label: this.currentZone.isTown ? 'TOWN' : 'COMBAT', x: midX - 75, w: 150 }]
+          : [
+              { id: 'game', label: this.currentZone.isTown ? 'TOWN' : 'COMBAT', x: midX - tabW - tabGap / 2, w: tabW },
+              { id: 'map', label: 'MAP', x: midX + tabGap / 2, w: tabW }
+            ];
 
     tabs.forEach(tab => {
       const isHover = this.mouseX >= tab.x && this.mouseX <= tab.x + tab.w && this.mouseY >= 16 && this.mouseY <= 16 + tabH;

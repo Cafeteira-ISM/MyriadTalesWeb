@@ -16,6 +16,8 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
     - Master Audio: título em amarelo ouro `#fef08a` com botão de switch geral (`ON` / `OFF`).
     - Sound Effects: título em amarelo ouro `#fef08a` com botão de switch específico para sons de ataques e magias (`ON` / `OFF`).
   - **DEVTOOLS:** Botões compactos de troca de classe (`WARRIOR`, `MAGE`, `HUNTER`, `ROGUE`) com indicador `ACTIVE`.
+- [x] Ocultar os botões de abas centrais do topo (`MAP` e `TOWN` / `COMBAT`) durante a exibição da tela `Settings`, mantendo o topo limpo e reservado apenas para o botão `CFG`.
+- [x] **Clamping de Câmera e Bloqueio de Área Escura:** Câmera agora trava nos limites das bordas da arena (`1400x1400`), impedindo a visualização do espaço preto/vazio fora do mapa, com projeção de mouse recalculada (`cameraX`, `cameraY`) e `minCameraZoom` calibrado para 1.38.
 
 ---
 
