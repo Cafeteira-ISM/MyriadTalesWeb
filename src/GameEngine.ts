@@ -100,6 +100,34 @@ export class DamageNumber {
   public color: string = '#ffffff';
 }
 
+export type MonsterTier = 'common' | 'champion' | 'elite' | 'miniboss' | 'boss';
+
+export type MonsterAffix = 
+  | 'vampiric'       // Heals for 25% of damage dealt
+  | 'volatile'       // Explodes on death after 1.2s telegraphed circle
+  | 'barrier'        // Elemental shield absorbing 40% of damage
+  | 'frostbind'      // Chill attacks slow player movement and attack speed by 35%
+  | 'thorns'         // Reflects 12% physical damage back to attacker
+  | 'blink';         // Repositions evasively on heavy damage / low HP
+
+export interface DebuffDefinition {
+  key: string;
+  tex: string;
+  name: string;
+  effect: string;
+  color: string;
+}
+
+export const DEBUFF_DEFINITIONS: readonly DebuffDefinition[] = [
+  { key: 'chill', tex: 'tex_debuff_chill', name: 'FROSTBIND (CHILL)', effect: '-35.0% MOVEMENT SPEED', color: '#38bdf8' },
+  { key: 'bleed', tex: 'tex_debuff_bleed', name: 'DEEP BLEED', effect: 'PHYSICAL DAMAGE OVER TIME', color: '#f87171' },
+  { key: 'poison', tex: 'tex_debuff_poison', name: 'VILE POISON', effect: 'CHAOS DAMAGE OVER TIME', color: '#4ade80' },
+  { key: 'burn', tex: 'tex_debuff_burn', name: 'IGNITE (BURN)', effect: 'FIRE DAMAGE OVER TIME', color: '#fb923c' },
+  { key: 'shock', tex: 'tex_debuff_shock', name: 'SHOCK', effect: '+20.0% DAMAGE TAKEN', color: '#facc15' },
+  { key: 'stun', tex: 'tex_debuff_stun', name: 'STUNNED', effect: 'CANNOT MOVE OR ACT', color: '#e2e8f0' },
+  { key: 'curse', tex: 'tex_debuff_curse', name: 'VOID CURSE', effect: '-25.0% ALL RESISTANCES', color: '#c084fc' }
+];
+
 export class Monster {
   public active: boolean = false;
   public id: string = '';
@@ -121,7 +149,55 @@ export class Monster {
   public attackVariant: number = 1;
   public deathTimer: number = 0;
   public hurtTimer: number = 0;
+
+  // Tier & Non-Linear Scaling Stats
+  public tier: MonsterTier = 'common';
+  public damage: number = 15;
+  public armor: number = 0;
+  public level: number = 1;
+  public ccTenacity: number = 0.0; // 0.0 to 1.0 (resists stuns / slows)
+  public knockbackResist: number = 0.0; // 0.0 to 1.0 (0 = full KB, 1 = immune)
+
+  // Affixes & Modifiers
+  public affixes: MonsterAffix[] = [];
+  public barrierHp: number = 0;
+  public maxBarrierHp: number = 0;
+  public barrierRechargeTimer: number = 0;
+  public blinkCooldown: number = 0;
+
+  // Volatile Death Explosion
+  public deathExplosionTimer: number = 0;
+  public deathExplosionRadius: number = 95;
+  public deathExplosionDamage: number = 0;
+  public hasExploded: boolean = false;
+
+  // Boss Phase Mechanics & Stagger
+  public staggerMax: number = 100;
+  public staggerCurrent: number = 0;
+  public isStaggered: boolean = false;
+  public staggerTimer: number = 0;
+  public nextPhaseIndex: number = 0; // 0: 75%, 1: 50%, 2: 25%
 }
+
+// -------------------------------------------------------------
+// BLACKSMITH & RUNIC FORGE CONSTANTS
+// -------------------------------------------------------------
+export const REFINE_GOLD_BASE: Record<number, number> = {
+  1: 150, 2: 300, 3: 600, 4: 1200, 5: 2500, 6: 5000, 7: 10000, 8: 20000, 9: 40000, 10: 75000, 11: 150000, 12: 300000
+};
+
+export const REFINE_SUCCESS_RATES: Record<number, number> = {
+  1: 100, 2: 100, 3: 95, 4: 90, 5: 80, 6: 70, 7: 60, 8: 50, 9: 40, 10: 30, 11: 20, 12: 10
+};
+
+export const TAINT_GOLD_COST = 25000;
+export const TAINT_VOID_CORE_COST = 1;
+export const TAINT_PROBABILITIES = {
+  mythicJackpot: 5,   // 5% Mythic Tainted
+  greaterAffix: 25,   // 25% Boost highest tier affix
+  brickUnchanged: 35, // 35% Bricked: locked forever
+  destroyed: 35       // 35% Obliterated to ashes
+};
 
 export class GameEngine {
   private canvas: HTMLCanvasElement;
@@ -570,11 +646,68 @@ export class GameEngine {
       cold: 0,
       lightning: 0,
       chaos: 0
+    },
+    materials: {
+      ironScraps: 25,
+      arcaneDust: 12,
+      forgedIngot: 6,
+      voidCore: 1
     }
   };
 
   public damageNumberPool: ObjectPool<DamageNumber>;
   public monsterPool: ObjectPool<Monster>;
+  public playerChillTimer: number = 0;
+  public playerBleedTimer: number = 0;
+  public playerPoisonTimer: number = 0;
+  public playerBurnTimer: number = 0;
+  public playerShockTimer: number = 0;
+  public playerStunTimer: number = 0;
+  public playerCurseTimer: number = 0;
+
+  // Helper method to get active debuff count for HUD layout
+  public getActiveDebuffCount(): number {
+    let count = 0;
+    if (this.playerChillTimer > 0) count++;
+    if (this.playerBleedTimer > 0) count++;
+    if (this.playerPoisonTimer > 0) count++;
+    if (this.playerBurnTimer > 0) count++;
+    if (this.playerShockTimer > 0) count++;
+    if (this.playerStunTimer > 0) count++;
+    if (this.playerCurseTimer > 0) count++;
+    return count;
+  }
+
+  // Helper method to get active debuff timer by key
+  public getDebuffTimer(key: string): number {
+    switch (key) {
+      case 'chill': return this.playerChillTimer;
+      case 'bleed': return this.playerBleedTimer;
+      case 'poison': return this.playerPoisonTimer;
+      case 'burn': return this.playerBurnTimer;
+      case 'shock': return this.playerShockTimer;
+      case 'stun': return this.playerStunTimer;
+      case 'curse': return this.playerCurseTimer;
+      default: return 0;
+    }
+  }
+
+  // Blacksmith Forge & Taint System State
+  public forgeTab: 'refine' | 'salvage' | 'taint' = 'refine';
+  public forgeRefineItem: EquipmentItem | null = null;
+  public forgeSalvageItem: EquipmentItem | null = null;
+  public forgeTaintTargetItem: EquipmentItem | null = null;
+  public forgeTaintSacrificeItem: EquipmentItem | null = null;
+  public forgeStatusMessage: string = '';
+  public forgeStatusColor: string = '#f87171';
+  public forgeStatusTimer: number = 0;
+  public playerMaterials: Record<string, number> = {
+    scrap: 25,
+    arcane_dust: 12,
+    forged_steel: 6,
+    primordial_essence: 2,
+    void_core: 1
+  };
   public projectilePool: ObjectPool<Projectile>;
   public skillEffectPool: ObjectPool<ActiveSkillEffect>;
 
@@ -594,6 +727,22 @@ export class GameEngine {
       m.hitFlash = 0;
       m.attackCooldown = 0;
       m.deathTimer = 0;
+      m.tier = 'common';
+      m.affixes = [];
+      m.armor = 0;
+      m.barrierHp = 0;
+      m.maxBarrierHp = 0;
+      m.barrierRechargeTimer = 0;
+      m.isBoss = false;
+      m.isMiniBoss = false;
+      m.nextPhaseIndex = 0;
+      m.staggerCurrent = 0;
+      m.staggerMax = 100;
+      m.isStaggered = false;
+      m.staggerTimer = 0;
+      m.deathExplosionTimer = 0;
+      m.hasExploded = false;
+      m.blinkCooldown = 0;
       m.hurtTimer = 0;
       m.state = 'Idle';
     });
@@ -679,8 +828,20 @@ export class GameEngine {
   }
 
   public travelToZone(waypointId: string, skipLoading: boolean = false) {
-    const wp = this.worldMap.waypoints.get(waypointId);
+    // If traveling to a waypoint from a different act, ensure that act's waypoints are loaded
+    let wp = this.worldMap.waypoints.get(waypointId);
+    if (!wp) {
+      if (waypointId.startsWith('act1_')) this.worldMap.setAct(1);
+      else if (waypointId.startsWith('act2_')) this.worldMap.setAct(2);
+      else if (waypointId.startsWith('act3_')) this.worldMap.setAct(3);
+      wp = this.worldMap.waypoints.get(waypointId);
+    }
     if (!wp) return;
+
+    // Fast travel to a town automatically unlocks that town
+    if (wp.status === 'locked' && wp.type === 'town') {
+      wp.status = 'unlocked';
+    }
 
     if (!skipLoading) {
       // Trigger smooth 2.5s loading screen transition
@@ -699,8 +860,18 @@ export class GameEngine {
   }
 
   public applyZoneTransfer(waypointId: string) {
-    const wp = this.worldMap.waypoints.get(waypointId);
+    let wp = this.worldMap.waypoints.get(waypointId);
+    if (!wp) {
+      if (waypointId.startsWith('act1_')) this.worldMap.setAct(1);
+      else if (waypointId.startsWith('act2_')) this.worldMap.setAct(2);
+      else if (waypointId.startsWith('act3_')) this.worldMap.setAct(3);
+      wp = this.worldMap.waypoints.get(waypointId);
+    }
     if (!wp) return;
+
+    if (wp.status === 'locked' && wp.type === 'town') {
+      wp.status = 'unlocked';
+    }
 
     this.currentZone = {
       id: wp.id,
@@ -938,6 +1109,29 @@ export class GameEngine {
           baseMaxHp += v * 2;
           baseMaxMana += v * 2;
           totalArmor += v;
+        }
+      }
+
+      // Apply Refinement scaling (+1.5% base stat scaling per level)
+      if (item.refineLevel && item.refineLevel > 0) {
+        const refineBonus = item.refineLevel * 1.5;
+        if (item.slot === 'weapon') {
+          bonusDamagePct += refineBonus;
+        } else if (item.slot === 'helm' || item.slot === 'chest' || item.slot === 'boots' || item.slot === 'legs' || item.slot === 'gloves' || item.slot === 'shield') {
+          totalArmor += totalArmor * (item.refineLevel * 0.015);
+        } else if (item.slot === 'amulet' || item.slot === 'ring' || item.slot === 'belt') {
+          baseMaxHp += baseMaxHp * (item.refineLevel * 0.015);
+        }
+      }
+
+      // Apply Tainted power bonuses
+      if (item.isTainted && item.taintedPower) {
+        if (item.taintedPower.includes('+35% All Stats')) {
+          bonusDamagePct += 35.0;
+          totalArmor += totalArmor * 0.35;
+          baseMaxHp *= 1.35;
+        } else if (item.taintedPower.includes('+15% Chaos Damage')) {
+          incChaosPct += 15.0;
         }
       }
     }
@@ -1198,7 +1392,27 @@ export class GameEngine {
       ['skill_smoke_screen', '/assets/skills/rogue/smoke_screen.png'],
       ['skill_adrenaline', '/assets/skills/rogue/adrenaline.png'],
       ['skill_blade_flurry', '/assets/skills/rogue/blade_flurry.png'],
-      ['skill_shadow_clone', '/assets/skills/rogue/shadow_clone.png']
+      ['skill_shadow_clone', '/assets/skills/rogue/shadow_clone.png'],
+      // Forge Materials
+      ['mat_scrap', '/textures/items/materials/scrap.png'],
+      ['mat_arcane_dust', '/textures/items/materials/arcane_dust.png'],
+      ['mat_forged_steel', '/textures/items/materials/forged_steel.png'],
+      ['mat_primordial_essence', '/textures/items/materials/primordial_essence.png'],
+      ['mat_void_core', '/textures/items/materials/void_core.png'],
+      ['star_favorite', '/textures/ui/star_favorite.png'],
+      // Monster Rarity Skulls
+      ['tex_skull_champion', '/textures/icons/rarity/skull_champion.png'],
+      ['tex_skull_elite', '/textures/icons/rarity/skull_elite.png'],
+      ['tex_skull_miniboss', '/textures/icons/rarity/skull_miniboss.png'],
+      ['tex_skull_boss', '/textures/icons/rarity/skull_boss.png'],
+      // Debuff Icons
+      ['tex_debuff_chill', '/textures/icons/debuffs/debuff_chill.png'],
+      ['tex_debuff_bleed', '/textures/icons/debuffs/debuff_bleed.png'],
+      ['tex_debuff_poison', '/textures/icons/debuffs/debuff_poison.png'],
+      ['tex_debuff_burn', '/textures/icons/debuffs/debuff_burn.png'],
+      ['tex_debuff_shock', '/textures/icons/debuffs/debuff_shock.png'],
+      ['tex_debuff_stun', '/textures/icons/debuffs/debuff_stun.png'],
+      ['tex_debuff_curse', '/textures/icons/debuffs/debuff_curse.png']
     ];
 
     const promises = list.map(([key, src]) => {
@@ -1840,18 +2054,22 @@ export class GameEngine {
       const modalX = 440;
       const modalY = 70;
       const modalW = 960;
+      const modalH = 880;
 
       // Close button for NPC Center modal [X] (top right: modalX + modalW - 36, modalY + 12)
       const closeNpcX = modalX + modalW - 36;
       const closeNpcY = modalY + 12;
       if (this.mouseX >= closeNpcX && this.mouseX <= closeNpcX + 24 && this.mouseY >= closeNpcY && this.mouseY <= closeNpcY + 24) {
         audio.play('ui_click', 0.6);
+        this.clearForgeItems();
         this.activeNPCId = null;
         return;
       }
 
       // Shopkeeper Buy / Refresh interactions
-      if (this.activeNPCId === 'shopkeeper') {
+      if (this.activeNPCId === 'blacksmith') {
+        if (this.handleBlacksmithMouseDown(modalX, modalY, modalW, modalH)) return;
+      } else if (this.activeNPCId === 'shopkeeper') {
         // Refresh Wares Button (Gold cost: 25)
         const refBtnX = modalX + modalW - 170;
         const refBtnY = modalY + 140;
@@ -2014,6 +2232,18 @@ export class GameEngine {
       }
     }
 
+    // Check Dropping item to Blacksmith Forge
+    if (this.activeNPCId === 'blacksmith') {
+      const modalX = 440;
+      const modalY = 70;
+      const modalW = 960;
+      const modalH = 880;
+      if (this.mouseX >= modalX && this.mouseX <= modalX + modalW && this.mouseY >= modalY && this.mouseY <= modalY + modalH) {
+        this.handleForgeDrop(dragged);
+        return;
+      }
+    }
+
     // Check target Equipped Slots drop (centered around eqCenterX = 1550)
     const eqCenterX = 1550;
     const eqSlots: { slot: keyof GameEngine['equipment']; x: number; y: number }[] = [
@@ -2076,102 +2306,243 @@ export class GameEngine {
     }
   }
 
+  private configureMonster(
+    m: Monster,
+    baseType: { id: string; name: string; prefix: string; hp: number; dmg: number; speed: number; armor: number },
+    tier: MonsterTier,
+    zoneLevel: number,
+    act: number,
+    sharedAffix?: MonsterAffix
+  ) {
+    const lvl = Math.max(1, zoneLevel);
+    m.id = baseType.id;
+    m.name = baseType.name;
+    m.animPrefix = baseType.prefix;
+    m.level = lvl;
+    m.tier = tier;
+    m.facingLeft = Math.random() > 0.5;
+    m.hitFlash = 0;
+    m.attackCooldown = Math.random() * 0.8;
+    m.deathTimer = 0;
+    m.hurtTimer = 0;
+    m.state = 'Idle';
+    m.staggerCurrent = 0;
+    m.isStaggered = false;
+    m.staggerTimer = 0;
+    m.nextPhaseIndex = 0;
+    m.blinkCooldown = 0;
+    m.hasExploded = false;
+    m.deathExplosionTimer = 0;
+
+    // Non-linear scaling curves by area level (float precision):
+    // HP(lvl) = BaseHP * (1.0 + 0.18 * lvl)^1.35
+    // Dmg(lvl) = BaseDmg * (1.0 + 0.12 * lvl)^1.20
+    // Armor(lvl) = BaseArmor * (1.0 + 0.15 * lvl)
+    const hpCurve = Math.pow(1.0 + 0.18 * lvl, 1.35);
+    const dmgCurve = Math.pow(1.0 + 0.12 * lvl, 1.20);
+    const armorCurve = 1.0 + 0.15 * lvl;
+
+    let tierHpMult = 1.0;
+    let tierDmgMult = 1.0;
+    let tierScale = 1.0;
+    let ccTenacity = 0.0;
+    let kbResist = 0.0;
+
+    const availableAffixes: MonsterAffix[] = ['vampiric', 'volatile', 'barrier', 'frostbind', 'thorns', 'blink'];
+    m.affixes = [];
+
+    if (tier === 'champion') {
+      tierHpMult = 1.8;
+      tierDmgMult = 1.3;
+      tierScale = 1.15;
+      ccTenacity = 0.30;
+      kbResist = 0.40;
+      m.isMiniBoss = false;
+      m.isBoss = false;
+      m.name = `Champion ${baseType.name}`;
+      const affix = sharedAffix || availableAffixes[Math.floor(Math.random() * availableAffixes.length)];
+      m.affixes = [affix];
+    } else if (tier === 'elite') {
+      tierHpMult = 4.0;
+      tierDmgMult = 1.6;
+      tierScale = 1.35;
+      ccTenacity = 0.60;
+      kbResist = 1.0; // Immune to knockback
+      m.isMiniBoss = false;
+      m.isBoss = false;
+      m.name = `Elder ${baseType.name}`;
+      const shuffled = [...availableAffixes].sort(() => Math.random() - 0.5);
+      m.affixes = shuffled.slice(0, 2);
+    } else if (tier === 'miniboss') {
+      tierHpMult = 10.0;
+      tierDmgMult = 2.0;
+      tierScale = 2.0;
+      ccTenacity = 0.80;
+      kbResist = 1.0; // Immune to knockback
+      m.isMiniBoss = true;
+      m.isBoss = false;
+      const shuffled = [...availableAffixes].sort(() => Math.random() - 0.5);
+      m.affixes = shuffled.slice(0, 2);
+    } else if (tier === 'boss') {
+      tierHpMult = act === 1 ? 30.0 : (act === 2 ? 40.0 : 50.0);
+      tierDmgMult = act === 1 ? 2.5 : (act === 2 ? 3.2 : 4.0);
+      tierScale = 2.2;
+      ccTenacity = 1.0;
+      kbResist = 1.0;
+      m.isMiniBoss = true;
+      m.isBoss = true;
+      m.affixes = ['vampiric', 'barrier', 'volatile'];
+    } else {
+      // Common mobs
+      tierHpMult = 1.0;
+      tierDmgMult = 1.0;
+      tierScale = 1.0;
+      ccTenacity = 0.0;
+      kbResist = 0.0;
+      m.isMiniBoss = false;
+      m.isBoss = false;
+    }
+
+    m.scale = tierScale;
+    m.ccTenacity = ccTenacity;
+    m.knockbackResist = kbResist;
+
+    m.hp = Math.round(baseType.hp * hpCurve * tierHpMult);
+    m.maxHp = m.hp;
+    m.damage = Math.round(baseType.dmg * dmgCurve * tierDmgMult);
+    m.armor = Math.round(baseType.armor * armorCurve);
+    m.speed = baseType.speed;
+
+    // Elemental Barrier shield
+    if (m.affixes.includes('barrier')) {
+      m.maxBarrierHp = Math.round(m.maxHp * 0.40);
+      m.barrierHp = m.maxBarrierHp;
+      m.barrierRechargeTimer = 0;
+    } else {
+      m.maxBarrierHp = 0;
+      m.barrierHp = 0;
+    }
+  }
+
   private spawnMonsters() {
-    const monsterTypes = [
-      { id: 'skeleton', name: 'Skeleton Warrior', prefix: 'skeleton', hp: 160, speed: 100 },
-      { id: 'slime', name: 'Toxic Slime', prefix: 'slime', hp: 120, speed: 70 },
-      { id: 'werewolf', name: 'Feral Werewolf', prefix: 'werewolf', hp: 260, speed: 140 },
-      { id: 'armored_orc', name: 'Armored Orc', prefix: 'armored_orc', hp: 320, speed: 85 },
-      { id: 'demon', name: 'Blood Demon', prefix: 'demon', hp: 200, speed: 110 },
-      { id: 'orc', name: 'Orc Berserker', prefix: 'orc', hp: 220, speed: 90 },
+    const baseMonsterTypes = [
+      { id: 'skeleton', name: 'Skeleton Warrior', prefix: 'skeleton', hp: 160, dmg: 14, speed: 100, armor: 12 },
+      { id: 'slime', name: 'Toxic Slime', prefix: 'slime', hp: 120, dmg: 11, speed: 75, armor: 6 },
+      { id: 'werewolf', name: 'Feral Werewolf', prefix: 'werewolf', hp: 240, dmg: 22, speed: 135, armor: 16 },
+      { id: 'armored_orc', name: 'Armored Orc', prefix: 'armored_orc', hp: 320, dmg: 19, speed: 85, armor: 36 },
+      { id: 'demon', name: 'Blood Demon', prefix: 'demon', hp: 200, dmg: 25, speed: 110, armor: 14 },
+      { id: 'orc', name: 'Orc Berserker', prefix: 'orc', hp: 220, dmg: 18, speed: 90, armor: 20 },
     ];
+
+    const act = this.currentZone.act || 1;
+    const zoneLevel = Math.max(1, this.currentZone.levelReq || 1);
 
     // If this is a dedicated Boss Zone, spawn the act boss immediately
     if (this.currentZone.type === 'boss') {
       this.spawnMiniBoss(true);
-      // Spawn a few minions around
-      for (let i = 0; i < 8; i++) {
+      // Spawn minions around the arena: Act 1: 8, Act 2: 12, Act 3: 16
+      const minionCount = act === 1 ? 8 : (act === 2 ? 12 : 16);
+      for (let i = 0; i < minionCount; i++) {
         const m = this.monsterPool.get();
-        const type = monsterTypes[i % monsterTypes.length];
-        m.id = type.id;
-        m.name = type.name;
-        m.animPrefix = type.prefix;
-        m.hp = type.hp;
-        m.maxHp = type.hp;
-        m.speed = type.speed;
-        m.scale = 1.0;
-        m.isMiniBoss = false;
-        m.isBoss = false;
+        const base = baseMonsterTypes[i % baseMonsterTypes.length];
+        const isChamp = i % 4 === 0;
+        this.configureMonster(m, base, isChamp ? 'champion' : 'common', zoneLevel, act);
         m.x = 200 + Math.random() * 1000;
         m.y = 200 + Math.random() * 1000;
       }
       return;
     }
 
-    // Normal field / dungeon zone: spawn 18 normal mobs
-    for (let i = 0; i < 18; i++) {
+    // Normal field / dungeon zone density by Act:
+    // Act 1 (Nv 1-10): 16 mobs (12 common, 1 champ pack of 3, 1 elite)
+    // Act 2 (Nv 12-28): 26 mobs (18 common, 2 champ packs of 3, 2 elites)
+    // Act 3 (Nv 30-45+): 38 mobs (26 common, 3 champ packs of 3, 3 elites)
+    const eliteCount = act === 1 ? 1 : (act === 2 ? 2 : 3);
+    const championPacks = act === 1 ? 1 : (act === 2 ? 2 : 3);
+    const commonCount = act === 1 ? 12 : (act === 2 ? 18 : 26);
+
+    const availableAffixes: MonsterAffix[] = ['vampiric', 'volatile', 'barrier', 'frostbind', 'thorns', 'blink'];
+
+    // 1. Spawn Common mobs
+    for (let i = 0; i < commonCount; i++) {
       const m = this.monsterPool.get();
-      const type = monsterTypes[i % monsterTypes.length];
-      m.id = type.id;
-      m.name = type.name;
-      m.animPrefix = type.prefix;
-      m.hp = type.hp;
-      m.maxHp = type.hp;
-      m.speed = type.speed;
-      m.scale = 1.0;
-      m.isMiniBoss = false;
-      m.isBoss = false;
+      const base = baseMonsterTypes[i % baseMonsterTypes.length];
+      this.configureMonster(m, base, 'common', zoneLevel, act);
       m.x = 120 + Math.random() * 1160;
       m.y = 120 + Math.random() * 1160;
+    }
+
+    // 2. Spawn Champion Packs (packs of 3 sharing 1 affix)
+    for (let p = 0; p < championPacks; p++) {
+      const sharedAffix = availableAffixes[Math.floor(Math.random() * availableAffixes.length)];
+      const base = baseMonsterTypes[(p * 2 + 1) % baseMonsterTypes.length];
+      const packCenterX = 250 + Math.random() * 900;
+      const packCenterY = 250 + Math.random() * 900;
+      for (let k = 0; k < 3; k++) {
+        const m = this.monsterPool.get();
+        this.configureMonster(m, base, 'champion', zoneLevel, act, sharedAffix);
+        m.x = packCenterX + (Math.random() * 80 - 40);
+        m.y = packCenterY + (Math.random() * 80 - 40);
+      }
+    }
+
+    // 3. Spawn Elites (commanders with aura and 2 affixes)
+    for (let e = 0; e < eliteCount; e++) {
+      const m = this.monsterPool.get();
+      const base = baseMonsterTypes[(e * 3 + 2) % baseMonsterTypes.length];
+      this.configureMonster(m, base, 'elite', zoneLevel, act);
+      m.x = 200 + Math.random() * 1000;
+      m.y = 200 + Math.random() * 1000;
     }
   }
 
   private spawnMiniBoss(isMajorBoss: boolean = false) {
     this.miniBossSpawned = true;
     const m = this.monsterPool.get();
+    const act = this.currentZone.act || 1;
+    const zoneLevel = Math.max(1, this.currentZone.levelReq || 1);
 
     if (isMajorBoss) {
       m.id = 'act_boss';
-      const act = this.currentZone.act || 1;
-      
-      // Blood Monster Act Bosses
-      if (act === 1) {
-        m.name = 'Malakor, Blood Overlord';
-        m.hp = 1800;
-        m.maxHp = 1800;
-        m.speed = 100;
-      } else if (act === 2) {
-        m.name = 'Gorgoroth, Leviathan of Blood';
-        m.hp = 3600;
-        m.maxHp = 3600;
-        m.speed = 110;
-      } else {
-        m.name = 'Ignis Bloodreaper, Apex of Doom';
-        m.hp = 6500;
-        m.maxHp = 6500;
-        m.speed = 125;
+      let bossName = 'Malakor, Blood Overlord';
+      if (act === 2) {
+        bossName = 'Gorgoroth, Leviathan of Blood';
+      } else if (act === 3) {
+        bossName = 'Ignis Bloodreaper, Apex of Doom';
       }
 
-      m.animPrefix = 'blood_monster';
-      m.scale = 2.0; // Imposing boss size (100x100 frame scaled)
+      const bossBase = {
+        id: 'blood_monster',
+        name: bossName,
+        prefix: 'blood_monster',
+        hp: act === 1 ? 1800 : (act === 2 ? 3600 : 6500),
+        dmg: act === 1 ? 32 : (act === 2 ? 55 : 95),
+        speed: act === 1 ? 100 : (act === 2 ? 110 : 125),
+        armor: act === 1 ? 35 : (act === 2 ? 70 : 120)
+      };
+
+      this.configureMonster(m, bossBase, 'boss', zoneLevel, act);
+      m.scale = 2.2;
       m.isBoss = true;
       m.isMiniBoss = true;
     } else {
       const bossArchetypes = [
-        { name: 'Gorefang the Behemoth', prefix: 'werewolf', hp: 750, speed: 120 },
-        { name: 'Ironcrusher Warlord', prefix: 'armored_orc', hp: 900, speed: 85 },
-        { name: 'Malakor Voidstalker', prefix: 'demon', hp: 800, speed: 110 }
+        { name: 'Gorefang the Behemoth', prefix: 'werewolf', hp: 450, dmg: 28, speed: 120, armor: 25 },
+        { name: 'Ironcrusher Warlord', prefix: 'armored_orc', hp: 550, dmg: 24, speed: 85, armor: 50 },
+        { name: 'Malakor Voidstalker', prefix: 'demon', hp: 480, dmg: 32, speed: 110, armor: 22 }
       ];
       const selected = bossArchetypes[Math.floor(Math.random() * bossArchetypes.length)];
       m.id = 'mini_boss';
-      m.name = selected.name;
-      m.animPrefix = selected.prefix;
-      m.hp = selected.hp;
-      m.maxHp = selected.hp;
-      m.speed = selected.speed;
-      m.scale = 2.0; // 2x sprite scale for mini-boss
-      m.isMiniBoss = true;
-      m.isBoss = false;
+      const miniBase = {
+        id: selected.prefix,
+        name: selected.name,
+        prefix: selected.prefix,
+        hp: selected.hp,
+        dmg: selected.dmg,
+        speed: selected.speed,
+        armor: selected.armor
+      };
+      this.configureMonster(m, miniBase, 'miniboss', zoneLevel, act);
     }
 
     // Spawn near the upper side of the player
@@ -2179,7 +2550,7 @@ export class GameEngine {
     m.y = Math.max(140, Math.min(1260, this.player.y + (Math.random() > 0.5 ? 250 : -250)));
   }
 
-  private triggerAttack() {
+    private triggerAttack() {
     if (this.player.attackCooldown > 0) return;
 
     const currentClassId = (this.characterClasses[this.selectedClassIndex]?.id || 'warrior').toLowerCase();
@@ -2189,8 +2560,10 @@ export class GameEngine {
     this.player.attackCombo = (this.player.attackCombo % maxAttacks) + 1;
     this.player.state = `Attack0${this.player.attackCombo}` as 'Attack01' | 'Attack02' | 'Attack03';
 
-    // Calculate attack cooldown based on player attackSpeed stat (e.g. 1.25 aps -> ~0.4s)
-    const attackInterval = Math.max(0.25, 0.5 / (this.player.attackSpeed || 1.25));
+    // Calculate attack cooldown based on player attackSpeed stat and chill penalty
+    const chillPenalty = this.playerChillTimer > 0 ? 0.65 : 1.0;
+    const effectiveAps = (this.player.attackSpeed || 1.25) * chillPenalty;
+    const attackInterval = Math.max(0.25, 0.5 / effectiveAps);
     this.player.attackCooldown = attackInterval;
     this.player.animTimer = 0;
 
@@ -2203,20 +2576,54 @@ export class GameEngine {
       audio.play('slash', 0.85, 0.1);
     }
 
+    const zoneLvl = Math.max(1, this.currentZone.levelReq || 1);
+
     for (let i = 0; i < this.monsterPool.count; i++) {
       const m = this.monsterPool.getActive(i);
       if (m.state === 'Death' || m.hp <= 0) continue;
       const dist = Math.hypot(m.x - this.player.x, m.y - this.player.y);
 
       if (dist < 90) {
-        const baseDmg = 55.0;
+        // Player damage calculation with float precision
+        const pMin = Math.max(10, this.player.minDamage || 25);
+        const pMax = Math.max(pMin, this.player.maxDamage || 45);
+        const rolledDmg = pMin + Math.random() * (pMax - pMin);
         const affinity = this.bloodlines[this.selectedBloodlineIndex]?.damageAffinities['physical'] || 1.1;
-        const isCrit = Math.random() < (this.player.critChance / 100.0);
-        const critMultiplier = isCrit ? (this.player.critMultiplier / 100.0) : 1.0;
-        const finalDmg = Math.round(baseDmg * affinity * critMultiplier * (1.0 + Math.random() * 0.4));
+        const isCrit = Math.random() < ((this.player.critChance || 5.0) / 100.0);
+        const critMultiplier = isCrit ? ((this.player.critMultiplier || 150.0) / 100.0) : 1.0;
+        const rawPlayerDmg = rolledDmg * affinity * critMultiplier;
 
-        m.hp -= finalDmg;
-        m.hitFlash = 0.15;
+        // Monster armor mitigation formula: Armor / (Armor + 150 + 10 * zoneLvl)
+        const monsterMitigation = Math.min(0.70, m.armor / (m.armor + 150.0 + 10.0 * zoneLvl));
+        let finalDmg = Math.max(1, Math.round(rawPlayerDmg * (1.0 - monsterMitigation)));
+
+        // Elemental Barrier absorption (Absorbs damage until broken)
+        if (m.barrierHp > 0) {
+          const absorbed = Math.min(m.barrierHp, finalDmg);
+          m.barrierHp -= absorbed;
+          finalDmg -= absorbed;
+          m.barrierRechargeTimer = 5.0; // Reset recharge timer on hit
+
+          if (absorbed > 0 && finalDmg <= 0) {
+            const dnBarrier = this.damageNumberPool.get();
+            dnBarrier.x = m.x;
+            dnBarrier.y = m.y - 35;
+            dnBarrier.amount = absorbed;
+            dnBarrier.color = '#38bdf8'; // Cyan barrier shield
+          }
+        }
+
+        // Apply health damage if not fully absorbed
+        if (finalDmg > 0) {
+          m.hp -= finalDmg;
+          m.hitFlash = 0.15;
+
+          const dn = this.damageNumberPool.get();
+          dn.x = m.x;
+          dn.y = m.y - 25;
+          dn.amount = finalDmg;
+          dn.color = isCrit ? '#ffd60a' : '#ffffff';
+        }
 
         // Play impact audio
         if (isCrit) {
@@ -2225,35 +2632,110 @@ export class GameEngine {
           audio.play('hit', 0.75, 0.1);
         }
 
-        const dn = this.damageNumberPool.get();
-        dn.x = m.x;
-        dn.y = m.y - 25;
-        dn.amount = finalDmg;
-        dn.color = isCrit ? '#ffd60a' : '#ffffff';
+        // Thorns affix: Reflects 12% physical damage back to player (mitigated by player armor)
+        if (m.affixes.includes('thorns') && rawPlayerDmg > 0) {
+          const rawReflect = Math.max(1, Math.round(rawPlayerDmg * 0.12));
+          const pMit = (this.player.physMitigation || 0) / 100.0;
+          const takenReflect = Math.max(1, Math.round(rawReflect * (1.0 - pMit)));
+          this.player.hp = Math.max(0, this.player.hp - takenReflect);
+          const dnReflect = this.damageNumberPool.get();
+          dnReflect.x = this.player.x;
+          dnReflect.y = this.player.y - 35;
+          dnReflect.amount = takenReflect;
+          dnReflect.color = '#fb923c'; // Orange thorns
+        }
+
+        // Tactical Blink affix: Teleports away on low HP / heavy damage
+        if (m.affixes.includes('blink') && m.blinkCooldown <= 0 && m.hp < m.maxHp * 0.50 && m.hp > 0) {
+          m.blinkCooldown = 7.5;
+          const angle = Math.atan2(m.y - this.player.y, m.x - this.player.x) + (Math.random() - 0.5);
+          const distBlink = 190 + Math.random() * 80;
+          m.x = Math.max(120, Math.min(1280, m.x + Math.cos(angle) * distBlink));
+          m.y = Math.max(120, Math.min(1280, m.y + Math.sin(angle) * distBlink));
+        }
+
+        // Boss Stagger / Posture Accumulation
+        if (m.isBoss) {
+          m.staggerCurrent += 7.5;
+          if (m.staggerCurrent >= m.staggerMax) {
+            m.isStaggered = true;
+            m.staggerTimer = 3.5;
+            m.staggerCurrent = 0;
+            audio.play('area_clear', 0.85);
+          }
+        }
 
         if (m.hp <= 0) {
           m.hp = 0;
           m.state = 'Death';
-          m.deathTimer = 0.55; // Let death animation play
           m.animTimer = 0;
+
+          // Volatile death explosion affix
+          if (m.affixes.includes('volatile')) {
+            m.deathExplosionTimer = 1.2;
+            m.deathTimer = 1.35;
+            m.hasExploded = false;
+            m.deathExplosionDamage = Math.round(m.damage * 1.8);
+          } else {
+            m.deathTimer = 0.55;
+          }
 
           audio.play('monster_death', 0.8, 0.05);
           audio.play('coin', 0.7, 0.08);
 
-          this.player.gold += m.isMiniBoss ? 250 : 45;
-          const xpGained = m.isBoss ? 450 : (m.isMiniBoss ? 180 : 35);
-          this.addExperience(xpGained);
+          // Scaled XP and Gold based on zoneLevel and tier
+          const baseExp = 25.0 * Math.pow(1.0 + 0.12 * (zoneLvl - 1.0), 1.25);
+          const baseGold = 18.0 * (1.0 + 0.10 * (zoneLvl - 1.0));
+
+          let tierExpMult = 1.0;
+          let tierGoldMult = 1.0;
+          if (m.tier === 'boss') {
+            tierExpMult = 25.0;
+            tierGoldMult = 30.0;
+          } else if (m.tier === 'miniboss') {
+            tierExpMult = 10.0;
+            tierGoldMult = 12.0;
+          } else if (m.tier === 'elite') {
+            tierExpMult = 4.5;
+            tierGoldMult = 5.0;
+          } else if (m.tier === 'champion') {
+            tierExpMult = 2.0;
+            tierGoldMult = 2.2;
+          }
+
+          this.player.gold += Math.round(baseGold * tierGoldMult);
+          this.addExperience(Math.round(baseExp * tierExpMult));
 
           // Drop gear in inventory (strictly slots 0..19)
           const emptySlot = this.inventory.slice(0, 20).findIndex(slot => slot === null);
-          if (emptySlot !== -1 && (m.isMiniBoss || Math.random() < 0.4)) {
-            const dropRarity = m.isBoss ? 'Unique' : (m.isMiniBoss ? 'Rare' : undefined);
-            this.inventory[emptySlot] = ItemGenerator.generateDrop(this.player.worldTier, dropRarity);
+          if (emptySlot !== -1) {
+            let shouldDrop = false;
+            let dropRarity: 'Normal' | 'Magic' | 'Rare' | 'Unique' | undefined = undefined;
 
-            if (dropRarity === 'Unique') {
-              audio.play('item_unique', 1.0);
-            } else if (dropRarity === 'Rare') {
-              audio.play('item_rare', 0.9);
+            if (m.tier === 'boss') {
+              shouldDrop = true;
+              dropRarity = 'Unique';
+            } else if (m.tier === 'miniboss') {
+              shouldDrop = true;
+              dropRarity = Math.random() < 0.35 ? 'Unique' : 'Rare';
+            } else if (m.tier === 'elite') {
+              shouldDrop = true;
+              dropRarity = 'Rare';
+            } else if (m.tier === 'champion') {
+              shouldDrop = Math.random() < 0.65;
+              dropRarity = Math.random() < 0.40 ? 'Rare' : 'Magic';
+            } else {
+              shouldDrop = Math.random() < 0.28;
+              dropRarity = Math.random() < 0.20 ? 'Magic' : 'Normal';
+            }
+
+            if (shouldDrop) {
+              this.inventory[emptySlot] = ItemGenerator.generateDrop(this.player.worldTier, dropRarity);
+              if (dropRarity === 'Unique') {
+                audio.play('item_unique', 1.0);
+              } else if (dropRarity === 'Rare') {
+                audio.play('item_rare', 0.9);
+              }
             }
           }
 
@@ -2272,16 +2754,15 @@ export class GameEngine {
           }
         } else {
           // Play Hurt animation briefly if not attacking or already dying
-          if (!m.state.startsWith('Attack')) {
+          if (!m.state.startsWith('Attack') && !m.isBoss) {
             m.state = 'Hurt';
-            m.hurtTimer = 0.22;
+            m.hurtTimer = 0.22 * (1.0 - m.ccTenacity);
             m.animTimer = 0;
           }
         }
       }
     }
   }
-
   public castSkill(slotIndex: number): boolean {
     if (slotIndex < 0 || slotIndex >= 4) return false;
     if (this.player.deathTimer > 0) return false;
@@ -2822,6 +3303,21 @@ export class GameEngine {
   }
 
   private update(dt: number) {
+    // Decrement debuff timers
+    if (this.playerChillTimer > 0) this.playerChillTimer -= dt;
+    if (this.playerBleedTimer > 0) this.playerBleedTimer -= dt;
+    if (this.playerPoisonTimer > 0) this.playerPoisonTimer -= dt;
+    if (this.playerBurnTimer > 0) this.playerBurnTimer -= dt;
+    if (this.playerShockTimer > 0) this.playerShockTimer -= dt;
+    if (this.playerStunTimer > 0) this.playerStunTimer -= dt;
+    if (this.playerCurseTimer > 0) this.playerCurseTimer -= dt;
+
+    // Fade forge status timer
+    if (this.forgeStatusTimer > 0) {
+      this.forgeStatusTimer -= dt;
+      if (this.forgeStatusTimer <= 0) this.forgeStatusMessage = '';
+    }
+
     // Decrement active skill cooldowns (float precision)
     for (let i = 0; i < 4; i++) {
       if (this.skillCooldowns[i] > 0.0) {
@@ -2994,7 +3490,7 @@ export class GameEngine {
       }
     }
 
-    for (let i = this.monsterPool.count - 1; i >= 0; i--) {
+        for (let i = this.monsterPool.count - 1; i >= 0; i--) {
       const m = this.monsterPool.getActive(i);
       if (m.hitFlash > 0) m.hitFlash -= dt;
 
@@ -3002,21 +3498,90 @@ export class GameEngine {
       if (m.state === 'Death') {
         m.deathTimer -= dt;
         m.animTimer += dt * 6;
+
+        // Volatile explosion countdown and detonation
+        if (m.affixes.includes('volatile') && !m.hasExploded) {
+          m.deathExplosionTimer -= dt;
+          if (m.deathExplosionTimer <= 0) {
+            m.hasExploded = true;
+            audio.play('fireball', 1.0, 0.05);
+            const distToP = Math.hypot(this.player.x - m.x, this.player.y - m.y);
+            if (distToP <= m.deathExplosionRadius) {
+              const pMit = (this.player.physMitigation || 0) / 100.0;
+              const explDmg = Math.max(1, Math.round(m.deathExplosionDamage * (1.0 - pMit)));
+              this.player.hp = Math.max(0, this.player.hp - explDmg);
+              const dnExp = this.damageNumberPool.get();
+              dnExp.x = this.player.x;
+              dnExp.y = this.player.y - 30;
+              dnExp.amount = explDmg;
+              dnExp.color = '#f97316'; // Volatile explosion orange
+              audio.play('player_hurt', 0.9, 0.05);
+            }
+          }
+        }
+
         if (m.deathTimer <= 0) {
           if (m.isMiniBoss) {
             this.monsterPool.release(i);
           } else {
-            // Respawn normal mob elsewhere
+            // Respawn normal mob elsewhere with clean reset
             m.x = 100 + Math.random() * 1200;
             m.y = 80 + Math.random() * 1200;
             m.hp = m.maxHp;
+            m.barrierHp = m.maxBarrierHp;
             m.state = 'Idle';
             m.deathTimer = 0;
             m.hurtTimer = 0;
             m.animTimer = 0;
+            m.hasExploded = false;
+            m.deathExplosionTimer = 0;
+            m.blinkCooldown = 0;
+            m.hitFlash = 0;
           }
         }
         continue;
+      }
+
+      // Boss Stagger state
+      if (m.isBoss && m.isStaggered) {
+        m.staggerTimer -= dt;
+        m.state = 'Hurt';
+        m.animTimer += dt * 4;
+        if (m.staggerTimer <= 0) {
+          m.isStaggered = false;
+          m.state = 'Idle';
+        }
+        continue; // Cannot move or strike while staggered
+      }
+
+      // Elemental Barrier passive recharge
+      if (m.affixes.includes('barrier') && m.barrierHp < m.maxBarrierHp) {
+        m.barrierRechargeTimer -= dt;
+        if (m.barrierRechargeTimer <= 0) {
+          m.barrierHp = Math.min(m.maxBarrierHp, m.barrierHp + Math.round(m.maxBarrierHp * 0.25 * dt));
+        }
+      }
+
+      // Tactical Blink cooldown
+      if (m.blinkCooldown > 0) {
+        m.blinkCooldown -= dt;
+      }
+
+      // Boss Phase threshold triggers (75%, 50%, 25%)
+      if (m.isBoss && m.nextPhaseIndex < 3) {
+        const thresholdHp = m.maxHp * (0.75 - m.nextPhaseIndex * 0.25);
+        if (m.hp <= thresholdHp) {
+          m.nextPhaseIndex++;
+          audio.play('monster_death', 1.0); // Roar
+          // Spawn blood minions around boss
+          const baseMinion = { id: 'demon', name: 'Blood Spawn', prefix: 'demon', hp: 160, dmg: 16, speed: 110, armor: 10 };
+          for (let k = 0; k < 3; k++) {
+            const minion = this.monsterPool.get();
+            this.configureMonster(minion, baseMinion, 'common', this.currentZone.levelReq || 1, this.currentZone.act || 1);
+            minion.x = m.x + (Math.random() * 160 - 80);
+            minion.y = m.y + (Math.random() * 160 - 80);
+          }
+        }
       }
 
       // If monster is hurt, process hurt animation timer
@@ -3049,34 +3614,70 @@ export class GameEngine {
           m.attackVariant = m.attackVariant === 1 ? 2 : 1;
           m.state = `Attack0${m.attackVariant}` as 'Attack01' | 'Attack02' | 'Attack03';
           m.animTimer = 0;
-          const dmg = Math.round(18 + Math.random() * 12);
-          this.player.hp = Math.max(0, this.player.hp - dmg);
-          
-          if (this.player.hp <= 0) {
-            this.player.hp = 0;
-            this.player.state = 'Death';
-            this.player.deathTimer = 1.2;
-            this.player.animTimer = 0;
-            audio.play('player_hurt', 0.9, 0.05);
-          } else {
-            if (!this.player.state.startsWith('Attack')) {
-              this.player.state = 'Hurt';
-              this.player.hurtTimer = 0.25;
-              this.player.animTimer = 0;
-            }
-            audio.play('player_hurt', 0.7, 0.08);
-          }
 
-          const dn = this.damageNumberPool.get();
-          dn.x = this.player.x;
-          dn.y = this.player.y - 25;
-          dn.amount = dmg;
-          dn.color = '#ff3333';
+          const rawDmg = m.damage * (0.85 + Math.random() * 0.30);
+          
+          // Check player block chance
+          if (Math.random() * 100.0 < (this.player.blockChance || 0)) {
+            audio.play('blunt_hit', 0.8, 0.1);
+            const dnBlock = this.damageNumberPool.get();
+            dnBlock.x = this.player.x;
+            dnBlock.y = this.player.y - 30;
+            dnBlock.amount = 0;
+            dnBlock.color = '#38bdf8'; // Blue "BLOCK"
+          } else {
+            const pMit = (this.player.physMitigation || 0) / 100.0;
+            const finalDmg = Math.max(1, Math.round(rawDmg * (1.0 - pMit)));
+            this.player.hp = Math.max(0, this.player.hp - finalDmg);
+
+            // Vampiric affix: heals monster for 25% of final damage
+            if (m.affixes.includes('vampiric')) {
+              const heal = Math.max(1, Math.round(finalDmg * 0.25));
+              m.hp = Math.min(m.maxHp, m.hp + heal);
+              const dnHeal = this.damageNumberPool.get();
+              dnHeal.x = m.x;
+              dnHeal.y = m.y - 25;
+              dnHeal.amount = heal;
+              dnHeal.color = '#22c55e'; // Green heal
+            }
+
+            // Frostbind affix: slows player by 35% for 2.5s
+            if (m.affixes.includes('frostbind')) {
+              this.playerChillTimer = 2.5;
+            }
+
+            if (this.player.hp <= 0) {
+              this.player.hp = 0;
+              this.player.state = 'Death';
+              this.player.deathTimer = 1.2;
+              this.player.animTimer = 0;
+              audio.play('player_hurt', 0.9, 0.05);
+            } else {
+              if (!this.player.state.startsWith('Attack')) {
+                this.player.state = 'Hurt';
+                this.player.hurtTimer = 0.25;
+                this.player.animTimer = 0;
+              }
+              audio.play('player_hurt', 0.7, 0.08);
+            }
+
+            const dn = this.damageNumberPool.get();
+            dn.x = this.player.x + (Math.random() * 20 - 10);
+            dn.y = this.player.y - 25;
+            dn.amount = finalDmg;
+            dn.color = '#ff3333';
+          }
         }
       } else {
         m.state = 'Idle';
       }
       m.animTimer += dt * 8;
+    }
+
+    for (let i = this.damageNumberPool.count - 1; i >= 0; i--) {
+      const dn = this.damageNumberPool.getActive(i);
+      dn.lifeTime += dt;
+      dn.y -= dt * 45;
     }
 
     for (let i = this.damageNumberPool.count - 1; i >= 0; i--) {
@@ -3505,6 +4106,19 @@ export class GameEngine {
           || this.textures.get('hero_idle');
 
         if (heroTex) {
+          // Chill aura ring under hero feet when affected by Frostbind
+          if (this.playerChillTimer > 0) {
+            this.ctx.save();
+            this.ctx.beginPath();
+            this.ctx.ellipse(this.player.x, this.player.y + 14, 22, 9, 0, 0, Math.PI * 2);
+            this.ctx.fillStyle = 'rgba(56, 189, 248, 0.28)';
+            this.ctx.fill();
+            this.ctx.strokeStyle = '#38bdf8';
+            this.ctx.lineWidth = 1.2;
+            this.ctx.stroke();
+            this.ctx.restore();
+          }
+
           const heroFrameSize = heroTex.height;
           const totalFrames = Math.max(1, Math.floor(heroTex.width / heroFrameSize));
           const currentFrame = this.player.state === 'Death'
@@ -3578,6 +4192,61 @@ export class GameEngine {
       } else {
         // Draw Monster
         const m = this.monsterPool.getActive(item.index);
+        const scale = m.scale || 1.0;
+
+        // Volatile explosion telegraph warning circle under dying monster
+        if (m.state === 'Death' && m.affixes.includes('volatile') && !m.hasExploded) {
+          const progress = 1.0 - Math.max(0, m.deathExplosionTimer / 1.2);
+          this.ctx.save();
+          this.ctx.beginPath();
+          this.ctx.arc(m.x, m.y, m.deathExplosionRadius * progress, 0, Math.PI * 2);
+          this.ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
+          this.ctx.fill();
+          this.ctx.beginPath();
+          this.ctx.arc(m.x, m.y, m.deathExplosionRadius, 0, Math.PI * 2);
+          this.ctx.strokeStyle = '#ef4444';
+          this.ctx.lineWidth = 1.5;
+          this.ctx.setLineDash([4, 4]);
+          this.ctx.stroke();
+          this.ctx.restore();
+        }
+
+        // Aura ring under feet for Champions, Elites, Mini-Bosses and Bosses
+        if (m.state !== 'Death') {
+          this.ctx.save();
+          this.ctx.beginPath();
+          if (m.tier === 'champion') {
+            this.ctx.ellipse(m.x, m.y + 14 * scale, 22 * scale, 10 * scale, 0, 0, Math.PI * 2);
+            this.ctx.fillStyle = 'rgba(59, 130, 246, 0.22)';
+            this.ctx.fill();
+            this.ctx.strokeStyle = '#60a5fa';
+            this.ctx.lineWidth = 1.2;
+            this.ctx.stroke();
+          } else if (m.tier === 'elite') {
+            this.ctx.ellipse(m.x, m.y + 16 * scale, 28 * scale, 12 * scale, 0, 0, Math.PI * 2);
+            this.ctx.fillStyle = 'rgba(234, 179, 8, 0.28)';
+            this.ctx.fill();
+            this.ctx.strokeStyle = '#facc15';
+            this.ctx.lineWidth = 1.5;
+            this.ctx.stroke();
+          } else if (m.tier === 'miniboss') {
+            this.ctx.ellipse(m.x, m.y + 20 * scale, 38 * scale, 16 * scale, 0, 0, Math.PI * 2);
+            this.ctx.fillStyle = 'rgba(168, 85, 247, 0.28)';
+            this.ctx.fill();
+            this.ctx.strokeStyle = '#c084fc';
+            this.ctx.lineWidth = 1.8;
+            this.ctx.stroke();
+          } else if (m.tier === 'boss') {
+            this.ctx.ellipse(m.x, m.y + 24 * scale, 48 * scale, 20 * scale, 0, 0, Math.PI * 2);
+            this.ctx.fillStyle = 'rgba(220, 38, 38, 0.35)';
+            this.ctx.fill();
+            this.ctx.strokeStyle = '#f87171';
+            this.ctx.lineWidth = 2.0;
+            this.ctx.stroke();
+          }
+          this.ctx.restore();
+        }
+
         const key = `${m.animPrefix}_${m.state.toLowerCase()}`;
         const tex = this.textures.get(key) || this.textures.get(`${m.animPrefix}_idle`);
 
@@ -3588,7 +4257,6 @@ export class GameEngine {
           const currentFrame = m.state === 'Death' 
             ? Math.min(totalFrames - 1, Math.floor(m.animTimer)) 
             : Math.floor(m.animTimer) % totalFrames;
-          const scale = m.scale || 1.0;
           const spriteSize = 72 * scale;
           const halfW = spriteSize / 2;
           const halfH = spriteSize * (42 / 72);
@@ -3603,24 +4271,113 @@ export class GameEngine {
 
           // HP bar & Nameplate (only if monster is alive)
           if (m.state !== 'Death') {
-            const barW = m.isMiniBoss ? 70 : 48;
-            const barH = m.isMiniBoss ? 7 : 5;
-            const barY = m.y - halfH - (m.isMiniBoss ? 16 : 8);
+            let barW = 48;
+            let barH = 5;
+            let barColor = '#ef4444';
 
+            if (m.tier === 'boss') {
+              barW = 100;
+              barH = 9;
+              barColor = '#dc2626';
+            } else if (m.tier === 'miniboss') {
+              barW = 80;
+              barH = 7;
+              barColor = '#a855f7';
+            } else if (m.tier === 'elite') {
+              barW = 64;
+              barH = 6;
+              barColor = '#eab308';
+            } else if (m.tier === 'champion') {
+              barW = 54;
+              barH = 5;
+              barColor = '#3b82f6';
+            }
+
+            const barY = m.y - halfH - (m.isMiniBoss ? 18 : (m.tier === 'elite' ? 14 : 9));
+
+            // Background bar
             this.ctx.fillStyle = '#1c1c1e';
             this.ctx.fillRect(m.x - barW / 2, barY, barW, barH);
-            this.ctx.fillStyle = m.isBoss ? '#ef4444' : (m.isMiniBoss ? '#a855f7' : '#ff3b30');
-            this.ctx.fillRect(m.x - barW / 2, barY, (barW * m.hp) / m.maxHp, barH);
 
-            // Mini-Boss / Boss Name title above health bar
-            if (m.isMiniBoss) {
+            // HP fill
+            this.ctx.fillStyle = barColor;
+            const hpWidth = Math.max(0, (barW * m.hp) / m.maxHp);
+            this.ctx.fillRect(m.x - barW / 2, barY, hpWidth, barH);
+
+            // Elemental Barrier overlay
+            if (m.barrierHp > 0) {
+              const barrierW = (barW * m.barrierHp) / (m.maxBarrierHp || 1);
+              this.ctx.fillStyle = '#38bdf8';
+              this.ctx.fillRect(m.x - barW / 2, barY, barrierW, Math.max(2, Math.floor(barH / 2)));
+            }
+
+            // Stagger bar for boss
+            if (m.isBoss) {
+              const stagH = 3;
+              const stagY = barY + barH + 2;
+              this.ctx.fillStyle = '#0f172a';
+              this.ctx.fillRect(m.x - barW / 2, stagY, barW, stagH);
+              this.ctx.fillStyle = m.isStaggered ? '#f97316' : '#94a3b8';
+              const stagFill = m.isStaggered ? (barW * (m.staggerTimer / 3.5)) : ((barW * m.staggerCurrent) / m.staggerMax);
+              this.ctx.fillRect(m.x - barW / 2, stagY, stagFill, stagH);
+            }
+
+            // Rarity Skull Icon right below HP bar on the left edge
+            if (m.tier !== 'common') {
+              let skullKey = '';
+              if (m.tier === 'champion') skullKey = 'tex_skull_champion';
+              else if (m.tier === 'elite') skullKey = 'tex_skull_elite';
+              else if (m.tier === 'miniboss') skullKey = 'tex_skull_miniboss';
+              else if (m.tier === 'boss') skullKey = 'tex_skull_boss';
+
+              if (skullKey) {
+                const skullTex = this.textures.get(skullKey);
+                if (skullTex && skullTex.complete && skullTex.naturalWidth > 0) {
+                  const skullSize = (m.tier === 'boss' || m.tier === 'miniboss') ? 14 : 12;
+                  const skullX = m.x - barW / 2;
+                  const skullY = m.isBoss ? (barY + barH + 6) : (barY + barH + 2);
+                  this.ctx.drawImage(skullTex, skullX, skullY, skullSize, skullSize);
+                }
+              }
+            }
+
+            // Title & Badges above bar
+            if (m.tier !== 'common') {
               this.ctx.save();
-              this.ctx.font = this.getFont(7);
+              this.ctx.font = this.getFont(6);
               this.ctx.textAlign = 'center';
+
+              let titleColor = '#e2e8f0';
+              let badgePrefix = '';
+              if (m.tier === 'boss') {
+                titleColor = '#fca5a5';
+                badgePrefix = '[BOSS] ';
+              } else if (m.tier === 'miniboss') {
+                titleColor = '#e9d5ff';
+                badgePrefix = '[MINI-BOSS] ';
+              } else if (m.tier === 'elite') {
+                titleColor = '#fef08a';
+                badgePrefix = '[ELITE] ';
+              } else if (m.tier === 'champion') {
+                titleColor = '#93c5fd';
+                badgePrefix = '[CHAMPION] ';
+              }
+
+              // Text outline & fill
               this.ctx.fillStyle = '#000000';
-              this.ctx.fillText(m.name.toUpperCase(), m.x + 1, barY - 5);
-              this.ctx.fillStyle = m.isBoss ? '#fca5a5' : '#e9d5ff';
-              this.ctx.fillText(m.name.toUpperCase(), m.x, barY - 6);
+              this.ctx.fillText(`${badgePrefix}${m.name}`.toUpperCase(), m.x + 1, barY - 4);
+              this.ctx.fillStyle = titleColor;
+              this.ctx.fillText(`${badgePrefix}${m.name}`.toUpperCase(), m.x, barY - 5);
+
+              // Affixes list badges
+              if (m.affixes.length > 0) {
+                const affixStr = m.affixes.map(a => a.toUpperCase()).join(' - ');
+                this.ctx.font = this.getFont(5);
+                this.ctx.fillStyle = '#000000';
+                this.ctx.fillText(affixStr, m.x + 1, barY - 11);
+                this.ctx.fillStyle = '#fde047';
+                this.ctx.fillText(affixStr, m.x, barY - 12);
+              }
               this.ctx.restore();
             }
           }
@@ -3941,6 +4698,140 @@ export class GameEngine {
         : curClass.name.toUpperCase();
       this.ctx.fillText(classDisplayText, vPanelX + vPanelW / 2, vPanelY + 94);
       this.ctx.textAlign = 'left';
+
+      // Negative Status Debuffs (Player Debuff Bar - Horizontal Row of Sockets)
+      let debuffIndex = 0;
+      const debBaseX = vPanelX + vPanelW + 12.0;
+      const debY = vPanelY + 8.0;
+      const debSize = 28.0;
+      const debSpacing = 6.0;
+
+      for (let i = 0; i < DEBUFF_DEFINITIONS.length; i++) {
+        const def = DEBUFF_DEFINITIONS[i];
+        const timer = this.getDebuffTimer(def.key);
+        if (timer > 0) {
+          const curX = debBaseX + debuffIndex * (debSize + debSpacing);
+          
+          // Socket Background Frame
+          this.ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+          this.ctx.fillRect(curX, debY, debSize, debSize);
+          this.ctx.strokeStyle = def.color;
+          this.ctx.lineWidth = 1.5;
+          this.ctx.strokeRect(curX, debY, debSize, debSize);
+
+          // Debuff Icon
+          const debTex = this.textures.get(def.tex);
+          if (debTex && debTex.complete && debTex.naturalWidth > 0) {
+            this.ctx.drawImage(debTex, curX + 2.0, debY + 2.0, debSize - 4.0, debSize - 4.0);
+          } else {
+            this.ctx.fillStyle = def.color;
+            this.ctx.beginPath();
+            this.ctx.arc(curX + debSize / 2.0, debY + debSize / 2.0, 6.0, 0, Math.PI * 2);
+            this.ctx.fill();
+          }
+
+          // Countdown Timer Overlay
+          this.ctx.fillStyle = '#ffffff';
+          this.ctx.font = 'bold 9px monospace';
+          this.ctx.textAlign = 'right';
+          this.ctx.shadowColor = '#000000';
+          this.ctx.shadowBlur = 3.0;
+          this.ctx.fillText(`${timer.toFixed(1)}s`, curX + debSize - 2.0, debY + debSize - 3.0);
+          this.ctx.shadowBlur = 0;
+          this.ctx.textAlign = 'left';
+
+          // Tooltip on Hover
+          if (this.mouseX >= curX && this.mouseX <= curX + debSize &&
+              this.mouseY >= debY && this.mouseY <= debY + debSize) {
+            const tipW = 190.0;
+            const tipH = 46.0;
+            const tipX = Math.min(curX, this.canvas.width - tipW - 10.0);
+            const tipY = debY + debSize + 6.0;
+            this.ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
+            this.ctx.fillRect(tipX, tipY, tipW, tipH);
+            this.ctx.strokeStyle = def.color;
+            this.ctx.lineWidth = 1.0;
+            this.ctx.strokeRect(tipX, tipY, tipW, tipH);
+
+            this.ctx.fillStyle = def.color;
+            this.ctx.font = 'bold 11px monospace';
+            this.ctx.fillText(def.name, tipX + 6.0, tipY + 14.0);
+
+            this.ctx.fillStyle = '#94a3b8';
+            this.ctx.font = '10px monospace';
+            this.ctx.fillText(def.effect, tipX + 6.0, tipY + 28.0);
+
+            this.ctx.fillStyle = '#f87171';
+            this.ctx.fillText(`Duration: ${timer.toFixed(1)}s remaining`, tipX + 6.0, tipY + 40.0);
+          }
+
+          debuffIndex++;
+        }
+      }
+
+      // Dedicated Top Boss Health & Stagger Bar during Boss Arena Battles
+      if (this.currentZone.type === 'boss' && this.victoryBannerTimer <= 0) {
+        let activeBoss: Monster | null = null;
+        for (let i = 0; i < this.monsterPool.count; i++) {
+          const bm = this.monsterPool.getActive(i);
+          if (bm.isBoss && bm.state !== 'Death') {
+            activeBoss = bm;
+            break;
+          }
+        }
+
+        if (activeBoss) {
+          const bbW = 480;
+          const bbH = 20;
+          const bbX = midX - bbW / 2;
+          const bbY = 74;
+
+          this.ctx.save();
+          // Frame backdrop
+          this.ctx.fillStyle = '#0c0a09';
+          this.ctx.fillRect(bbX - 3, bbY - 3, bbW + 6, bbH + 6);
+          this.ctx.fillStyle = '#1c1917';
+          this.ctx.fillRect(bbX, bbY, bbW, bbH);
+
+          // HP Fill
+          const hpRatio = Math.max(0, activeBoss.hp / activeBoss.maxHp);
+          this.ctx.fillStyle = '#b91c1c';
+          this.ctx.fillRect(bbX, bbY, bbW * hpRatio, bbH);
+
+          // Elemental Barrier
+          if (activeBoss.barrierHp > 0) {
+            const barRatio = Math.min(1.0, activeBoss.barrierHp / (activeBoss.maxBarrierHp || 1));
+            this.ctx.fillStyle = '#0284c7';
+            this.ctx.fillRect(bbX, bbY, bbW * barRatio * 0.4, Math.floor(bbH / 2));
+          }
+
+          // Stagger Bar underneath
+          const sW = bbW;
+          const sH = 3;
+          const sY = bbY + bbH + 2;
+          this.ctx.fillStyle = '#0f172a';
+          this.ctx.fillRect(bbX, sY, sW, sH);
+          this.ctx.fillStyle = activeBoss.isStaggered ? '#ea580c' : '#64748b';
+          const stagFill = activeBoss.isStaggered 
+            ? (sW * (activeBoss.staggerTimer / 3.5)) 
+            : (sW * (activeBoss.staggerCurrent / activeBoss.staggerMax));
+          this.ctx.fillRect(bbX, sY, stagFill, sH);
+
+          // Border outline
+          this.ctx.strokeStyle = '#ca8a04';
+          this.ctx.lineWidth = 1.5;
+          this.ctx.strokeRect(bbX - 1, bbY - 1, bbW + 2, bbH + 2);
+
+          // Boss Title & Affixes
+          this.ctx.font = this.getFont(7);
+          this.ctx.textAlign = 'center';
+          this.ctx.fillStyle = '#000000';
+          this.ctx.fillText(`${activeBoss.name.toUpperCase()}   •   ${Math.round(hpRatio * 100)}%`, midX + 1, bbY + 14);
+          this.ctx.fillStyle = '#fef08a';
+          this.ctx.fillText(`${activeBoss.name.toUpperCase()}   •   ${Math.round(hpRatio * 100)}%`, midX, bbY + 13);
+          this.ctx.restore();
+        }
+      }
 
       // 5. Bottom Functional Hotbar (Only in Combat View)
       this.drawBottomHotbar();
@@ -4674,7 +5565,9 @@ export class GameEngine {
     // 3. NPC-Specific Center Content
     let hoveredShopItem: EquipmentItem | null = null;
 
-    if (this.activeNPCId === 'shopkeeper') {
+    if (this.activeNPCId === 'blacksmith') {
+      hoveredShopItem = this.drawBlacksmithCenterModal(modalX, modalY, modalW, modalH);
+    } else if (this.activeNPCId === 'shopkeeper') {
       // --- SHOPKEEPER MERCHANT STORE ---
       this.ctx.fillStyle = '#fca5a5';
       this.ctx.font = this.getFont(9);
@@ -4847,6 +5740,1077 @@ export class GameEngine {
     return hoveredShopItem;
   }
 
+  // -------------------------------------------------------------
+  // BLACKSMITH & RUNIC FORGE SUBSYSTEM
+  // -------------------------------------------------------------
+  public setForgeStatus(msg: string, color: string = '#fef08a') {
+    this.forgeStatusMessage = msg;
+    this.forgeStatusColor = color;
+    this.forgeStatusTimer = 4.0;
+  }
+
+  public returnItemToSatchel(item: EquipmentItem): boolean {
+    const emptySlot = this.inventory.slice(0, 20).findIndex(s => s === null);
+    if (emptySlot !== -1) {
+      this.inventory[emptySlot] = item;
+      return true;
+    }
+    return false;
+  }
+
+  public clearForgeItems() {
+    if (this.forgeRefineItem) {
+      this.returnItemToSatchel(this.forgeRefineItem);
+      this.forgeRefineItem = null;
+    }
+    if (this.forgeSalvageItem) {
+      this.returnItemToSatchel(this.forgeSalvageItem);
+      this.forgeSalvageItem = null;
+    }
+    if (this.forgeTaintTargetItem) {
+      this.returnItemToSatchel(this.forgeTaintTargetItem);
+      this.forgeTaintTargetItem = null;
+    }
+    if (this.forgeTaintSacrificeItem) {
+      this.returnItemToSatchel(this.forgeTaintSacrificeItem);
+      this.forgeTaintSacrificeItem = null;
+    }
+  }
+
+  public handleForgeDrop(dragged: { item: EquipmentItem; source: 'inventory' | 'equipment'; index?: number; slot?: string }) {
+    if (dragged.item.slot === 'potion') {
+      this.setForgeStatus('POTIONS CANNOT BE FORGED OR SALVAGED!', '#ef4444');
+      audio.play('ui_reject', 0.8);
+      return;
+    }
+
+    if (this.forgeTab === 'refine') {
+      if (dragged.item.isRefineLocked) {
+        this.setForgeStatus('CANNOT REFINE: THIS ITEM IS CORRUPTED / REFINE-LOCKED!', '#ef4444');
+        audio.play('ui_reject', 0.8);
+        return;
+      }
+      if (this.forgeRefineItem) {
+        if (dragged.source === 'inventory' && dragged.index !== undefined) {
+          this.inventory[dragged.index] = this.forgeRefineItem;
+        } else {
+          this.returnItemToSatchel(this.forgeRefineItem);
+        }
+      } else {
+        if (dragged.source === 'inventory' && dragged.index !== undefined) {
+          this.inventory[dragged.index] = null;
+        } else if (dragged.source === 'equipment' && dragged.slot) {
+          this.equipment[dragged.slot as keyof GameEngine['equipment']] = null;
+          this.recalculateStats();
+        }
+      }
+      this.forgeRefineItem = dragged.item;
+      audio.play('blunt_hit', 0.8);
+      this.setForgeStatus(`PLACED ${dragged.item.name.toUpperCase()} ON THE ANVIL.`, '#fde047');
+    } else if (this.forgeTab === 'salvage') {
+      if (dragged.item.isLocked) {
+        this.setForgeStatus('ITEM IS FAVORITED (LOCKED)! CANNOT BE DISMANTLED.', '#ef4444');
+        audio.play('ui_reject', 0.8);
+        return;
+      }
+      if (this.forgeSalvageItem) {
+        if (dragged.source === 'inventory' && dragged.index !== undefined) {
+          this.inventory[dragged.index] = this.forgeSalvageItem;
+        } else {
+          this.returnItemToSatchel(this.forgeSalvageItem);
+        }
+      } else {
+        if (dragged.source === 'inventory' && dragged.index !== undefined) {
+          this.inventory[dragged.index] = null;
+        } else if (dragged.source === 'equipment' && dragged.slot) {
+          this.equipment[dragged.slot as keyof GameEngine['equipment']] = null;
+          this.recalculateStats();
+        }
+      }
+      this.forgeSalvageItem = dragged.item;
+      audio.play('blunt_hit', 0.8);
+      this.setForgeStatus(`READY TO DISMANTLE ${dragged.item.name.toUpperCase()}.`, '#93c5fd');
+    } else if (this.forgeTab === 'taint') {
+      const isSacrificeZone = (this.mouseX >= 700 && this.mouseX <= 812 && this.mouseY >= 350 && this.mouseY <= 460) ||
+        (dragged.item.rarity === 'Unique' && this.forgeTaintTargetItem && !this.forgeTaintSacrificeItem);
+
+      if (isSacrificeZone) {
+        if (dragged.item.rarity !== 'Unique') {
+          this.setForgeStatus('SACRIFICIAL ITEM MUST BE A UNIQUE RELIC!', '#ef4444');
+          audio.play('ui_reject', 0.8);
+          return;
+        }
+        if (this.forgeTaintSacrificeItem) {
+          if (dragged.source === 'inventory' && dragged.index !== undefined) {
+            this.inventory[dragged.index] = this.forgeTaintSacrificeItem;
+          } else {
+            this.returnItemToSatchel(this.forgeTaintSacrificeItem);
+          }
+        } else {
+          if (dragged.source === 'inventory' && dragged.index !== undefined) {
+            this.inventory[dragged.index] = null;
+          } else if (dragged.source === 'equipment' && dragged.slot) {
+            this.equipment[dragged.slot as keyof GameEngine['equipment']] = null;
+            this.recalculateStats();
+          }
+        }
+        this.forgeTaintSacrificeItem = dragged.item;
+        audio.play('blunt_hit', 0.8);
+        this.setForgeStatus(`SACRIFICE OFFERED: ${dragged.item.name.toUpperCase()}.`, '#fca5a5');
+      } else {
+        if (dragged.item.rarity !== 'Rare' && dragged.item.rarity !== 'Unique') {
+          this.setForgeStatus('TARGET RELIC MUST BE RARE OR UNIQUE!', '#ef4444');
+          audio.play('ui_reject', 0.8);
+          return;
+        }
+        if (this.forgeTaintTargetItem) {
+          if (dragged.source === 'inventory' && dragged.index !== undefined) {
+            this.inventory[dragged.index] = this.forgeTaintTargetItem;
+          } else {
+            this.returnItemToSatchel(this.forgeTaintTargetItem);
+          }
+        } else {
+          if (dragged.source === 'inventory' && dragged.index !== undefined) {
+            this.inventory[dragged.index] = null;
+          } else if (dragged.source === 'equipment' && dragged.slot) {
+            this.equipment[dragged.slot as keyof GameEngine['equipment']] = null;
+            this.recalculateStats();
+          }
+        }
+        this.forgeTaintTargetItem = dragged.item;
+        audio.play('blunt_hit', 0.8);
+        this.setForgeStatus(`TARGET PLACED: ${dragged.item.name.toUpperCase()}.`, '#c084fc');
+      }
+    }
+  }
+
+  public executeForgeRefine() {
+    if (!this.forgeRefineItem) return;
+    const item = this.forgeRefineItem;
+    if (item.isRefineLocked) {
+      this.setForgeStatus('CANNOT REFINE: THIS ITEM IS CORRUPTED / REFINE-LOCKED!', '#ef4444');
+      audio.play('ui_reject', 0.8);
+      return;
+    }
+
+    const currentLvl = item.refineLevel || 0;
+    const req = ItemGenerator.getRefineRequirements(currentLvl, item.itemLevel);
+    if (req.isMaxLevel) {
+      this.setForgeStatus('ITEM HAS REACHED MAXIMUM MASTERWORK (+10)!', '#facc15');
+      audio.play('ui_click', 0.5);
+      return;
+    }
+
+    const mats = this.player.materials;
+    if (
+      mats.ironScraps < req.ironScraps ||
+      mats.arcaneDust < req.arcaneDust ||
+      mats.forgedIngot < req.forgedIngot ||
+      mats.voidCore < req.voidCore
+    ) {
+      this.setForgeStatus('INSUFFICIENT FORGING MATERIALS!', '#ef4444');
+      audio.play('ui_reject', 0.8);
+      return;
+    }
+
+    if (this.player.gold < req.goldCost) {
+      this.setForgeStatus(`INSUFFICIENT GOLD! NEED ${req.goldCost} GOLD.`, '#ef4444');
+      audio.play('ui_reject', 0.8);
+      return;
+    }
+
+    // Deduct materials & fee
+    mats.ironScraps -= req.ironScraps;
+    mats.arcaneDust -= req.arcaneDust;
+    mats.forgedIngot -= req.forgedIngot;
+    mats.voidCore -= req.voidCore;
+    this.player.gold -= req.goldCost;
+
+    const roll = Math.random() * 100.0;
+    if (roll <= req.successRate) {
+      item.refineLevel = req.targetLevel;
+      if (req.targetLevel === 10) {
+        audio.play('level_up', 1.0);
+        this.setForgeStatus('MASTERWORK TRANSCENDENCE! ITEM ASCENDED TO +10!', '#fde047');
+      } else {
+        audio.play('item_rare', 0.9);
+        this.setForgeStatus(`REFINEMENT SUCCESS! ITEM UPGRADED TO +${item.refineLevel}!`, '#22c55e');
+      }
+    } else {
+      if (req.targetLevel >= 5) {
+        // High risk: 100% regression
+        item.refineLevel = Math.max(0, currentLvl - 1);
+        audio.play('player_hurt', 0.9);
+        this.setForgeStatus(`REFINEMENT FAILED! HIGH-RISK PENALTY: DEGRADED TO +${item.refineLevel}!`, '#ef4444');
+      } else {
+        // Safe: retains level
+        audio.play('blunt_hit', 0.9);
+        this.setForgeStatus(`REFINEMENT FAILED! MATERIALS CONSUMED (RETAINED +${currentLvl}).`, '#f97316');
+      }
+    }
+
+    this.recalculateStats();
+  }
+
+  public executeForgeSalvage() {
+    if (!this.forgeSalvageItem) return;
+    const item = this.forgeSalvageItem;
+    if (item.isLocked) {
+      this.setForgeStatus('PROTECTED: CANNOT SALVAGE FAVORITED / LOCKED ITEM!', '#ef4444');
+      audio.play('ui_reject', 0.8);
+      return;
+    }
+
+    const sYield = ItemGenerator.calculateSalvageYield(item);
+    if (this.player.gold < sYield.goldFee) {
+      this.setForgeStatus(`INSUFFICIENT GOLD FOR DISMANTLE FEE (${sYield.goldFee}G)!`, '#ef4444');
+      audio.play('ui_reject', 0.8);
+      return;
+    }
+
+    this.player.gold -= sYield.goldFee;
+    this.player.materials.ironScraps += sYield.ironScraps;
+    this.player.materials.arcaneDust += sYield.arcaneDust;
+    this.player.materials.forgedIngot += sYield.forgedIngot;
+    this.player.materials.voidCore += sYield.voidCore;
+
+    const parts: string[] = [];
+    if (sYield.ironScraps) parts.push(`+${sYield.ironScraps} Scraps`);
+    if (sYield.arcaneDust) parts.push(`+${sYield.arcaneDust} Dust`);
+    if (sYield.forgedIngot) parts.push(`+${sYield.forgedIngot} Ingot`);
+    if (sYield.voidCore) parts.push(`+${sYield.voidCore} Void Core`);
+
+    this.setForgeStatus(`DISMANTLE SUCCESS: RECOVERED ${parts.join(', ')}!`, '#22c55e');
+    audio.play('coin', 0.8);
+    audio.play('blunt_hit', 0.8);
+
+    this.forgeSalvageItem = null;
+  }
+
+  public executeBatchSalvage(targetRarity: 'Normal' | 'Magic') {
+    let totalScraps = 0;
+    let totalDust = 0;
+    let totalFee = 0;
+    let count = 0;
+
+    for (let i = 0; i < 20; i++) {
+      const item = this.inventory[i];
+      if (item && item.rarity === targetRarity && !item.isLocked && item.slot !== 'potion') {
+        const sYield = ItemGenerator.calculateSalvageYield(item);
+        totalFee += sYield.goldFee;
+        count++;
+      }
+    }
+
+    if (count === 0) {
+      this.setForgeStatus(`NO UNLOCKED ${targetRarity.toUpperCase()} GEAR FOUND IN SATCHEL.`, '#94a3b8');
+      audio.play('ui_click', 0.5);
+      return;
+    }
+
+    if (this.player.gold < totalFee) {
+      this.setForgeStatus(`INSUFFICIENT GOLD FOR BATCH SALVAGE (${totalFee}G NEEDED)!`, '#ef4444');
+      audio.play('ui_reject', 0.8);
+      return;
+    }
+
+    this.player.gold -= totalFee;
+
+    for (let i = 0; i < 20; i++) {
+      const item = this.inventory[i];
+      if (item && item.rarity === targetRarity && !item.isLocked && item.slot !== 'potion') {
+        const sYield = ItemGenerator.calculateSalvageYield(item);
+        totalScraps += sYield.ironScraps;
+        totalDust += sYield.arcaneDust;
+        this.inventory[i] = null;
+      }
+    }
+
+    this.player.materials.ironScraps += totalScraps;
+    this.player.materials.arcaneDust += totalDust;
+
+    this.setForgeStatus(`SALVAGED ${count} ${targetRarity.toUpperCase()} ITEMS (+${totalScraps} Scraps, +${totalDust} Dust)!`, '#22c55e');
+    audio.play('coin', 0.9);
+    audio.play('blunt_hit', 0.9);
+  }
+
+  public executeForgeTaint() {
+    if (!this.forgeTaintTargetItem || !this.forgeTaintSacrificeItem) {
+      this.setForgeStatus('PLACE BOTH A TARGET AND A SACRIFICIAL UNIQUE RELIC!', '#ef4444');
+      audio.play('ui_reject', 0.8);
+      return;
+    }
+
+    const target = this.forgeTaintTargetItem;
+    const sacrifice = this.forgeTaintSacrificeItem;
+
+    if (target.rarity !== 'Rare' && target.rarity !== 'Unique') {
+      this.setForgeStatus('TARGET RELIC MUST BE RARE OR UNIQUE!', '#ef4444');
+      audio.play('ui_reject', 0.8);
+      return;
+    }
+
+    if (sacrifice.rarity !== 'Unique') {
+      this.setForgeStatus('SACRIFICIAL ITEM MUST BE A UNIQUE RELIC!', '#ef4444');
+      audio.play('ui_reject', 0.8);
+      return;
+    }
+
+    if (target.isBrick) {
+      this.setForgeStatus('CANNOT CORRUPT: ITEM IS ALREADY BRICKED!', '#ef4444');
+      audio.play('ui_reject', 0.8);
+      return;
+    }
+
+    const fee = Math.floor(25000 + target.itemLevel * 1500);
+    if (this.player.gold < fee) {
+      this.setForgeStatus(`INSUFFICIENT GOLD FOR ELDRITCH RITUAL (${fee} GOLD)!`, '#ef4444');
+      audio.play('ui_reject', 0.8);
+      return;
+    }
+
+    this.player.gold -= fee;
+    this.forgeTaintSacrificeItem = null;
+
+    const res = ItemGenerator.executeTaintForge(target, sacrifice);
+    if (res.outcome === 'awakening') {
+      audio.play('item_unique', 1.0);
+      this.setForgeStatus(res.message, '#4ade80');
+    } else if (res.outcome === 'mutation') {
+      audio.play('item_rare', 0.9);
+      this.setForgeStatus(res.message, '#facc15');
+    } else if (res.outcome === 'brick') {
+      audio.play('player_hurt', 0.9);
+      this.setForgeStatus(res.message, '#f97316');
+    } else {
+      audio.play('monster_death', 1.0);
+      this.forgeTaintTargetItem = null;
+      if (res.compensation) {
+        this.player.materials.arcaneDust += res.compensation.arcaneDust;
+        this.player.materials.forgedIngot += res.compensation.forgedIngot;
+      }
+      this.setForgeStatus(res.message, '#ef4444');
+    }
+
+    this.recalculateStats();
+  }
+
+  private handleBlacksmithMouseDown(modalX: number, modalY: number, modalW: number, _modalH: number): boolean {
+    const tabStartX = modalX + 32;
+    const tabY = modalY + 130;
+    const tabH = 34;
+    const tabW = 290;
+    const tabGap = 13;
+
+    // 1. Navigation Tab Clicks
+    for (let t = 0; t < 3; t++) {
+      const tx = tabStartX + t * (tabW + tabGap);
+      if (this.mouseX >= tx && this.mouseX <= tx + tabW && this.mouseY >= tabY && this.mouseY <= tabY + tabH) {
+        const tabs: ('refine' | 'salvage' | 'taint')[] = ['refine', 'salvage', 'taint'];
+        this.forgeTab = tabs[t];
+        audio.play('ui_click', 0.6);
+        return true;
+      }
+    }
+
+    const innerX = tabStartX;
+    const innerY = modalY + 170;
+    const innerW = modalW - 64;
+
+    // 2. TAB SPECIFIC CLICKS
+    if (this.forgeTab === 'refine') {
+      const slotX = innerX + 80;
+      const slotY = innerY + 100;
+      const slotSize = 120;
+      if (this.mouseX >= slotX && this.mouseX <= slotX + slotSize && this.mouseY >= slotY && this.mouseY <= slotY + slotSize) {
+        if (this.forgeRefineItem) {
+          this.returnItemToSatchel(this.forgeRefineItem);
+          this.forgeRefineItem = null;
+          audio.play('ui_click', 0.6);
+          this.setForgeStatus('REMOVED ITEM FROM THE ANVIL.', '#94a3b8');
+          return true;
+        }
+      }
+
+      const rightX = innerX + 260;
+      const rightW = innerW - 290;
+      const btnW = 280;
+      const btnH = 46;
+      const btnX = rightX + rightW - btnW;
+      const btnY = innerY + 440;
+      if (this.mouseX >= btnX && this.mouseX <= btnX + btnW && this.mouseY >= btnY && this.mouseY <= btnY + btnH) {
+        this.executeForgeRefine();
+        return true;
+      }
+    } else if (this.forgeTab === 'salvage') {
+      const slotX = innerX + 80;
+      const slotY = innerY + 100;
+      const slotSize = 120;
+      if (this.mouseX >= slotX && this.mouseX <= slotX + slotSize && this.mouseY >= slotY && this.mouseY <= slotY + slotSize) {
+        if (this.forgeSalvageItem) {
+          this.returnItemToSatchel(this.forgeSalvageItem);
+          this.forgeSalvageItem = null;
+          audio.play('ui_click', 0.6);
+          this.setForgeStatus('REMOVED ITEM FROM SALVAGE SLOT.', '#94a3b8');
+          return true;
+        }
+      }
+
+      const rightX = innerX + 260;
+      const rightW = innerW - 290;
+      const btnW = 280;
+      const btnH = 46;
+      const btnX = rightX + rightW - btnW;
+      const btnY = innerY + 440;
+      if (this.mouseX >= btnX && this.mouseX <= btnX + btnW && this.mouseY >= btnY && this.mouseY <= btnY + btnH) {
+        this.executeForgeSalvage();
+        return true;
+      }
+    } else if (this.forgeTab === 'taint') {
+      const slot1X = innerX + 50;
+      const slot1Y = innerY + 110;
+      const sSize = 110;
+      if (this.mouseX >= slot1X && this.mouseX <= slot1X + sSize && this.mouseY >= slot1Y && this.mouseY <= slot1Y + sSize) {
+        if (this.forgeTaintTargetItem) {
+          this.returnItemToSatchel(this.forgeTaintTargetItem);
+          this.forgeTaintTargetItem = null;
+          audio.play('ui_click', 0.6);
+          this.setForgeStatus('REMOVED TARGET RELIC.', '#94a3b8');
+          return true;
+        }
+      }
+
+      const slot2X = innerX + 230;
+      const slot2Y = innerY + 110;
+      if (this.mouseX >= slot2X && this.mouseX <= slot2X + sSize && this.mouseY >= slot2Y && this.mouseY <= slot2Y + sSize) {
+        if (this.forgeTaintSacrificeItem) {
+          this.returnItemToSatchel(this.forgeTaintSacrificeItem);
+          this.forgeTaintSacrificeItem = null;
+          audio.play('ui_click', 0.6);
+          this.setForgeStatus('REMOVED SACRIFICIAL RELIC.', '#94a3b8');
+          return true;
+        }
+      }
+
+      const rightX = innerX + 380;
+      const rightW = innerW - 410;
+      const btnW = 320;
+      const btnH = 46;
+      const btnX = rightX + rightW - btnW;
+      const btnY = innerY + 440;
+      if (this.mouseX >= btnX && this.mouseX <= btnX + btnW && this.mouseY >= btnY && this.mouseY <= btnY + btnH) {
+        this.executeForgeTaint();
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  private drawBlacksmithCenterModal(modalX: number, modalY: number, modalW: number, modalH: number): EquipmentItem | null {
+    let hoveredForgeItem: EquipmentItem | null = null;
+
+    // 1. TABS: REFINE / SALVAGE / TAINT (Lifted up directly under header divider)
+    const tabStartX = modalX + 32;
+    const tabY = modalY + 130;
+    const tabH = 34;
+    const tabW = 290;
+    const tabGap = 13;
+    const tabs: { id: 'refine' | 'salvage' | 'taint'; label: string }[] = [
+      { id: 'refine', label: 'REFINE' },
+      { id: 'salvage', label: 'SALVAGE' },
+      { id: 'taint', label: 'TAINT' }
+    ];
+
+    for (let t = 0; t < 3; t++) {
+      const tx = tabStartX + t * (tabW + tabGap);
+      const tab = tabs[t];
+      const isActive = this.forgeTab === tab.id;
+      const isHover = this.mouseX >= tx && this.mouseX <= tx + tabW && this.mouseY >= tabY && this.mouseY <= tabY + tabH;
+
+      this.draw9Slice(isActive ? 'buttonHovered9-Slice' : (isHover ? 'buttonNormal9-Slice' : 'buttonPressed9-Slice'), tx, tabY, tabW, tabH);
+      this.ctx.fillStyle = isActive ? '#fef08a' : (isHover ? '#ffffff' : '#94a3b8');
+      this.ctx.font = this.getFont(8);
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText(tab.label, tx + tabW / 2, tabY + 22);
+      this.ctx.textAlign = 'left';
+    }
+
+    // 2. MAIN WORK PANEL
+    const innerX = tabStartX;
+    const innerY = modalY + 170;
+    const innerW = modalW - 64;
+    const innerH = modalH - 200;
+    this.draw9Slice('mainPanel9-Slice', innerX, innerY, innerW, innerH);
+
+    // ==========================================
+    // TAB 1: REFINE
+    // ==========================================
+    if (this.forgeTab === 'refine') {
+      this.ctx.fillStyle = '#fef08a';
+      this.ctx.font = this.getFont(9);
+      this.ctx.fillText('RUNIC ANVIL & STEEL REFINEMENT (+1 TO +10)', innerX + 24, innerY + 34);
+
+      this.ctx.fillStyle = '#94a3b8';
+      this.ctx.font = this.getFont(7);
+      this.ctx.fillText('Empower equipment with +1.5% base stat scaling per level. Safe up to +4; High Risk (100% regression) from +5.', innerX + 24, innerY + 54);
+
+      this.drawOrnateSprite('dividerMiddle', innerX + 20, innerY + 64, innerW - 40, 10);
+
+      // Left: Anvil Slot (120x120) - SOBER when empty (no hover glow)
+      const slotX = innerX + 80;
+      const slotY = innerY + 100;
+      const slotSize = 120;
+      const isSlotHover = this.mouseX >= slotX && this.mouseX <= slotX + slotSize && this.mouseY >= slotY && this.mouseY <= slotY + slotSize;
+      const slotFrame = (this.forgeRefineItem && isSlotHover) ? 'buttonHovered9-Slice' : 'panelFrame9-Slice';
+      this.draw9Slice(slotFrame, slotX, slotY, slotSize, slotSize);
+
+      if (!this.forgeRefineItem) {
+        this.ctx.fillStyle = '#64748b';
+        this.ctx.font = this.getFont(8);
+        this.ctx.textAlign = 'center';
+        this.ctx.fillText('DROP GEAR', slotX + slotSize / 2, slotY + 54);
+        this.ctx.fillText('TO REFINE', slotX + slotSize / 2, slotY + 74);
+        this.ctx.textAlign = 'left';
+      } else {
+        const item = this.forgeRefineItem;
+        const iconTex = this.getTexture(item.icon);
+        if (iconTex && iconTex.complete && iconTex.naturalWidth > 0) {
+          if (item.spriteRect) {
+            this.ctx.drawImage(iconTex, item.spriteRect.x, item.spriteRect.y, item.spriteRect.w, item.spriteRect.h, slotX + 28, slotY + 28, 64, 64);
+          } else {
+            this.ctx.drawImage(iconTex, slotX + 28, slotY + 28, 64, 64);
+          }
+        }
+
+        // Rarity triangle in top-right
+        this.ctx.fillStyle = this.getRarityColor(item.rarity);
+        this.ctx.beginPath();
+        this.ctx.moveTo(slotX + slotSize - 4, slotY + 4);
+        this.ctx.lineTo(slotX + slotSize - 4, slotY + 18);
+        this.ctx.lineTo(slotX + slotSize - 18, slotY + 4);
+        this.ctx.closePath();
+        this.ctx.fill();
+
+        // Refine Level Badge (+N) at top-left
+        if (item.refineLevel && item.refineLevel > 0) {
+          this.ctx.fillStyle = '#fde047';
+          this.ctx.font = this.getFont(10);
+          this.ctx.fillText(`+${item.refineLevel}`, slotX + 8, slotY + 22);
+        }
+
+        // Subtitle below slot
+        this.ctx.fillStyle = this.getRarityColor(item.rarity);
+        this.ctx.font = this.getFont(8);
+        this.ctx.textAlign = 'center';
+        const dName = item.name.length > 20 ? item.name.substring(0, 19) + '...' : item.name;
+        this.ctx.fillText(dName, slotX + slotSize / 2, slotY + slotSize + 22);
+
+        this.ctx.fillStyle = '#64748b';
+        this.ctx.font = this.getFont(6);
+        this.ctx.fillText('[CLICK TO REMOVE]', slotX + slotSize / 2, slotY + slotSize + 38);
+        this.ctx.textAlign = 'left';
+
+        if (isSlotHover) {
+          hoveredForgeItem = item;
+        }
+      }
+
+      // Right: Refinement Requirements & Stats Preview
+      const rightX = innerX + 260;
+      const rightY = innerY + 90;
+      const rightW = innerW - 290;
+      const rightH = 320;
+      this.draw9Slice('panelFrame9-Slice', rightX, rightY, rightW, rightH);
+
+      let req: any = null;
+      if (!this.forgeRefineItem) {
+        this.ctx.fillStyle = '#94a3b8';
+        this.ctx.font = this.getFont(8);
+        this.ctx.textAlign = 'center';
+        this.ctx.fillText('SELECT AN EQUIPMENT PIECE FROM YOUR SATCHEL', rightX + rightW / 2, rightY + 130);
+        this.ctx.fillText('DRAG IT HERE TO PREVIEW REFINEMENT COSTS AND UPGRADES.', rightX + rightW / 2, rightY + 155);
+        this.ctx.textAlign = 'left';
+      } else {
+        const item = this.forgeRefineItem;
+        const currentLvl = item.refineLevel || 0;
+        req = ItemGenerator.getRefineRequirements(currentLvl, item.itemLevel);
+
+        let py = rightY + 30;
+        this.ctx.fillStyle = '#fef08a';
+        this.ctx.font = this.getFont(9);
+        this.ctx.fillText(`CURRENT: +${currentLvl}  ->  TARGET: +${req.targetLevel} ${req.isMaxLevel ? '(MAX MASTERWORK)' : ''}`, rightX + 24, py);
+
+        py += 24;
+        this.ctx.fillStyle = '#60a5fa';
+        this.ctx.font = this.getFont(7);
+        const cumPct = ((currentLvl + (req.isMaxLevel ? 0 : 1)) * 1.5).toFixed(1);
+        this.ctx.fillText(`• Stat Scaling: +${cumPct}% Cumulative Base Attributes (+1.5% next level)`, rightX + 24, py);
+
+        py += 24;
+        const rateColor = req.successRate >= 90 ? '#4ade80' : (req.successRate >= 50 ? '#facc15' : (req.successRate >= 20 ? '#fb923c' : '#ef4444'));
+        this.ctx.fillStyle = rateColor;
+        this.ctx.font = this.getFont(8);
+        this.ctx.fillText(`• Success Rate: ${req.successRate.toFixed(1)}%`, rightX + 24, py);
+
+        py += 24;
+        this.ctx.fillStyle = req.targetLevel >= 5 ? '#ef4444' : '#94a3b8';
+        this.ctx.font = this.getFont(7);
+        this.ctx.fillText(`• Penalty on Failure: ${req.penaltyDesc}`, rightX + 24, py);
+
+        py += 14;
+        this.drawOrnateSprite('dividerMiddle', rightX + 20, py, rightW - 40, 8);
+        py += 22;
+
+        this.ctx.fillStyle = '#fef08a';
+        this.ctx.font = this.getFont(8);
+        this.ctx.fillText('REQUIRED INSUMOS & SERVICE FEE:', rightX + 24, py);
+
+        py += 22;
+        const mats = this.player.materials;
+        const matReqs: string[] = [];
+        let hasMats = true;
+        if (req.ironScraps > 0) {
+          const ok = mats.ironScraps >= req.ironScraps;
+          if (!ok) hasMats = false;
+          matReqs.push(`Iron Scraps: ${mats.ironScraps}/${req.ironScraps}`);
+        }
+        if (req.arcaneDust > 0) {
+          const ok = mats.arcaneDust >= req.arcaneDust;
+          if (!ok) hasMats = false;
+          matReqs.push(`Arcane Dust: ${mats.arcaneDust}/${req.arcaneDust}`);
+        }
+        if (req.forgedIngot > 0) {
+          const ok = mats.forgedIngot >= req.forgedIngot;
+          if (!ok) hasMats = false;
+          matReqs.push(`Forged Ingot: ${mats.forgedIngot}/${req.forgedIngot}`);
+        }
+        if (req.voidCore > 0) {
+          const ok = mats.voidCore >= req.voidCore;
+          if (!ok) hasMats = false;
+          matReqs.push(`Void Core: ${mats.voidCore}/${req.voidCore}`);
+        }
+
+        this.ctx.fillStyle = hasMats ? '#4ade80' : '#ef4444';
+        this.ctx.font = this.getFont(7);
+        this.ctx.fillText(matReqs.join('   |   ') || 'None', rightX + 24, py);
+
+        py += 24;
+        const canAffordGold = this.player.gold >= req.goldCost;
+        this.ctx.fillStyle = canAffordGold ? '#ffd60a' : '#ef4444';
+        this.ctx.font = this.getFont(8);
+        this.ctx.fillText(`• Gold Fee: ${req.goldCost} Gold (Your Gold: ${this.player.gold} Gold)`, rightX + 24, py);
+
+        if (item.isRefineLocked) {
+          py += 26;
+          this.ctx.fillStyle = '#ef4444';
+          this.ctx.font = this.getFont(8);
+          this.ctx.fillText('WARNING: ITEM IS CORRUPTED / LOCKED AGAINST REFINEMENT!', rightX + 24, py);
+        }
+      }
+
+      // Action Button: REFINE EQUIPMENT (Bottom Right aligned)
+      const btnW = 280;
+      const btnH = 46;
+      const btnX = rightX + rightW - btnW;
+      const btnY = innerY + 440;
+
+      let canRefine = false;
+      if (this.forgeRefineItem && req) {
+        const mats = this.player.materials;
+        const hasMats = mats.ironScraps >= req.ironScraps && mats.arcaneDust >= req.arcaneDust && mats.forgedIngot >= req.forgedIngot && mats.voidCore >= req.voidCore;
+        const canAfford = this.player.gold >= req.goldCost;
+        canRefine = !req.isMaxLevel && !this.forgeRefineItem.isRefineLocked && hasMats && canAfford;
+      }
+
+      const isBtnHover = this.mouseX >= btnX && this.mouseX <= btnX + btnW && this.mouseY >= btnY && this.mouseY <= btnY + btnH;
+      this.draw9Slice(isBtnHover ? 'buttonHovered9-Slice' : (canRefine ? 'buttonNormal9-Slice' : 'buttonPressed9-Slice'), btnX, btnY, btnW, btnH);
+      this.ctx.fillStyle = canRefine ? (isBtnHover ? '#fef08a' : '#22c55e') : '#ef4444';
+      this.ctx.font = this.getFont(9);
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText('REFINE EQUIPMENT', btnX + btnW / 2, btnY + 29);
+      this.ctx.textAlign = 'left';
+
+      // Status Feedback Message
+      if (this.forgeStatusTimer > 0) {
+        this.ctx.fillStyle = this.forgeStatusColor;
+        this.ctx.font = this.getFont(8);
+        this.ctx.textAlign = 'center';
+        this.ctx.fillText(this.forgeStatusMessage, innerX + innerW / 2, innerY + 520);
+        this.ctx.textAlign = 'left';
+      }
+    }
+
+    // ==========================================
+    // TAB 2: SALVAGE
+    // ==========================================
+    else if (this.forgeTab === 'salvage') {
+      this.ctx.fillStyle = '#fef08a';
+      this.ctx.font = this.getFont(9);
+      this.ctx.fillText('SALVAGE & RESOURCE RECYCLING', innerX + 24, innerY + 34);
+
+      this.ctx.fillStyle = '#94a3b8';
+      this.ctx.font = this.getFont(7);
+      this.ctx.fillText('Dismantle armaments into precious forging alloys. Favorited items ([STAR]) are strictly protected.', innerX + 24, innerY + 54);
+
+      this.drawOrnateSprite('dividerMiddle', innerX + 20, innerY + 64, innerW - 40, 10);
+
+      // Left: Dismantle Slot (120x120) - SOBER when empty (no hover glow)
+      const slotX = innerX + 80;
+      const slotY = innerY + 100;
+      const slotSize = 120;
+      const isSlotHover = this.mouseX >= slotX && this.mouseX <= slotX + slotSize && this.mouseY >= slotY && this.mouseY <= slotY + slotSize;
+      const slotFrame = (this.forgeSalvageItem && isSlotHover) ? 'buttonHovered9-Slice' : 'panelFrame9-Slice';
+      this.draw9Slice(slotFrame, slotX, slotY, slotSize, slotSize);
+
+      if (!this.forgeSalvageItem) {
+        this.ctx.fillStyle = '#64748b';
+        this.ctx.font = this.getFont(8);
+        this.ctx.textAlign = 'center';
+        this.ctx.fillText('DROP GEAR', slotX + slotSize / 2, slotY + 54);
+        this.ctx.fillText('TO SALVAGE', slotX + slotSize / 2, slotY + 74);
+        this.ctx.textAlign = 'left';
+      } else {
+        const item = this.forgeSalvageItem;
+        const iconTex = this.getTexture(item.icon);
+        if (iconTex && iconTex.complete && iconTex.naturalWidth > 0) {
+          if (item.spriteRect) {
+            this.ctx.drawImage(iconTex, item.spriteRect.x, item.spriteRect.y, item.spriteRect.w, item.spriteRect.h, slotX + 28, slotY + 28, 64, 64);
+          } else {
+            this.ctx.drawImage(iconTex, slotX + 28, slotY + 28, 64, 64);
+          }
+        }
+
+        // Rarity triangle
+        this.ctx.fillStyle = this.getRarityColor(item.rarity);
+        this.ctx.beginPath();
+        this.ctx.moveTo(slotX + slotSize - 4, slotY + 4);
+        this.ctx.lineTo(slotX + slotSize - 4, slotY + 18);
+        this.ctx.lineTo(slotX + slotSize - 18, slotY + 4);
+        this.ctx.closePath();
+        this.ctx.fill();
+
+        // Lock star if locked
+        if (item.isLocked) {
+          const starTex = this.textures.get('star_favorite');
+          if (starTex) {
+            this.ctx.drawImage(starTex, 0, 0, 16, 16, slotX + 6, slotY + 6, 20, 20);
+          }
+        }
+
+        this.ctx.fillStyle = this.getRarityColor(item.rarity);
+        this.ctx.font = this.getFont(8);
+        this.ctx.textAlign = 'center';
+        const dName = item.name.length > 20 ? item.name.substring(0, 19) + '...' : item.name;
+        this.ctx.fillText(dName, slotX + slotSize / 2, slotY + slotSize + 22);
+
+        this.ctx.fillStyle = '#64748b';
+        this.ctx.font = this.getFont(6);
+        this.ctx.fillText('[CLICK TO REMOVE]', slotX + slotSize / 2, slotY + slotSize + 38);
+        this.ctx.textAlign = 'left';
+
+        if (isSlotHover) {
+          hoveredForgeItem = item;
+        }
+      }
+
+      // Right: Salvage Yield Details
+      const rightX = innerX + 260;
+      const rightY = innerY + 90;
+      const rightW = innerW - 290;
+      const rightH = 320;
+      this.draw9Slice('panelFrame9-Slice', rightX, rightY, rightW, rightH);
+
+      let sYield: any = null;
+      if (!this.forgeSalvageItem) {
+        this.ctx.fillStyle = '#94a3b8';
+        this.ctx.font = this.getFont(8);
+        this.ctx.textAlign = 'center';
+        this.ctx.fillText('PLACE ANY ARMAMENT TO PREVIEW MATERIAL YIELD.', rightX + rightW / 2, rightY + 130);
+        this.ctx.fillText('DISMANTLE ITEM WILL DESTROY IT AND EXTRACT ALLOYS.', rightX + rightW / 2, rightY + 155);
+        this.ctx.textAlign = 'left';
+      } else {
+        const item = this.forgeSalvageItem;
+        sYield = ItemGenerator.calculateSalvageYield(item);
+
+        let py = rightY + 30;
+        this.ctx.fillStyle = '#fef08a';
+        this.ctx.font = this.getFont(9);
+        this.ctx.fillText(`DISMANTLE ANALYSIS: ${item.rarity.toUpperCase()} (iLvl ${item.itemLevel})`, rightX + 24, py);
+
+        py += 26;
+        this.ctx.fillStyle = '#4ade80';
+        this.ctx.font = this.getFont(8);
+        this.ctx.fillText('ESTIMATED MATERIAL RECOVERY:', rightX + 24, py);
+
+        py += 24;
+        const yieldParts: string[] = [];
+        if (sYield.ironScraps > 0) yieldParts.push(`• Iron Scraps: ~${sYield.ironScraps}`);
+        if (sYield.arcaneDust > 0) yieldParts.push(`• Arcane Dust: ~${sYield.arcaneDust}`);
+        if (sYield.forgedIngot > 0) yieldParts.push(`• Forged Ingot: ~${sYield.forgedIngot}`);
+        if (sYield.voidCore > 0) yieldParts.push(`• Void Core: ~${sYield.voidCore}`);
+
+        this.ctx.fillStyle = '#e2e8f0';
+        this.ctx.font = this.getFont(7);
+        this.ctx.fillText(yieldParts.join('   |   ') || 'None', rightX + 24, py);
+
+        py += 24;
+        this.drawOrnateSprite('dividerMiddle', rightX + 20, py, rightW - 40, 8);
+        py += 24;
+
+        const canAffordFee = this.player.gold >= sYield.goldFee;
+        this.ctx.fillStyle = canAffordFee ? '#ffd60a' : '#ef4444';
+        this.ctx.font = this.getFont(8);
+        this.ctx.fillText(`• Blacksmith Service Fee: ${sYield.goldFee} Gold (Your Gold: ${this.player.gold} Gold)`, rightX + 24, py);
+
+        py += 26;
+        if (item.isLocked) {
+          this.ctx.fillStyle = '#ef4444';
+          this.ctx.font = this.getFont(8);
+          this.ctx.fillText('LOCKED: ITEM IS FAVORITED! UNLOCK BEFORE DISMANTLING.', rightX + 24, py);
+        } else {
+          this.ctx.fillStyle = '#4ade80';
+          this.ctx.font = this.getFont(7);
+          this.ctx.fillText('READY: Item will be destroyed and alloys deposited into materials vault.', rightX + 24, py);
+        }
+      }
+
+      // Dismantle Action Button (Bottom Right aligned)
+      const btnW = 280;
+      const btnH = 46;
+      const btnX = rightX + rightW - btnW;
+      const btnY = innerY + 440;
+
+      let canDismantle = false;
+      if (this.forgeSalvageItem && sYield) {
+        canDismantle = !this.forgeSalvageItem.isLocked && this.player.gold >= sYield.goldFee;
+      }
+
+      const isBtnHover = this.mouseX >= btnX && this.mouseX <= btnX + btnW && this.mouseY >= btnY && this.mouseY <= btnY + btnH;
+      this.draw9Slice(isBtnHover ? 'buttonHovered9-Slice' : (canDismantle ? 'buttonNormal9-Slice' : 'buttonPressed9-Slice'), btnX, btnY, btnW, btnH);
+      this.ctx.fillStyle = canDismantle ? (isBtnHover ? '#fef08a' : '#22c55e') : '#ef4444';
+      this.ctx.font = this.getFont(9);
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText('DISMANTLE ITEM', btnX + btnW / 2, btnY + 28);
+      this.ctx.textAlign = 'left';
+
+      // Status Feedback Message
+      if (this.forgeStatusTimer > 0) {
+        this.ctx.fillStyle = this.forgeStatusColor;
+        this.ctx.font = this.getFont(8);
+        this.ctx.textAlign = 'center';
+        this.ctx.fillText(this.forgeStatusMessage, innerX + innerW / 2, innerY + 520);
+        this.ctx.textAlign = 'left';
+      }
+    }
+
+    // ==========================================
+    // TAB 3: TAINT
+    // ==========================================
+    else if (this.forgeTab === 'taint') {
+      this.ctx.fillStyle = '#c084fc';
+      this.ctx.font = this.getFont(9);
+      this.ctx.fillText('ELDRITCH TAINT FORGE (CORRUPTION ALTAR)', innerX + 24, innerY + 34);
+
+      this.ctx.fillStyle = '#94a3b8';
+      this.ctx.font = this.getFont(7);
+      this.ctx.fillText('Sacrifice unique relics to corrupt rare equipment. High risk endgame gamble with irreversible stakes.', innerX + 24, innerY + 54);
+
+      this.drawOrnateSprite('dividerMiddle', innerX + 20, innerY + 64, innerW - 40, 10);
+
+      // Two Altar Slots (Target + Sacrifice) - SOBER when empty (no hover glow)
+      const slot1X = innerX + 50;
+      const slot1Y = innerY + 110;
+      const sSize = 110;
+      const isS1Hover = this.mouseX >= slot1X && this.mouseX <= slot1X + sSize && this.mouseY >= slot1Y && this.mouseY <= slot1Y + sSize;
+      const s1Frame = (this.forgeTaintTargetItem && isS1Hover) ? 'buttonHovered9-Slice' : 'panelFrame9-Slice';
+      this.draw9Slice(s1Frame, slot1X, slot1Y, sSize, sSize);
+
+      this.ctx.fillStyle = '#fef08a';
+      this.ctx.font = this.getFont(7);
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText('TARGET (RARE/UNIQUE)', slot1X + sSize / 2, slot1Y - 10);
+      this.ctx.textAlign = 'left';
+
+      if (!this.forgeTaintTargetItem) {
+        this.ctx.fillStyle = '#64748b';
+        this.ctx.font = this.getFont(7);
+        this.ctx.textAlign = 'center';
+        this.ctx.fillText('DROP TARGET', slot1X + sSize / 2, slot1Y + 50);
+        this.ctx.fillText('RARE / UNIQUE', slot1X + sSize / 2, slot1Y + 68);
+        this.ctx.textAlign = 'left';
+      } else {
+        const item = this.forgeTaintTargetItem;
+        const iconTex = this.getTexture(item.icon);
+        if (iconTex && iconTex.complete && iconTex.naturalWidth > 0) {
+          if (item.spriteRect) {
+            this.ctx.drawImage(iconTex, item.spriteRect.x, item.spriteRect.y, item.spriteRect.w, item.spriteRect.h, slot1X + 23, slot1Y + 23, 64, 64);
+          } else {
+            this.ctx.drawImage(iconTex, slot1X + 23, slot1Y + 23, 64, 64);
+          }
+        }
+        this.ctx.fillStyle = this.getRarityColor(item.rarity);
+        this.ctx.beginPath();
+        this.ctx.moveTo(slot1X + sSize - 4, slot1Y + 4);
+        this.ctx.lineTo(slot1X + sSize - 4, slot1Y + 16);
+        this.ctx.lineTo(slot1X + sSize - 16, slot1Y + 4);
+        this.ctx.closePath();
+        this.ctx.fill();
+
+        this.ctx.fillStyle = this.getRarityColor(item.rarity);
+        this.ctx.font = this.getFont(7);
+        this.ctx.textAlign = 'center';
+        const dName = item.name.length > 15 ? item.name.substring(0, 14) + '...' : item.name;
+        this.ctx.fillText(dName, slot1X + sSize / 2, slot1Y + sSize + 18);
+        this.ctx.fillStyle = '#64748b';
+        this.ctx.font = this.getFont(6);
+        this.ctx.fillText('[CLICK TO REMOVE]', slot1X + sSize / 2, slot1Y + sSize + 32);
+        this.ctx.textAlign = 'left';
+
+        if (isS1Hover) hoveredForgeItem = item;
+      }
+
+      // Fusion Glyph between slots
+      this.ctx.fillStyle = '#c084fc';
+      this.ctx.font = this.getFont(14);
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText('✦', innerX + 195, slot1Y + 62);
+      this.ctx.textAlign = 'left';
+
+      // Slot 2: Sacrifice Relic (Unique) - SOBER when empty (no hover glow)
+      const slot2X = innerX + 230;
+      const slot2Y = innerY + 110;
+      const isS2Hover = this.mouseX >= slot2X && this.mouseX <= slot2X + sSize && this.mouseY >= slot2Y && this.mouseY <= slot2Y + sSize;
+      const s2Frame = (this.forgeTaintSacrificeItem && isS2Hover) ? 'buttonHovered9-Slice' : 'panelFrame9-Slice';
+      this.draw9Slice(s2Frame, slot2X, slot2Y, sSize, sSize);
+
+      this.ctx.fillStyle = '#fca5a5';
+      this.ctx.font = this.getFont(7);
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText('SACRIFICE (UNIQUE)', slot2X + sSize / 2, slot2Y - 10);
+      this.ctx.textAlign = 'left';
+
+      if (!this.forgeTaintSacrificeItem) {
+        this.ctx.fillStyle = '#64748b';
+        this.ctx.font = this.getFont(7);
+        this.ctx.textAlign = 'center';
+        this.ctx.fillText('DROP UNIQUE', slot2X + sSize / 2, slot2Y + 50);
+        this.ctx.fillText('SACRIFICE', slot2X + sSize / 2, slot2Y + 68);
+        this.ctx.textAlign = 'left';
+      } else {
+        const item = this.forgeTaintSacrificeItem;
+        const iconTex = this.getTexture(item.icon);
+        if (iconTex && iconTex.complete && iconTex.naturalWidth > 0) {
+          if (item.spriteRect) {
+            this.ctx.drawImage(iconTex, item.spriteRect.x, item.spriteRect.y, item.spriteRect.w, item.spriteRect.h, slot2X + 23, slot2Y + 23, 64, 64);
+          } else {
+            this.ctx.drawImage(iconTex, slot2X + 23, slot2Y + 23, 64, 64);
+          }
+        }
+        this.ctx.fillStyle = this.getRarityColor(item.rarity);
+        this.ctx.beginPath();
+        this.ctx.moveTo(slot2X + sSize - 4, slot2Y + 4);
+        this.ctx.lineTo(slot2X + sSize - 4, slot2Y + 16);
+        this.ctx.lineTo(slot2X + sSize - 16, slot2Y + 4);
+        this.ctx.closePath();
+        this.ctx.fill();
+
+        this.ctx.fillStyle = this.getRarityColor(item.rarity);
+        this.ctx.font = this.getFont(7);
+        this.ctx.textAlign = 'center';
+        const dName = item.name.length > 15 ? item.name.substring(0, 14) + '...' : item.name;
+        this.ctx.fillText(dName, slot2X + sSize / 2, slot2Y + sSize + 18);
+        this.ctx.fillStyle = '#64748b';
+        this.ctx.font = this.getFont(6);
+        this.ctx.fillText('[CLICK TO REMOVE]', slot2X + sSize / 2, slot2Y + sSize + 32);
+        this.ctx.textAlign = 'left';
+
+        if (isS2Hover) hoveredForgeItem = item;
+      }
+
+      // Right: Probabilities Card
+      const rightX = innerX + 380;
+      const rightY = innerY + 90;
+      const rightW = innerW - 410;
+      const rightH = 320;
+      this.draw9Slice('panelFrame9-Slice', rightX, rightY, rightW, rightH);
+
+      let py = rightY + 28;
+      this.ctx.fillStyle = '#c084fc';
+      this.ctx.font = this.getFont(8);
+      this.ctx.fillText('RITUAL OUTCOME PROBABILITIES (HIGH RISK):', rightX + 20, py);
+
+      py += 16;
+      this.drawOrnateSprite('dividerMiddle', rightX + 16, py, rightW - 32, 8);
+      py += 24;
+
+      this.ctx.fillStyle = '#4ade80';
+      this.ctx.font = this.getFont(7);
+      this.ctx.fillText('• 10.0% - ELDRITCH AWAKENING (JACKPOT: 5TH GOD AFFIX)', rightX + 20, py);
+
+      py += 22;
+      this.ctx.fillStyle = '#facc15';
+      this.ctx.fillText('• 25.0% - TWISTED MUTATION (MUTATES AFFIX, LOCKS REFINE)', rightX + 20, py);
+
+      py += 22;
+      this.ctx.fillStyle = '#fb923c';
+      this.ctx.fillText('• 30.0% - CORRUPTED STASIS (BRICK: LOSES AFFIX & LOCKED)', rightX + 20, py);
+
+      py += 22;
+      this.ctx.fillStyle = '#ef4444';
+      this.ctx.fillText('• 35.0% - TOTAL OBLITERATION (COLLAPSES INTO ASH)', rightX + 20, py);
+
+      py += 18;
+      this.drawOrnateSprite('dividerMiddle', rightX + 16, py, rightW - 32, 8);
+      py += 24;
+
+      const fee = this.forgeTaintTargetItem ? Math.floor(25000 + this.forgeTaintTargetItem.itemLevel * 1500) : 25000;
+      const canAffordRitual = this.player.gold >= fee;
+      this.ctx.fillStyle = canAffordRitual ? '#ffd60a' : '#ef4444';
+      this.ctx.font = this.getFont(8);
+      this.ctx.fillText(`• Ritual Service Fee: ${fee} Gold (Your Gold: ${this.player.gold} Gold)`, rightX + 20, py);
+
+      py += 24;
+      this.ctx.fillStyle = '#94a3b8';
+      this.ctx.font = this.getFont(7);
+      this.ctx.fillText('• Sacrificial unique relic will be consumed permanently.', rightX + 20, py);
+
+      // Action Button: COMMENCE ELDRITCH RITUAL (Bottom Right aligned)
+      const btnW = 320;
+      const btnH = 46;
+      const btnX = rightX + rightW - btnW;
+      const btnY = innerY + 440;
+
+      const canTaint = !!(
+        this.forgeTaintTargetItem &&
+        this.forgeTaintSacrificeItem &&
+        (this.forgeTaintTargetItem.rarity === 'Rare' || this.forgeTaintTargetItem.rarity === 'Unique') &&
+        this.forgeTaintSacrificeItem.rarity === 'Unique' &&
+        !this.forgeTaintTargetItem.isBrick &&
+        canAffordRitual
+      );
+
+      const isBtnHover = this.mouseX >= btnX && this.mouseX <= btnX + btnW && this.mouseY >= btnY && this.mouseY <= btnY + btnH;
+      this.draw9Slice(isBtnHover ? 'buttonHovered9-Slice' : (canTaint ? 'buttonNormal9-Slice' : 'buttonPressed9-Slice'), btnX, btnY, btnW, btnH);
+      this.ctx.fillStyle = canTaint ? (isBtnHover ? '#fef08a' : '#c084fc') : '#ef4444';
+      this.ctx.font = this.getFont(9);
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText('COMMENCE ELDRITCH RITUAL', btnX + btnW / 2, btnY + 29);
+      this.ctx.textAlign = 'left';
+
+      // Status Feedback Message
+      if (this.forgeStatusTimer > 0) {
+        this.ctx.fillStyle = this.forgeStatusColor;
+        this.ctx.font = this.getFont(8);
+        this.ctx.textAlign = 'center';
+        this.ctx.fillText(this.forgeStatusMessage, innerX + innerW / 2, innerY + 520);
+        this.ctx.textAlign = 'left';
+      }
+    }
+
+    return hoveredForgeItem;
+  }
+
   private drawItemTooltip(item: EquipmentItem, rawX: number, rawY: number) {
     const tooltipW = 280;
     const lineCount = (item.prefixes?.length || 0) + (item.suffixes?.length || 0) + (item.isTainted && item.taintedPower ? 1 : 0);
@@ -4862,7 +6826,8 @@ export class GameEngine {
 
     this.ctx.fillStyle = this.getRarityColor(item.rarity);
     this.ctx.font = this.getFont(9);
-    this.ctx.fillText(item.name, x + 16, y + 26);
+    const displayName = item.refineLevel ? `${item.name} +${item.refineLevel}` : item.name;
+    this.ctx.fillText(displayName, x + 16, y + 26);
 
     this.ctx.fillStyle = '#94a3b8';
     this.ctx.font = this.getFont(7);
@@ -5080,6 +7045,7 @@ export class GameEngine {
 
     const padX = 48;
     const contentW = modalW - padX * 2;
+    const leftColW = Math.min(600, Math.floor(contentW * 0.52));
     const rightColW = Math.min(360, Math.floor(contentW * 0.35));
     const rightColX = modalX + modalW - padX - rightColW;
 
@@ -5208,6 +7174,28 @@ export class GameEngine {
 
     // --- DEVTOOLS TAB CONTENT ---
     if (this.settingsTab === 'devtools') {
+      // DevTools Left Column: Act Teleport Buttons
+      const actBtnW = leftColW;
+      const actBtnH = 38;
+      const actBtnGap = 10;
+      const actStartY = startY + modalH - (4 * actBtnH + 3 * actBtnGap + 40);
+
+      const acts = [
+        { label: 'ACT 1: OAKHAVEN TOWN', zoneId: 'act1_stage1', act: 1 },
+        { label: 'ACT 2: PORT OF SHADOWS', zoneId: 'act2_stage1', act: 2 },
+        { label: 'ACT 3: IRON BASTION', zoneId: 'act3_stage1', act: 3 }
+      ];
+
+      for (let i = 0; i < acts.length; i++) {
+        const by = actStartY + i * (actBtnH + actBtnGap);
+        if (x >= modalX + padX && x <= modalX + padX + actBtnW && y >= by && y <= by + actBtnH) {
+          audio.play('ui_click', 0.6);
+          this.travelToZone(acts[i].zoneId);
+          this.activeView = 'game';
+          return true;
+        }
+      }
+
       // DevTools Right Column: Class Switcher Buttons
       const classBtnW = rightColW;
       const classBtnH = 38;
@@ -5443,6 +7431,47 @@ export class GameEngine {
     // 3. TAB: DEVTOOLS
     // ==========================================
     if (this.settingsTab === 'devtools') {
+      // DevTools Left Column: Act Fast Travel Buttons
+      const actBtnW = leftColW;
+      const actBtnH = 38;
+      const actBtnGap = 10;
+      const actStartY = startY + modalH - (4 * actBtnH + 3 * actBtnGap + 40);
+
+      this.ctx.textAlign = 'left';
+      this.ctx.fillStyle = '#fef08a';
+      this.ctx.font = this.getFont(9);
+      this.ctx.fillText('FAST TRAVEL BY ACT (TOWNS)', modalX + padX, actStartY - 14);
+
+      this.drawOrnateSprite('dividerMiddle', modalX + padX, actStartY - 8, leftColW, 6);
+
+      const acts = [
+        { label: 'ACT 1: OAKHAVEN TOWN', zoneId: 'act1_stage1', act: 1 },
+        { label: 'ACT 2: PORT OF SHADOWS', zoneId: 'act2_stage1', act: 2 },
+        { label: 'ACT 3: IRON BASTION', zoneId: 'act3_stage1', act: 3 }
+      ];
+
+      for (let i = 0; i < acts.length; i++) {
+        const act = acts[i];
+        const by = actStartY + i * (actBtnH + actBtnGap);
+        const isHover = this.mouseX >= modalX + padX && this.mouseX <= modalX + padX + actBtnW && this.mouseY >= by && this.mouseY <= by + actBtnH;
+        const isCurrent = this.currentZone.id === act.zoneId;
+
+        const slice = isCurrent ? 'buttonPressed9-Slice' : (isHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice');
+        this.draw9Slice(slice, modalX + padX, by, actBtnW, actBtnH);
+
+        this.ctx.textAlign = 'left';
+        this.ctx.fillStyle = isCurrent ? '#fef08a' : (isHover ? '#ffffff' : '#cbd5e1');
+        this.ctx.font = this.getFont(9);
+        this.ctx.fillText(act.label, modalX + padX + 16, by + 24);
+
+        if (isCurrent) {
+          this.ctx.fillStyle = '#fef08a';
+          this.ctx.font = this.getFont(7);
+          this.ctx.textAlign = 'right';
+          this.ctx.fillText('CURRENT', modalX + padX + actBtnW - 14, by + 24);
+        }
+      }
+
       // DevTools Right Column: Class Switcher Buttons
       const classBtnW = rightColW;
       const classBtnH = 38;

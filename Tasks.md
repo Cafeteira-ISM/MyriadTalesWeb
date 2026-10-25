@@ -590,6 +590,8 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
     - **Chain Lightning & Magias em Área no Cursor:** Chain Lightning agora opera como círculo de solo atingindo 4 alvos aleatórios simultâneos com raios verticais direcionados para baixo. Blizzard, Flame Pillar e Meteor operam em Cursor AoE (`circle_ground`).
     - **Rogue Shadow Clone Companion Pet:** O clone espectral atua como companheiro pet dinâmico que orbita o jogador com movimentação fluida (Idle, Walk, Attack01) e persegue/ataca monstros próximos ativamente.
     - **Sincronização de Classes no DevTools:** Ao alternar de classe no DevTools, as habilidades equipadas nos 4 slots são imediatamente resetadas para as habilidades padrão da classe escolhida, evitando descompasso de tags e parâmetros.
+    - **Fast Travel por Ato no DevTools:** Resolvido carregamento sob demanda de Waypoints dos Atos 2 e 3 (`setAct(act)` e auto-desbloqueio imediato da cidade clicada), garantindo teletransporte instantâneo e funcional direto pelos botões da aba DevTools.
+    - **Direcionamento 4 Vias (Norte, Sul, Leste, Oeste) vs Spritesheets Dedicadas:** Definido o plano de ter spritesheets de 64x64 dedicadas para o eixo vertical (Norte e Sul), complementando a spritesheet horizontal existente (Leste e Oeste) para perfeita legibilidade visual e fidelidade espacial em pixel art.
   - **Hunter Split Arrow:** Disparo balístico triplo em leque (-15°, 0°, +15°) utilizando a flecha do Quick Shot como base viajando fisicamente pelo cenário.
   - **Spellbook & Skills Hub:**
     - Tela dedicada do Spellbook conectada à tecla `[B]`, botão `SKILL` no Utility Hub e botão `[X]`/`[ESC]`.

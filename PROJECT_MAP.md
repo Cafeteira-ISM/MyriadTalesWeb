@@ -984,6 +984,10 @@
       - O Shadow Clone agora opera como um pet autônomo com máquina de estados integrada (`Idle`, `Walk`, `Attack01`). Quando sem inimigos próximos, ele orbita e acompanha suavemente o jogador; ao avistar monstros em um raio de até 220px, ele se desloca ativamente até o alvo e desfere ataques com animação oficial do Rogue e SFX dedicado.
     - **Sincronização de Classes no DevTools:**
       - Ao alternar de classe no painel de DevTools, as habilidades equipadas nos 4 slots da hotbar são automaticamente resetadas para as habilidades iniciais padrão da classe selecionada (`getDefaultSkillsForClass`), impedindo incompatibilidades de tags e dados residuais entre diferentes arquétipos.
+    - **Fast Travel por Ato no DevTools (Resolução de Carregamento Assíncrono):**
+      - Ao clicar em qualquer cidade de Ato (Oakhaven, Port of Shadows, Iron Bastion), o motor detecta a transição de Ato, invoca `worldMap.setAct(act)` carregando imediatamente a lista correta de waypoints e auto-desbloqueia a cidade alvo, executando o teleporte e transição de tela sem travamentos ou falhas de busca.
+    - **Arquitetura de Spritesheets 4 Direções (Norte, Sul, Leste, Oeste):**
+      - Definida a solução técnica ideal de criar spritesheets dedicadas para o eixo vertical (Norte e Sul), mantendo a spritesheet atual para o eixo horizontal (Leste e Oeste com flip), garantindo arte nativa desenhada à mão sem deformações ou rotações artificiais.
 
 
 
