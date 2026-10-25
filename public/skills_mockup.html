@@ -1,0 +1,2243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Skills & Spellbook Mockup Sandbox - Myriad Tales</title>
+  <style>
+    @font-face {
+      font-family: 'Cozette';
+      src: url('/fonts/CozetteVector.ttf') format('truetype');
+    }
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+    body {
+      background: #06070a;
+      color: #e2e8f0;
+      font-family: 'Cozette', monospace, sans-serif;
+      margin: 0;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    header {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 16px;
+      background: #0f111a;
+      border: 2px solid #881337;
+      border-radius: 6px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.7);
+      margin-bottom: 10px;
+    }
+    .title-group h1 {
+      margin: 0;
+      font-size: 15px;
+      color: #fef08a;
+      letter-spacing: 1px;
+    }
+    .title-group p {
+      margin: 2px 0 0;
+      font-size: 10px;
+      color: #94a3b8;
+    }
+    .header-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    .class-tabs {
+      display: flex;
+      gap: 6px;
+    }
+    .class-btn {
+      background: #1e131d;
+      border: 1px solid #9f1239;
+      color: #cbd5e1;
+      padding: 6px 12px;
+      font-family: inherit;
+      font-size: 10.5px;
+      cursor: pointer;
+      border-radius: 4px;
+      transition: all 0.15s ease;
+    }
+    .class-btn:hover {
+      background: #4c0519;
+      color: #ffffff;
+      border-color: #f43f5e;
+    }
+    .class-btn.active {
+      background: #881337;
+      color: #fef08a;
+      border-color: #facc15;
+      box-shadow: 0 0 10px rgba(254, 240, 138, 0.3);
+    }
+    .sync-btn {
+      background: #1e293b;
+      border: 1px solid #38bdf8;
+      color: #38bdf8;
+      padding: 6px 12px;
+      font-family: inherit;
+      font-size: 10px;
+      cursor: pointer;
+      border-radius: 4px;
+      transition: all 0.15s;
+    }
+    .sync-btn:hover {
+      background: #0284c7;
+      color: #ffffff;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.4);
+    }
+
+    /* 3-COLUMN SPLIT: LEFT (SPELLBOOK) | CENTER (ARENA & COMBAT LOG) | RIGHT (SPRITE ANIMATION VIEWER) */
+    .main-layout {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 460px 1fr 340px;
+      gap: 10px;
+      height: calc(100vh - 74px);
+    }
+
+    /* LEFT: SPELLBOOK CATALOG */
+    .left-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      height: 100%;
+      overflow: hidden;
+    }
+    .skills-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      background: #0a0c12;
+      border: 2px solid #27272a;
+      border-radius: 6px;
+      padding: 10px;
+      overflow-y: auto;
+      flex-grow: 1;
+    }
+    .skills-grid::-webkit-scrollbar {
+      width: 6px;
+    }
+    .skills-grid::-webkit-scrollbar-track {
+      background: #09090b;
+    }
+    .skills-grid::-webkit-scrollbar-thumb {
+      background: #3f3f46;
+      border-radius: 3px;
+    }
+    .skills-grid::-webkit-scrollbar-thumb:hover {
+      background: #881337;
+    }
+
+    .skill-card {
+      background: #11131c;
+      border: 1px solid #3f3f46;
+      border-radius: 4px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      transition: all 0.15s;
+      cursor: pointer;
+    }
+    .skill-card:hover {
+      border-color: #881337;
+      background: #151722;
+    }
+    .skill-card.equipped-active {
+      border-color: #ca8a04;
+      background: #181510;
+    }
+    .skill-card.selected-inspect {
+      border-color: #38bdf8;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.35);
+      background: #0d1a2d;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .skill-name {
+      font-size: 10.5px;
+      color: #ffffff;
+      font-weight: bold;
+    }
+    .type-pill {
+      font-size: 8px;
+      padding: 1px 4px;
+      border-radius: 3px;
+      font-weight: bold;
+      border: 1px solid currentColor;
+    }
+    .skill-stats {
+      font-size: 9px;
+      color: #38bdf8;
+      display: flex;
+      gap: 8px;
+    }
+
+    /* TARGETING RETICLE TAG SELECTOR */
+    .target-tag-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #0c0d14;
+      padding: 3px 6px;
+      border: 1px solid #27272a;
+      border-radius: 3px;
+    }
+    .target-tag-label {
+      font-size: 8px;
+      color: #94a3b8;
+    }
+    .target-select {
+      flex-grow: 1;
+      background: #18181b;
+      border: 1px solid #3f3f46;
+      color: #fef08a;
+      font-family: inherit;
+      font-size: 8.5px;
+      padding: 2px 4px;
+      border-radius: 2px;
+      cursor: pointer;
+    }
+    .target-select:focus {
+      outline: none;
+      border-color: #facc15;
+    }
+
+    .status-badge {
+      background: #18181b;
+      border-left: 3px solid #facc15;
+      padding: 3px 5px;
+      font-size: 8.5px;
+      color: #fef08a;
+    }
+    .skill-desc {
+      font-size: 8.5px;
+      color: #94a3b8;
+      line-height: 1.35;
+      flex-grow: 1;
+    }
+    .slot-buttons {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 3px;
+      margin-top: 3px;
+    }
+    .slot-btn {
+      background: #18181b;
+      border: 1px solid #52525b;
+      color: #cbd5e1;
+      padding: 4px 0;
+      font-family: inherit;
+      font-size: 8.5px;
+      cursor: pointer;
+      border-radius: 3px;
+      text-align: center;
+      transition: all 0.15s;
+    }
+    .slot-btn:hover {
+      background: #881337;
+      color: #ffffff;
+      border-color: #f43f5e;
+    }
+    .slot-btn.active-slot {
+      background: #ca8a04;
+      color: #000000;
+      border-color: #fef08a;
+      font-weight: bold;
+    }
+
+    /* CENTER: GAME ARENA & HOTBAR */
+    .center-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      height: 100%;
+      min-width: 0;
+    }
+    .viewport-panel {
+      flex-grow: 1;
+      background: #090a0f;
+      border: 2px solid #881337;
+      border-radius: 6px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.8);
+      display: flex;
+      flex-direction: column;
+    }
+    .viewport-header {
+      padding: 6px 12px;
+      background: rgba(15, 17, 26, 0.9);
+      border-bottom: 1px solid #3f3f46;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 10;
+    }
+    .viewport-title {
+      font-size: 10px;
+      color: #fef08a;
+    }
+    .viewport-instructions {
+      font-size: 8.5px;
+      color: #94a3b8;
+    }
+    canvas#arenaCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: pixelated;
+      cursor: crosshair;
+    }
+
+    /* BOTTOM CONTROLS & LOG UNDER VIEWPORT */
+    .bottom-bar {
+      display: grid;
+      grid-template-columns: 210px 1fr;
+      gap: 8px;
+      height: 130px;
+    }
+    .hotbar-panel {
+      background: #0f111a;
+      border: 2px solid #881337;
+      border-radius: 6px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .hotbar-title {
+      font-size: 9px;
+      color: #fef08a;
+      margin-bottom: 2px;
+    }
+    .hotbar-preview {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+    }
+
+    /* RIGHT: SPRITE & ANIMATION VIEWER PANEL */
+    .right-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      height: 100%;
+      background: #0b0d14;
+      border: 2px solid #1e293b;
+      border-radius: 6px;
+      padding: 10px;
+      overflow-y: auto;
+    }
+    .right-section::-webkit-scrollbar {
+      width: 6px;
+    }
+    .right-section::-webkit-scrollbar-track {
+      background: #09090b;
+    }
+    .right-section::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+    }
+    .inspector-header {
+      border-bottom: 1px solid #334155;
+      padding-bottom: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .inspector-title {
+      font-size: 11px;
+      color: #38bdf8;
+      font-weight: bold;
+    }
+    .inspector-sub {
+      font-size: 8px;
+      color: #64748b;
+    }
+    .preview-box {
+      width: 100%;
+      height: 200px;
+      background: #050608;
+      border: 2px dashed #334155;
+      border-radius: 4px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+      overflow: hidden;
+    }
+    canvas#spriteCanvas {
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+    }
+    .sprite-meta {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 4px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 8.5px;
+      color: #94a3b8;
+    }
+    .sprite-meta strong {
+      color: #f1f5f9;
+    }
+    .artist-prompt-box {
+      background: #030712;
+      border: 1px solid #3b82f6;
+      border-radius: 4px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .artist-prompt-box h4 {
+      margin: 0;
+      font-size: 9px;
+      color: #60a5fa;
+    }
+    .artist-prompt-box p {
+      margin: 0;
+      font-size: 8px;
+      color: #93c5fd;
+      line-height: 1.35;
+    }
+    .hotbar-slot {
+      aspect-ratio: 1;
+      background: #18181b;
+      border: 2px solid #52525b;
+      border-radius: 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .hotbar-slot:hover {
+      border-color: #38bdf8;
+    }
+    .hotbar-slot.firing {
+      border-color: #fef08a;
+      background: #451a03;
+      transform: scale(0.96);
+    }
+    .slot-key-badge {
+      position: absolute;
+      top: 2px;
+      left: 3px;
+      font-size: 7.5px;
+      color: #fef08a;
+      background: #09090b;
+      padding: 1px 3px;
+      border-radius: 2px;
+    }
+    .slot-skill-name {
+      font-size: 8.5px;
+      font-weight: bold;
+      text-align: center;
+      padding: 0 1px;
+    }
+    .slot-cd-overlay {
+      position: absolute;
+      bottom: 2px;
+      right: 2px;
+      font-size: 7.5px;
+      color: #38bdf8;
+    }
+    .combat-log-panel {
+      background: #0f111a;
+      border: 2px solid #27272a;
+      border-radius: 6px;
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+    .combat-log-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .combat-log-header span {
+      font-size: 9.5px;
+      color: #fef08a;
+    }
+    .btn-clear-mini {
+      background: #27272a;
+      border: 1px solid #3f3f46;
+      color: #cbd5e1;
+      padding: 2px 8px;
+      font-family: inherit;
+      font-size: 8.5px;
+      cursor: pointer;
+      border-radius: 3px;
+    }
+    .btn-clear-mini:hover {
+      background: #3f3f46;
+      color: #ffffff;
+    }
+    .combat-log {
+      flex-grow: 1;
+      background: #09090b;
+      border: 1px solid #1f2937;
+      border-radius: 4px;
+      padding: 6px;
+      font-size: 9px;
+      color: #a1a1aa;
+      overflow-y: scroll;
+      height: 80px;
+      max-height: 80px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .combat-log::-webkit-scrollbar {
+      width: 7px;
+    }
+    .combat-log::-webkit-scrollbar-track {
+      background: #090a0f;
+      border-radius: 2px;
+    }
+    .combat-log::-webkit-scrollbar-thumb {
+      background: #4b5563;
+      border-radius: 3px;
+      border: 1px solid #1f2937;
+    }
+    .combat-log::-webkit-scrollbar-thumb:hover {
+      background: #9f1239;
+    }
+    .log-line { line-height: 1.25; }
+    .log-line.cast { color: #fef08a; }
+    .log-line.dmg { color: #f87171; }
+    .log-line.dot { color: #4ade80; }
+    .log-line.sum { color: #c084fc; }
+    .log-line.cd { color: #a855f7; }
+
+    /* MODAL IMPORT/EXPORT */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0, 0, 0, 0.85);
+      z-index: 100;
+      justify-content: center;
+      align-items: center;
+    }
+    .modal-box {
+      background: #0f111a;
+      border: 2px solid #facc15;
+      border-radius: 6px;
+      padding: 16px;
+      width: 620px;
+      max-width: 90%;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .modal-box h3 {
+      margin: 0;
+      font-size: 13px;
+      color: #fef08a;
+    }
+    .modal-box p {
+      font-size: 9.5px;
+      color: #94a3b8;
+      margin: 0;
+      line-height: 1.35;
+    }
+    .modal-box textarea {
+      width: 100%;
+      height: 240px;
+      background: #050608;
+      border: 1px solid #3f3f46;
+      color: #38bdf8;
+      font-family: monospace;
+      font-size: 10px;
+      padding: 8px;
+      resize: none;
+    }
+    .modal-box textarea:focus {
+      outline: none;
+      border-color: #facc15;
+    }
+    .modal-btn-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .modal-btn-group {
+      display: flex;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="title-group">
+      <h1>SPELLBOOK & SKILLS MOCKUP SANDBOX</h1>
+      <p>Configure tags de mira, summons e dano contínuo. Exporte para JSON ou cole o texto para sincronizar suas alterações.</p>
+    </div>
+    <div class="header-actions">
+      <div class="class-tabs">
+        <button class="class-btn active" data-class="warrior">WARRIOR</button>
+        <button class="class-btn" data-class="mage">MAGE</button>
+        <button class="class-btn" data-class="hunter">HUNTER</button>
+        <button class="class-btn" data-class="rogue">ROGUE</button>
+      </div>
+      <button class="sync-btn" onclick="openSyncModal()">EXPORTAR / IMPORTAR (JSON)</button>
+    </div>
+  </header>
+
+  <div class="main-layout">
+    <!-- LEFT: SKILLS CATALOG & ASSIGNMENT -->
+    <div class="left-section">
+      <div class="skills-grid" id="skillsContainer">
+        <!-- Injected via JavaScript -->
+      </div>
+    </div>
+
+    <!-- CENTER: ARENA VIEWPORT & COMBAT LOG -->
+    <div class="center-section">
+      <div class="viewport-panel">
+        <div class="viewport-header">
+          <span class="viewport-title" id="arenaTitle">ARENA VIEWPORT (CAMERA CENTRADA NO HEROI)</span>
+          <span class="viewport-instructions">Mova o cursor para projetar a mira | Teclas 1, 2, 3, 4</span>
+        </div>
+        <canvas id="arenaCanvas"></canvas>
+      </div>
+
+      <div class="bottom-bar">
+        <!-- HOTBAR -->
+        <div class="hotbar-panel">
+          <div class="hotbar-title">HOTBAR (TECLAS 1, 2, 3, 4)</div>
+          <div class="hotbar-preview">
+            <div class="hotbar-slot" id="hSlot0" onclick="triggerSkill(0)">
+              <span class="slot-key-badge">[1]</span>
+              <span class="slot-skill-name" id="sName0">EMPTY</span>
+              <span class="slot-cd-overlay" id="sCd0"></span>
+            </div>
+            <div class="hotbar-slot" id="hSlot1" onclick="triggerSkill(1)">
+              <span class="slot-key-badge">[2]</span>
+              <span class="slot-skill-name" id="sName1">EMPTY</span>
+              <span class="slot-cd-overlay" id="sCd1"></span>
+            </div>
+            <div class="hotbar-slot" id="hSlot2" onclick="triggerSkill(2)">
+              <span class="slot-key-badge">[3]</span>
+              <span class="slot-skill-name" id="sName2">EMPTY</span>
+              <span class="slot-cd-overlay" id="sCd2"></span>
+            </div>
+            <div class="hotbar-slot" id="hSlot3" onclick="triggerSkill(3)">
+              <span class="slot-key-badge">[4]</span>
+              <span class="slot-skill-name" id="sName3">EMPTY</span>
+              <span class="slot-cd-overlay" id="sCd3"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- COMBAT LOG COM SCROLLBAR DEDICADA -->
+        <div class="combat-log-panel">
+          <div class="combat-log-header">
+            <span>COMBAT ACTION LOG</span>
+            <button class="btn-clear-mini" onclick="clearLog()">LIMPAR</button>
+          </div>
+          <div class="combat-log" id="combatLog">
+            <div class="log-line">Arena pronta com suporte a scrollbar. Mude as tags de mira para ver o retículo no chão.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: SPRITE & ANIMATION INSPECTOR -->
+    <div class="right-section">
+      <div class="inspector-header">
+        <span class="inspector-title" id="inspectTitle">SKILL SPRITE INSPECTOR</span>
+        <span class="inspector-sub">Visualização da animação & hitbox da habilidade</span>
+      </div>
+
+      <div class="preview-box">
+        <canvas id="spriteCanvas" width="300" height="190"></canvas>
+      </div>
+
+      <div class="sprite-meta" id="inspectMeta">
+        <div><strong>HABILIDADE:</strong> <span id="metaSkillName">-</span></div>
+        <div><strong>TAG DE MIRA:</strong> <span id="metaTargetTag">-</span></div>
+        <div><strong>TIPO DE DANO:</strong> <span id="metaType">-</span></div>
+        <div><strong>SPRITESHEET:</strong> <span id="metaSpriteStatus" style="color: #ca8a04;">Aguardando Sprite & Texture Artist</span></div>
+      </div>
+
+      <div class="artist-prompt-box">
+        <h4>SPRITE & TEXTURE ARTIST BRIEF</h4>
+        <p id="metaArtistBrief">Selecione uma habilidade na lista ao lado para gerar o brief técnico de frames e animação.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- IMPORT / EXPORT MODAL -->
+  <div class="modal-backdrop" id="syncModal">
+    <div class="modal-box">
+      <h3>SINCRONIZAÇÃO DE CONFIGURAÇÕES (JSON)</h3>
+      <p>
+        • <strong>Exportar:</strong> Clique em "Copiar Texto" e envie no chat para aplicarmos no jogo.<br>
+        • <strong>Importar:</strong> Cole aqui o texto JSON de configurações salvas e clique em "Carregar / Aplicar".
+      </p>
+      <textarea id="syncText" placeholder="Cole o JSON de configurações aqui..."></textarea>
+      <div class="modal-btn-row">
+        <button class="sync-btn" onclick="applyImportedJson()">CARREGAR / APLICAR</button>
+        <div class="modal-btn-group">
+          <button class="sync-btn" onclick="copySyncText()">COPIAR TEXTO</button>
+          <button class="class-btn" onclick="closeSyncModal()">FECHAR</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const TARGETING_TAGS = [
+      { id: 'cone_directional', name: 'Directional Cone (Frontal Arc)' },
+      { id: 'circle_ground', name: 'Ground Circle (Cursor AoE)' },
+      { id: 'line_linear', name: 'Straight Line (Linear Projectile)' },
+      { id: 'continuous_dot', name: 'Continuous Ground (Persistent AoE)' },
+      { id: 'continuous_self', name: 'Continuous Self (Aura / Whirlwind)' },
+      { id: 'continuous_beam', name: 'Continuous Beam (Channeled Laser)' },
+      { id: 'summon_totem', name: 'Summon (Turret / Minion)' },
+      { id: 'pbaoe_self', name: 'Self AoE (Around Hero)' },
+      { id: 'self_buff', name: 'Self Buff (Stance / Defense)' },
+      { id: 'target_unit', name: 'Single Target (Target Lock)' }
+    ];
+
+    const ALL_SKILLS = {
+      warrior: [
+        { id: 'heavy_strike', name: 'HEAVY STRIKE', short: 'STRK', mp: 8, cd: 0.6, type: 'PHYSICAL', color: '#f1f5f9', mult: 180, targetTag: 'target_unit', effect: 'KNOCKBACK / IMPACT', desc: 'Heavy direct frontal strike delivering concentrated force.' },
+        { id: 'cleave', name: 'CLEAVE', short: 'CLEV', mp: 12, cd: 1.5, type: 'PHYSICAL', color: '#f1f5f9', mult: 130, targetTag: 'cone_directional', effect: '180° AOE ARC', desc: 'Wide sweeping frontal arc hitting all close-range enemies.' },
+        { id: 'leap_slam', name: 'LEAP SLAM', short: 'LEAP', mp: 22, cd: 8.0, type: 'PHYSICAL', color: '#f1f5f9', mult: 200, targetTag: 'circle_ground', effect: 'LEAP / STUN (1.0S)', desc: 'Athletic leap slamming down on cursor target ground.' },
+        { id: 'ground_slam', name: 'GROUND SLAM', short: 'SLAM', mp: 20, cd: 5.5, type: 'PHYSICAL', color: '#f1f5f9', mult: 220, targetTag: 'cone_directional', effect: 'CONE STUN (1.5S)', desc: 'Frontal seismic shockwave staggering and stunning enemies.' },
+        { id: 'war_cry', name: 'WAR CRY', short: 'WCRY', mp: 25, cd: 12.0, type: 'PHYSICAL', color: '#f1f5f9', mult: 25, targetTag: 'self_buff', effect: '+35% ARMOR / +25% PHYS', desc: 'Ancestral battle roar bolstering armor and physical power for 6s.' },
+        { id: 'whirlwind', name: 'WHIRLWIND', short: 'WHIRL', mp: 15, cd: 3.0, type: 'PHYSICAL', color: '#f1f5f9', mult: 140, targetTag: 'continuous_self', effect: 'RADIAL SLICE (160PX)', desc: 'Continuous spinning weapon storm shredding all nearby targets.' },
+        { id: 'iron_fortress', name: 'IRON FORTRESS', short: 'FORT', mp: 30, cd: 18.0, type: 'PHYSICAL', color: '#f1f5f9', mult: 50, targetTag: 'self_buff', effect: '-50% DMG / +8% HP/S', desc: 'Unshakable defensive stance mitigating damage while rapidly regenerating health.' },
+        { id: 'earthquake', name: 'EARTHQUAKE', short: 'QUAK', mp: 45, cd: 24.0, type: 'PHYSICAL', color: '#f1f5f9', mult: 320, targetTag: 'pbaoe_self', effect: 'SEISMIC FISSURE (200PX)', desc: 'Colossal ground fissure rupturing magma and lingering seismic upheaval.' }
+      ],
+      mage: [
+        { id: 'firebolt', name: 'FIREBOLT', short: 'FBOLT', mp: 8, cd: 0.5, type: 'FIRE', color: '#f97316', mult: 125, targetTag: 'line_linear', effect: 'IGNITE / BURN (3.0S)', desc: 'Fast straight flaming projectile scorching targets along its trajectory.' },
+        { id: 'frost_nova', name: 'FROST NOVA', short: 'NOVA', mp: 18, cd: 4.0, type: 'COLD', color: '#38bdf8', mult: 120, targetTag: 'circle_ground', effect: 'FREEZE (2.0S) / CHILL', desc: 'Radial ice explosion freezing and chilling nearby adversaries.' },
+        { id: 'blink', name: 'BLINK', short: 'BLNK', mp: 15, cd: 6.0, type: 'CHAOS', color: '#c084fc', mult: 0, targetTag: 'circle_ground', effect: 'TELEPORT 240PX', desc: 'Instant dimensional phase-step towards target cursor position.' },
+        { id: 'chain_lightning', name: 'CHAIN LIGHTNING', short: 'CHAIN', mp: 22, cd: 5.0, type: 'LIGHTNING', color: '#fef08a', mult: 180, targetTag: 'target_unit', effect: 'CHAIN 4 TARGETS / SHOCK', desc: 'Forked lightning bolt bouncing across up to 4 foes with electric shock.' },
+        { id: 'arcane_shield', name: 'ARCANE SHIELD', short: 'SHLD', mp: 35, cd: 14.0, type: 'CHAOS', color: '#c084fc', mult: 60, targetTag: 'self_buff', effect: 'ABSORB VIA MANA (8.0S)', desc: 'Ethereal barrier converting incoming physical damage into mana drainage.' },
+        { id: 'blizzard', name: 'BLIZZARD', short: 'BLIZ', mp: 40, cd: 15.0, type: 'COLD', color: '#38bdf8', mult: 210, targetTag: 'continuous_dot', effect: 'ICE STORM AOE (4.0S)', desc: 'Continuous frozen hailstorm pelting and chilling the targeted area.' },
+        { id: 'flame_pillar', name: 'FLAME PILLAR', short: 'PILLR', mp: 32, cd: 9.0, type: 'FIRE', color: '#f97316', mult: 260, targetTag: 'circle_ground', effect: 'ERUPTION / HIGH BURN', desc: 'Dense volcanic pillar erupting from below the targeted ground.' },
+        { id: 'meteor', name: 'METEOR', short: 'METR', mp: 45, cd: 10.0, type: 'FIRE', color: '#f97316', mult: 350, targetTag: 'circle_ground', effect: 'METEOR IMPACT (0.75S)', desc: 'Blazing celestial meteor crashing into the arena for devastating destruction.' }
+      ],
+      hunter: [
+        { id: 'quick_shot', name: 'QUICK SHOT', short: 'SHOT', mp: 0, cd: 0.4, type: 'PHYSICAL', color: '#f1f5f9', mult: 100, targetTag: 'line_linear', effect: 'BASIC RANGED ARROW', desc: 'Swift standard arrow shot traveling over long distance.' },
+        { id: 'split_arrow', name: 'SPLIT ARROW', short: 'SPLIT', mp: 12, cd: 1.5, type: 'PHYSICAL', color: '#f1f5f9', mult: 120, targetTag: 'cone_directional', effect: '3 PIERCING ARROWS', desc: 'Three arrows fired in an angular spread fan piercing through targets.' },
+        { id: 'tumble', name: 'TUMBLE', short: 'ROLL', mp: 10, cd: 5.0, type: 'PHYSICAL', color: '#f1f5f9', mult: 0, targetTag: 'line_linear', effect: 'EVASION +40% SPEED (2S)', desc: 'Acrobatic evasive roll dodging incoming attacks while granting speed.' },
+        { id: 'explosive_trap', name: 'EXPLOSIVE TRAP', short: 'TRAP', mp: 20, cd: 8.0, type: 'FIRE', color: '#f97316', mult: 260, targetTag: 'summon_totem', effect: 'PROXIMITY DETONATION', desc: 'Concealed explosive mechanical trap triggered by nearby hostiles.' },
+        { id: 'rain_of_arrows', name: 'RAIN OF ARROWS', short: 'RAIN', mp: 24, cd: 6.0, type: 'PHYSICAL', color: '#f1f5f9', mult: 75, targetTag: 'continuous_dot', effect: 'AOE BARRAGE (4.0S)', desc: 'Incessant hail of falling arrows showering a broad circular zone.' },
+        { id: 'eagle_eye', name: 'EAGLE EYE', short: 'EYE', mp: 28, cd: 16.0, type: 'PHYSICAL', color: '#f1f5f9', mult: 30, targetTag: 'self_buff', effect: '+30% CRIT / +25% SPEED', desc: 'Sharpshooter focus honing senses, movement speed and critical strikes.' },
+        { id: 'snipe', name: 'SNIPE', short: 'SNIP', mp: 35, cd: 12.0, type: 'PHYSICAL', color: '#f1f5f9', mult: 400, targetTag: 'line_linear', effect: 'PIERCE ALL / CRIT 100%', desc: 'High-caliber focused piercing shot drilling through multiple obstacles.' },
+        { id: 'ballista', name: 'BALLISTA', short: 'BALS', mp: 40, cd: 20.0, type: 'PHYSICAL', color: '#f1f5f9', mult: 85, targetTag: 'summon_totem', effect: 'AUTOMATED TURRET (8S)', desc: 'Deployable mechanized siege ballista auto-firing at neighboring enemies.' }
+      ],
+      rogue: [
+        { id: 'twin_daggers', name: 'TWIN DAGGERS', short: 'TWIN', mp: 0, cd: 0.4, type: 'PHYSICAL', color: '#f1f5f9', mult: 110, targetTag: 'target_unit', effect: 'DUAL STRIKE FLURRY', desc: 'Swift dual dagger strike rapidly slashing with both blades.' },
+        { id: 'poison_blade', name: 'POISON BLADE', short: 'POIS', mp: 18, cd: 3.0, type: 'CHAOS', color: '#c084fc', mult: 160, targetTag: 'target_unit', effect: 'POISON DOT (5.0S)', desc: 'Coats blades in virulent toxin corroding target vitality over time.' },
+        { id: 'shadow_step', name: 'SHADOW STEP', short: 'STEP', mp: 14, cd: 4.5, type: 'CHAOS', color: '#c084fc', mult: 190, targetTag: 'target_unit', effect: 'TELEPORT BEHIND / CRIT', desc: 'Shadow translation appearing instantaneously behind target enemy back.' },
+        { id: 'fan_of_knives', name: 'FAN OF KNIVES', short: 'FAN', mp: 16, cd: 4.0, type: 'PHYSICAL', color: '#f1f5f9', mult: 135, targetTag: 'pbaoe_self', effect: '360° KNIFE BURST (120PX)', desc: '360-degree rotational burst of daggers flung in all directions.' },
+        { id: 'smoke_screen', name: 'SMOKE SCREEN', short: 'SMOK', mp: 22, cd: 15.0, type: 'CHAOS', color: '#c084fc', mult: 0, targetTag: 'pbaoe_self', effect: '100% EVASION / BLIND (3.5S)', desc: 'Dense shroud of obscuring smoke blinding enemies and concealing rogue.' },
+        { id: 'adrenaline', name: 'ADRENALINE', short: 'ADRN', mp: 15, cd: 16.0, type: 'PHYSICAL', color: '#f1f5f9', mult: 40, targetTag: 'self_buff', effect: '+40% ATK/MV / RECOVER 30MP', desc: 'Surge of adrenaline granting sudden bursts of speed and mana recovery.' },
+        { id: 'blade_flurry', name: 'BLADE FLURRY', short: 'FLUR', mp: 32, cd: 7.5, type: 'PHYSICAL', color: '#f1f5f9', mult: 360, targetTag: 'cone_directional', effect: '6 RAPID PIERCING STABS', desc: 'Furious rapid barrage of 6 lightning-fast piercing thrusts.' },
+        { id: 'shadow_clone', name: 'SHADOW CLONE', short: 'CLON', mp: 50, cd: 25.0, type: 'CHAOS', color: '#c084fc', mult: 70, targetTag: 'summon_totem', effect: 'SHADOW DUPLICATE (7.0S)', desc: 'Autonomous shadowy apparition mirroring combat strikes in the arena.' }
+      ]
+    };
+
+    // Load from LocalStorage if user previously edited
+    try {
+      const saved = localStorage.getItem('myriad_skills_mockup_tags');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        for (const cls in parsed) {
+          if (ALL_SKILLS[cls]) {
+            parsed[cls].forEach(savedSk => {
+              const localSk = ALL_SKILLS[cls].find(s => s.id === savedSk.id);
+              if (localSk && savedSk.targetTag) localSk.targetTag = savedSk.targetTag;
+            });
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('LocalStorage load failed', e);
+    }
+
+    let currentClass = 'warrior';
+    let equippedSlots = [null, null, null, null];
+    let slotCooldowns = [0, 0, 0, 0];
+    let activeAimSlot = 0;
+
+    // ARENA SIMULATION STATE
+    const canvas = document.getElementById('arenaCanvas');
+    const ctx = canvas.getContext('2d');
+    let hero = { x: 0, y: 0, facingLeft: false, swingAnim: 0, swingColor: '#ffffff' };
+    let mouseArena = { x: 0, y: 0, isInside: false };
+    let trainingDummies = [
+      { x: 130, y: -45, hp: 500, maxHp: 500, name: 'DUMMY 1' },
+      { x: 150, y: 65, hp: 500, maxHp: 500, name: 'DUMMY 2' },
+      { x: -140, y: 35, hp: 500, maxHp: 500, name: 'DUMMY 3' }
+    ];
+    let activeEffects = [];
+    let activeSummons = []; // Summons / Turrets on field
+
+    function resizeCanvas() {
+      canvas.width = canvas.parentElement.clientWidth;
+      canvas.height = canvas.parentElement.clientHeight - 32;
+      hero.x = canvas.width / 2;
+      hero.y = canvas.height / 2;
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    canvas.addEventListener('mousemove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      mouseArena.x = e.clientX - rect.left;
+      mouseArena.y = e.clientY - rect.top;
+      mouseArena.isInside = true;
+    });
+    canvas.addEventListener('mouseleave', () => {
+      mouseArena.isInside = false;
+    });
+
+    // SPRITE REGISTRY & PRELOADER
+    const SKILL_SPRITES = {
+      heavy_strike: {
+        url: '/assets/skills/warrior/heavy_strike.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      cleave: {
+        url: '/assets/skills/warrior/cleave.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      leap_slam: {
+        url: '/assets/skills/warrior/leap_slam.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      ground_slam: {
+        url: '/assets/skills/warrior/ground_slam.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      war_cry: {
+        url: '/assets/skills/warrior/war_cry.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      whirlwind: {
+        url: '/assets/skills/warrior/whirlwind.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      iron_fortress: {
+        url: '/assets/skills/warrior/iron_fortress.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      earthquake: {
+        url: '/assets/skills/warrior/earthquake.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      firebolt: {
+        url: '/assets/skills/mage/firebolt.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      frost_nova: {
+        url: '/assets/skills/mage/frost_nova.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      blink: {
+        url: '/assets/skills/mage/blink.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      chain_lightning: {
+        url: '/assets/skills/mage/chain_lightning.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      arcane_shield: {
+        url: '/assets/skills/mage/arcane_shield.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      blizzard: {
+        url: '/assets/skills/mage/blizzard.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      flame_pillar: {
+        url: '/assets/skills/mage/flame_pillar.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      meteor: {
+        url: '/assets/skills/mage/meteor.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      quick_shot: {
+        url: '/assets/skills/hunter/quick_shot.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      split_arrow: {
+        url: '/assets/skills/hunter/split_arrow.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      tumble: {
+        url: '/assets/skills/hunter/tumble.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      explosive_trap: {
+        url: '/assets/skills/hunter/explosive_trap.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      rain_of_arrows: {
+        url: '/assets/skills/hunter/rain_of_arrows.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      eagle_eye: {
+        url: '/assets/skills/hunter/eagle_eye.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      snipe: {
+        url: '/assets/skills/hunter/snipe.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      ballista: {
+        url: '/assets/skills/hunter/ballista.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      twin_daggers: {
+        url: '/assets/skills/rogue/twin_daggers.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      poison_blade: {
+        url: '/assets/skills/rogue/poison_blade.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      shadow_step: {
+        url: '/assets/skills/rogue/shadow_step.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      fan_of_knives: {
+        url: '/assets/skills/rogue/fan_of_knives.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      smoke_screen: {
+        url: '/assets/skills/rogue/smoke_screen.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      adrenaline: {
+        url: '/assets/skills/rogue/adrenaline.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      blade_flurry: {
+        url: '/assets/skills/rogue/blade_flurry.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      shadow_clone: {
+        url: '/assets/skills/rogue/shadow_clone.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      }
+    };
+
+    // Preload available skill sprites
+    for (const id in SKILL_SPRITES) {
+      const sp = SKILL_SPRITES[id];
+      const img = new Image();
+      img.onload = () => {
+        sp.loaded = true;
+      };
+      img.src = sp.url;
+      sp.img = img;
+    }
+
+    let selectedSkillId = null;
+
+    // SPRITE INSPECTOR ANIMATOR STATE
+    const spriteCanvas = document.getElementById('spriteCanvas');
+    const spriteCtx = spriteCanvas ? spriteCanvas.getContext('2d') : null;
+    let spriteAnimTime = 0;
+
+    function selectSkillForInspect(skillId) {
+      selectedSkillId = skillId;
+      const sk = getSkill(skillId);
+      if (!sk) return;
+
+      document.getElementById('metaSkillName').innerText = `${sk.name} (${sk.short})`;
+      document.getElementById('metaTargetTag').innerText = sk.targetTag || 'cone_directional';
+      document.getElementById('metaType').innerText = sk.type;
+
+      const sp = SKILL_SPRITES[skillId];
+      if (sp && sp.loaded) {
+        document.getElementById('metaSpriteStatus').innerHTML = '<span style="color: #4ade80;">Spritesheet Ativa (64x64, 6 frames)</span>';
+      } else {
+        document.getElementById('metaSpriteStatus').innerHTML = '<span style="color: #ca8a04;">Sprite Pendente (Pronto para Sprite Artist)</span>';
+      }
+
+      const briefText = `Habilidade: ${sk.name} [${sk.type}] | Tag: ${sk.targetTag}. Efeito: "${sk.effect}". Descricao: "${sk.desc}". Requer spritesheet 16-bit com 4 a 6 frames de impacto/projetil.`;
+      document.getElementById('metaArtistBrief').innerText = briefText;
+
+      renderSkills();
+    }
+
+    function initDefaultSlots(cls) {
+      const skills = ALL_SKILLS[cls];
+      equippedSlots[0] = skills[0].id;
+      equippedSlots[1] = skills[1].id;
+      equippedSlots[2] = skills[2].id;
+      equippedSlots[3] = skills[3].id;
+      slotCooldowns = [0, 0, 0, 0];
+      if (!selectedSkillId || !skills.find(s => s.id === selectedSkillId)) {
+        selectedSkillId = skills[0].id;
+      }
+      selectSkillForInspect(selectedSkillId);
+    }
+
+    function renderSkills() {
+      const container = document.getElementById('skillsContainer');
+      container.innerHTML = '';
+      const list = ALL_SKILLS[currentClass];
+
+      list.forEach(skill => {
+        const isEquippedInSlot = equippedSlots.indexOf(skill.id);
+        const isSelected = selectedSkillId === skill.id;
+        const card = document.createElement('div');
+        card.className = 'skill-card' + (isEquippedInSlot !== -1 ? ' equipped-active' : '') + (isSelected ? ' selected-inspect' : '');
+        card.onclick = (e) => {
+          if (e.target.tagName !== 'BUTTON' && e.target.tagName !== 'SELECT' && e.target.tagName !== 'OPTION') {
+            selectSkillForInspect(skill.id);
+          }
+        };
+
+        let optionsHtml = '';
+        TARGETING_TAGS.forEach(tag => {
+          const sel = (skill.targetTag || 'cone_directional') === tag.id ? 'selected' : '';
+          optionsHtml += `<option value="${tag.id}" ${sel}>${tag.name}</option>`;
+        });
+
+        let slotButtonsHtml = '';
+        for (let s = 0; s < 4; s++) {
+          const isActive = equippedSlots[s] === skill.id;
+          slotButtonsHtml += `
+            <button class="slot-btn ${isActive ? 'active-slot' : ''}" onclick="event.stopPropagation(); assignSkillToSlot('${skill.id}', ${s})">
+              ${isActive ? `[S${s+1} ON]` : `S${s+1}`}
+            </button>
+          `;
+        }
+
+        card.innerHTML = `
+          <div class="card-header">
+            <span class="skill-name">${skill.name}</span>
+            <span class="type-pill" style="color: ${skill.color}">${skill.type}</span>
+          </div>
+          <div class="skill-stats">
+            <span>MP: ${skill.mp}</span>
+            <span>CD: ${skill.cd.toFixed(1)}s</span>
+            <span>MULT: ${skill.mult}%</span>
+          </div>
+          <div class="target-tag-row">
+            <span class="target-tag-label">TAG DE MIRA:</span>
+            <select class="target-select" onchange="event.stopPropagation(); updateSkillTag('${skill.id}', this.value)">
+              ${optionsHtml}
+            </select>
+          </div>
+          <div class="status-badge">${skill.effect}</div>
+          <div class="skill-desc">${skill.desc}</div>
+          <div class="slot-buttons">
+            ${slotButtonsHtml}
+          </div>
+        `;
+        container.appendChild(card);
+      });
+
+      updateHotbarDisplay();
+    }
+
+    function updateSkillTag(skillId, newTag) {
+      const sk = getSkill(skillId);
+      if (sk) {
+        sk.targetTag = newTag;
+        saveToLocalStorage();
+        logMessage(`Skill <strong>${sk.name}</strong> atualizada para tag: <strong style="color:#facc15">${newTag}</strong>.`, 'cast');
+      }
+    }
+
+    function saveToLocalStorage() {
+      try {
+        localStorage.setItem('myriad_skills_mockup_tags', JSON.stringify(ALL_SKILLS));
+      } catch (e) {
+        console.warn('LocalStorage save failed', e);
+      }
+    }
+
+    function assignSkillToSlot(skillId, slotIdx) {
+      equippedSlots[slotIdx] = skillId;
+      slotCooldowns[slotIdx] = 0;
+      activeAimSlot = slotIdx;
+      logMessage(`Skill <strong>${getSkill(skillId).name}</strong> alocada ao <strong>SLOT [${slotIdx + 1}]</strong>.`, 'cast');
+      renderSkills();
+    }
+
+    function getSkill(id) {
+      for (const cls in ALL_SKILLS) {
+        const found = ALL_SKILLS[cls].find(s => s.id === id);
+        if (found) return found;
+      }
+      return null;
+    }
+
+    function updateHotbarDisplay() {
+      for (let s = 0; s < 4; s++) {
+        const sId = equippedSlots[s];
+        const sNameEl = document.getElementById(`sName${s}`);
+        const sCdEl = document.getElementById(`sCd${s}`);
+        const hSlotEl = document.getElementById(`hSlot${s}`);
+
+        if (sId) {
+          const sk = getSkill(sId);
+          sNameEl.innerText = sk.short;
+          sNameEl.style.color = sk.color;
+        } else {
+          sNameEl.innerText = 'EMPTY';
+          sNameEl.style.color = '#52525b';
+        }
+
+        if (slotCooldowns[s] > 0) {
+          sCdEl.innerText = slotCooldowns[s].toFixed(1) + 's';
+          hSlotEl.style.opacity = '0.5';
+        } else {
+          sCdEl.innerText = '';
+          hSlotEl.style.opacity = '1.0';
+        }
+
+        if (s === activeAimSlot) {
+          hSlotEl.style.borderColor = '#facc15';
+        } else {
+          hSlotEl.style.borderColor = '#52525b';
+        }
+      }
+    }
+
+    // PROJECT POINT TO LINE SEGMENT FOR ACCURATE LINEAR HITBOX
+    function pointToLineDistance(px, py, x1, y1, x2, y2) {
+      const A = px - x1;
+      const B = py - y1;
+      const C = x2 - x1;
+      const D = y2 - y1;
+
+      const dot = A * C + B * D;
+      const lenSq = C * C + D * D;
+      let param = -1;
+      if (lenSq !== 0) param = dot / lenSq;
+
+      let xx, yy;
+      if (param < 0) {
+        xx = x1;
+        yy = y1;
+      } else if (param > 1) {
+        xx = x2;
+        yy = y2;
+      } else {
+        xx = x1 + param * C;
+        yy = y1 + param * D;
+      }
+
+      const dx = px - xx;
+      const dy = py - yy;
+      return { dist: Math.hypot(dx, dy), param: param };
+    }
+
+    function triggerSkill(slotIdx) {
+      activeAimSlot = slotIdx;
+      const sId = equippedSlots[slotIdx];
+      if (!sId) {
+        logMessage(`Slot [${slotIdx + 1}] vazio!`, 'mana');
+        return;
+      }
+      if (slotCooldowns[slotIdx] > 0) {
+        logMessage(`Slot [${slotIdx + 1}] em recarga! (${slotCooldowns[slotIdx].toFixed(1)}s restantes)`, 'cd');
+        return;
+      }
+
+      const sk = getSkill(sId);
+      slotCooldowns[slotIdx] = sk.cd;
+
+      const slotEl = document.getElementById(`hSlot${slotIdx}`);
+      slotEl.classList.add('firing');
+      setTimeout(() => slotEl.classList.remove('firing'), 120);
+
+      logMessage(`[SLOT ${slotIdx + 1}] Conjuração: <strong style="color: ${sk.color}">${sk.name}</strong> (-${sk.mp} MP).`, 'cast');
+      logMessage(`↳ Dano Base: ${sk.mult}% (${sk.type}) | Tag: ${sk.targetTag || 'cone'} | Efeito: ${sk.effect}`, 'dmg');
+
+      castSkillFX(sk);
+    }
+
+    function castSkillFX(sk) {
+      hero.swingAnim = 0.25;
+      hero.swingColor = sk.color;
+
+      const tag = sk.targetTag || 'cone_directional';
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+      let targetX = mouseArena.isInside ? mouseArena.x : cx + 120;
+      let targetY = mouseArena.isInside ? mouseArena.y : cy;
+
+      // LINEAR PROJECTILE VECTOR ENDPOINT
+      const angle = Math.atan2(targetY - cy, targetX - cx);
+      const lineLen = 280;
+      const lineEndX = cx + Math.cos(angle) * lineLen;
+      const lineEndY = cy + Math.sin(angle) * lineLen;
+
+      if (tag === 'summon_totem') {
+        activeSummons.push({
+          id: sk.id,
+          name: sk.name,
+          color: sk.color,
+          x: targetX,
+          y: targetY,
+          duration: 8.0,
+          attackTimer: 1.0,
+          mult: sk.mult
+        });
+        logMessage(`Invocação criada na posição [X:${Math.round(targetX)}, Y:${Math.round(targetY)}] por 8.0s.`, 'sum');
+      }
+
+      const isContinuous = tag === 'continuous_dot' || tag === 'continuous_self' || tag === 'continuous_beam';
+      const isSelfCentered = tag === 'pbaoe_self' || tag === 'self_buff' || tag === 'continuous_self';
+      if (isSelfCentered) {
+        targetX = cx;
+        targetY = cy;
+      }
+      const facingLeft = mouseArena.isInside ? (mouseArena.x < cx) : false;
+
+      activeEffects.push({
+        id: sk.id,
+        name: sk.name,
+        color: sk.color,
+        type: sk.type,
+        tag: tag,
+        startX: cx,
+        startY: cy,
+        targetX: targetX,
+        targetY: targetY,
+        lineEndX: lineEndX,
+        lineEndY: lineEndY,
+        facingLeft: facingLeft,
+        radius: 10,
+        maxRadius: sk.effect.includes('200PX') ? 140 : (sk.effect.includes('160PX') ? 100 : 60),
+        alpha: 1.0,
+        timer: isContinuous ? 2.5 : 0.55,
+        maxTimer: isContinuous ? 2.5 : 0.55
+      });
+
+      // Hit calculation (exato por geometria real)
+      trainingDummies.forEach(d => {
+        const dx = cx + d.x;
+        const dy = cy + d.y;
+        let isHit = false;
+
+        if (tag === 'circle_ground' || tag === 'continuous_dot') {
+          isHit = Math.hypot(dx - targetX, dy - targetY) <= 70;
+        } else if (tag === 'pbaoe_self' || tag === 'continuous_self') {
+          isHit = Math.hypot(dx - cx, dy - cy) <= 150;
+        } else if (tag === 'cone_directional') {
+          const aimAngle = Math.atan2(targetY - cy, targetX - cx);
+          const dAngle = Math.atan2(dy - cy, dx - cx);
+          let diff = Math.abs(aimAngle - dAngle);
+          if (diff > Math.PI) diff = 2 * Math.PI - diff;
+          const hitRange = sk.id === 'split_arrow' ? 320 : 180;
+          isHit = diff <= (Math.PI / 3) && Math.hypot(dx - cx, dy - cy) <= hitRange;
+        } else if (tag === 'line_linear') {
+          // EXATO: Checa distância perpendicular do boneco até a reta do projétil (largura 28px)
+          const lineHit = pointToLineDistance(dx, dy, cx, cy, lineEndX, lineEndY);
+          isHit = lineHit.param >= 0 && lineHit.param <= 1.0 && lineHit.dist <= 24.0;
+        } else if (tag === 'target_unit') {
+          isHit = Math.hypot(dx - targetX, dy - targetY) <= 40;
+        }
+
+        if (isHit && !isContinuous) {
+          d.hp = Math.max(0, d.hp - sk.mult);
+          logMessage(`↳ Acerto em <strong>${d.name}</strong>: -${sk.mult} HP (${d.hp}/${d.maxHp})`, 'dmg');
+          if (d.hp <= 0) setTimeout(() => d.hp = d.maxHp, 1500);
+        }
+      });
+    }
+
+    function logMessage(msg, cls = '') {
+      const log = document.getElementById('combatLog');
+      const div = document.createElement('div');
+      div.className = 'log-line ' + cls;
+      div.innerHTML = `• ${msg}`;
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function clearLog() {
+      document.getElementById('combatLog').innerHTML = '';
+    }
+
+    // Modal Import / Export
+    function openSyncModal() {
+      const exportData = {
+        exportedAt: new Date().toISOString(),
+        skills: ALL_SKILLS
+      };
+      document.getElementById('syncText').value = JSON.stringify(exportData, null, 2);
+      document.getElementById('syncModal').style.display = 'flex';
+    }
+
+    function closeSyncModal() {
+      document.getElementById('syncModal').style.display = 'none';
+    }
+
+    function copySyncText() {
+      const copyText = document.getElementById('syncText');
+      copyText.select();
+      navigator.clipboard.writeText(copyText.value);
+      alert('Configurações copiadas! Cole aqui no chat para aplicarmos ou salve em um arquivo.');
+    }
+
+    function applyImportedJson() {
+      const raw = document.getElementById('syncText').value.trim();
+      if (!raw) {
+        alert('Por favor, cole um texto JSON válido no campo.');
+        return;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        const data = parsed.skills ? parsed.skills : parsed;
+
+        for (const cls in data) {
+          if (ALL_SKILLS[cls]) {
+            data[cls].forEach(importedSk => {
+              const localSk = ALL_SKILLS[cls].find(s => s.id === importedSk.id);
+              if (localSk) {
+                if (importedSk.targetTag) localSk.targetTag = importedSk.targetTag;
+                if (importedSk.name) localSk.name = importedSk.name;
+                if (importedSk.desc) localSk.desc = importedSk.desc;
+                if (importedSk.effect) localSk.effect = importedSk.effect;
+                if (importedSk.mp !== undefined) localSk.mp = importedSk.mp;
+                if (importedSk.cd !== undefined) localSk.cd = importedSk.cd;
+                if (importedSk.mult !== undefined) localSk.mult = importedSk.mult;
+              }
+            });
+          }
+        }
+        saveToLocalStorage();
+        renderSkills();
+        closeSyncModal();
+        logMessage('Configurações importadas e aplicadas com sucesso a partir do JSON!', 'cast');
+      } catch (err) {
+        alert('Erro ao interpretar o JSON: ' + err.message);
+      }
+    }
+
+    // Keyboard controls (1, 2, 3, 4)
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Digit1') triggerSkill(0);
+      if (e.code === 'Digit2') triggerSkill(1);
+      if (e.code === 'Digit3') triggerSkill(2);
+      if (e.code === 'Digit4') triggerSkill(3);
+    });
+
+    // RENDER LOOP (ARENA SIMULATOR)
+    let lastT = performance.now();
+    function tick(now) {
+      const dt = (now - lastT) / 1000;
+      lastT = now;
+
+      for (let s = 0; s < 4; s++) {
+        if (slotCooldowns[s] > 0) {
+          slotCooldowns[s] = Math.max(0, slotCooldowns[s] - dt);
+        }
+      }
+      updateHotbarDisplay();
+
+      // Clear Arena Canvas
+      ctx.fillStyle = '#0b0c10';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Grid Floor
+      const sz = 32;
+      ctx.strokeStyle = '#181b26';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < canvas.width; x += sz) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, canvas.height);
+        ctx.stroke();
+      }
+      for (let y = 0; y < canvas.height; y += sz) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(canvas.width, y);
+        ctx.stroke();
+      }
+
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+
+      // 1. DRAW AIMING RETICLE PREVIEW
+      const activeSkillId = equippedSlots[activeAimSlot];
+      if (activeSkillId && mouseArena.isInside) {
+        const activeSkill = getSkill(activeSkillId);
+        const tag = activeSkill ? (activeSkill.targetTag || 'cone_directional') : 'cone_directional';
+        const hitboxStroke = 'rgba(203, 213, 225, 0.6)';
+        const hitboxFill = 'rgba(148, 163, 184, 0.12)';
+
+        ctx.save();
+        ctx.strokeStyle = hitboxStroke;
+        ctx.fillStyle = hitboxFill;
+
+        if (tag === 'circle_ground') {
+          // Circular ground indicator at cursor position
+          ctx.beginPath();
+          ctx.arc(mouseArena.x, mouseArena.y, 60, 0, Math.PI * 2);
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 4]);
+          ctx.stroke();
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(mouseArena.x, mouseArena.y);
+          ctx.setLineDash([2, 4]);
+          ctx.globalAlpha = 0.3;
+          ctx.stroke();
+
+        } else if (tag === 'cone_directional') {
+          // Directional forward cone facing mouse
+          const angle = Math.atan2(mouseArena.y - cy, mouseArena.x - cx);
+          const range = activeSkillId === 'split_arrow' ? 320 : 180;
+          const fov = Math.PI / 3;
+
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.arc(cx, cy, range, angle - fov / 2, angle + fov / 2);
+          ctx.closePath();
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 3]);
+          ctx.stroke();
+          ctx.fill();
+
+        } else if (tag === 'line_linear' || tag === 'continuous_beam') {
+          // EXACT LINEAR PROJECTILE / CONTINUOUS BEAM RECTANGLE TOWARDS MOUSE
+          const angle = Math.atan2(mouseArena.y - cy, mouseArena.x - cx);
+          const length = tag === 'continuous_beam' ? 320 : 280;
+          const width = tag === 'continuous_beam' ? 18 : 24;
+
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(angle);
+          ctx.beginPath();
+          ctx.rect(0, -width / 2, length, width);
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 4]);
+          ctx.stroke();
+          ctx.fill();
+
+          // Center guideline
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(length, 0);
+          ctx.setLineDash([2, 4]);
+          ctx.globalAlpha = 0.4;
+          ctx.stroke();
+          ctx.restore();
+
+        } else if (tag === 'continuous_dot') {
+          // Persistent swirling damage ring at cursor
+          ctx.beginPath();
+          ctx.arc(mouseArena.x, mouseArena.y, 65, 0, Math.PI * 2);
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 3]);
+          ctx.stroke();
+          ctx.fill();
+
+        } else if (tag === 'continuous_self') {
+          // Continuous damage aura centered around hero (Whirlwind)
+          ctx.beginPath();
+          ctx.arc(cx, cy, 80, 0, Math.PI * 2);
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 3]);
+          ctx.stroke();
+          ctx.fill();
+
+        } else if (tag === 'summon_totem') {
+          // Ground summon pedestal indicator
+          ctx.beginPath();
+          ctx.ellipse(mouseArena.x, mouseArena.y, 36, 18, 0, 0, Math.PI * 2);
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 3]);
+          ctx.stroke();
+          ctx.fill();
+
+          ctx.font = '8.5px Cozette, monospace';
+          ctx.fillStyle = '#94a3b8';
+          ctx.textAlign = 'center';
+          ctx.fillText('SUMMON AREA', mouseArena.x, mouseArena.y - 20);
+
+        } else if (tag === 'pbaoe_self') {
+          ctx.beginPath();
+          ctx.arc(cx, cy, 130, 0, Math.PI * 2);
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 3]);
+          ctx.stroke();
+          ctx.fill();
+
+        } else if (tag === 'self_buff') {
+          ctx.beginPath();
+          ctx.ellipse(cx, cy + 12, 28, 12, 0, 0, Math.PI * 2);
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([3, 3]);
+          ctx.stroke();
+          ctx.fill();
+
+        } else if (tag === 'target_unit') {
+          ctx.beginPath();
+          ctx.arc(mouseArena.x, mouseArena.y, 24, 0, Math.PI * 2);
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 4]);
+          ctx.stroke();
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      // 2. ACTIVE SUMMONS
+      for (let s = activeSummons.length - 1; s >= 0; s--) {
+        const sum = activeSummons[s];
+        sum.duration -= dt;
+        sum.attackTimer -= dt;
+
+        // Draw Totem / Turret
+        ctx.save();
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+        ctx.beginPath();
+        ctx.ellipse(sum.x, sum.y + 12, 16, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const sp = SKILL_SPRITES[sum.id];
+        if (sum.id === 'shadow_clone') {
+          // Autonomous Rogue Shadow Duplicate minion: draws shadowy Rogue with glowing eyes and twin daggers
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          // Shadow aura glow
+          ctx.fillStyle = 'rgba(168, 85, 247, 0.25)';
+          ctx.beginPath();
+          ctx.arc(sum.x, sum.y - 6, 18, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Rogue Minion Body (Shadow Cloak)
+          ctx.fillStyle = '#1e112a';
+          ctx.fillRect(sum.x - 9, sum.y - 14, 18, 22);
+          // Rogue Hood & Mask
+          ctx.fillStyle = '#3b0764';
+          ctx.fillRect(sum.x - 7, sum.y - 22, 14, 11);
+          // Glowing purple eyes
+          ctx.fillStyle = '#f0abfc';
+          ctx.fillRect(sum.x - 4, sum.y - 18, 2.5, 2);
+          ctx.fillRect(sum.x + 1.5, sum.y - 18, 2.5, 2);
+          // Dual shadow daggers
+          ctx.fillStyle = '#c084fc';
+          ctx.fillRect(sum.x - 12, sum.y - 10, 3, 12);
+          ctx.fillRect(sum.x + 9, sum.y - 10, 3, 12);
+
+          // Subtle shadow flame/smoke on top
+          if (sp && sp.loaded && sp.img) {
+            const fw = sp.frameW || 64;
+            const fh = sp.frameH || 64;
+            const currentFrame = Math.floor((sum.attackTimer) * 5) % sp.frames;
+            ctx.drawImage(
+              sp.img,
+              currentFrame * fw, 0, fw, fh,
+              sum.x - 32, sum.y - 36,
+              64, 64
+            );
+          }
+          ctx.restore();
+        } else if (sp && sp.loaded && sp.img) {
+          const fw = sp.frameW || 64;
+          const fh = sp.frameH || 64;
+          const scale = 1.8;
+          const currentFrame = Math.floor((sum.attackTimer) * 4) % sp.frames;
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(
+            sp.img,
+            currentFrame * fw, 0, fw, fh,
+            sum.x - (fw * scale) / 2, sum.y - (fh * scale) / 2,
+            fw * scale, fh * scale
+          );
+        } else {
+          ctx.fillStyle = sum.color;
+          ctx.fillRect(sum.x - 8, sum.y - 18, 16, 24);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(sum.x - 4, sum.y - 14, 8, 4);
+        }
+
+        ctx.fillStyle = '#fef08a';
+        ctx.font = '8px Cozette, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${sum.name} (${sum.duration.toFixed(0)}s)`, sum.x, sum.y - 24);
+        ctx.restore();
+
+        // Summon Attack Pulse
+        if (sum.attackTimer <= 0) {
+          sum.attackTimer = 1.0;
+          trainingDummies.forEach(d => {
+            const dx = cx + d.x;
+            const dy = cy + d.y;
+            if (Math.hypot(dx - sum.x, dy - sum.y) <= 140) {
+              d.hp = Math.max(0, d.hp - Math.round(sum.mult * 0.4));
+              logMessage(`Invocação atacou <strong>${d.name}</strong> (-${Math.round(sum.mult * 0.4)} HP)`, 'sum');
+              if (d.hp <= 0) setTimeout(() => d.hp = d.maxHp, 1500);
+            }
+          });
+        }
+
+        if (sum.duration <= 0) activeSummons.splice(s, 1);
+      }
+
+      // 3. DRAW ACTIVE FX ANIMATIONS
+      for (let i = activeEffects.length - 1; i >= 0; i--) {
+        const fx = activeEffects[i];
+        fx.timer -= dt;
+
+        ctx.save();
+        const hitAlpha = Math.max(0, fx.timer / fx.maxTimer);
+        ctx.strokeStyle = `rgba(203, 213, 225, ${hitAlpha * 0.75})`;
+        ctx.fillStyle = `rgba(148, 163, 184, ${hitAlpha * 0.18})`;
+        ctx.lineWidth = 1.5;
+
+        if (fx.tag === 'line_linear') {
+          // Linear projectile hitbox rectangle
+          const angle = Math.atan2(fx.lineEndY - cy, fx.lineEndX - cx);
+          const len = Math.hypot(fx.lineEndX - cx, fx.lineEndY - cy);
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(angle);
+          ctx.beginPath();
+          ctx.rect(0, -12, len, 24);
+          ctx.stroke();
+          ctx.fill();
+          ctx.restore();
+
+          // Render linear projectile spritesheet along the trajectory
+          const sp = SKILL_SPRITES[fx.id];
+          if (sp && sp.loaded && sp.img) {
+            const prog = 1.0 - (fx.timer / fx.maxTimer);
+            const currentFrame = Math.min(sp.frames - 1, Math.floor(prog * sp.frames));
+            const fw = sp.frameW || 64;
+            const fh = sp.frameH || 64;
+            const scale = 2.0;
+
+            // Travel from caster (0.0) to lineEnd (1.0) during first 70% of duration
+            const travelProg = Math.min(1.0, prog / 0.7);
+            const projX = cx + Math.cos(angle) * (len * travelProg);
+            const projY = cy + Math.sin(angle) * (len * travelProg);
+
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            ctx.translate(projX, projY);
+            ctx.rotate(angle);
+            ctx.drawImage(
+              sp.img,
+              currentFrame * fw, 0, fw, fh,
+              -(fw * scale) / 2, -(fh * scale) / 2,
+              fw * scale, fh * scale
+            );
+            ctx.restore();
+          }
+
+        } else if (fx.tag === 'continuous_beam') {
+          // Dynamic Channeled Laser Beam hitbox tracking mouse
+          const angle = mouseArena.isInside ? Math.atan2(mouseArena.y - cy, mouseArena.x - cx) : Math.atan2(fx.targetY - cy, fx.targetX - cx);
+          const beamLen = 320;
+          const endX = cx + Math.cos(angle) * beamLen;
+          const endY = cy + Math.sin(angle) * beamLen;
+
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(angle);
+          ctx.beginPath();
+          ctx.rect(0, -9, beamLen, 18);
+          ctx.stroke();
+          ctx.fill();
+          ctx.restore();
+
+          // Channeled Laser Tick damage every 0.25s
+          trainingDummies.forEach(d => {
+            const dx = cx + d.x;
+            const dy = cy + d.y;
+            const hit = pointToLineDistance(dx, dy, cx, cy, endX, endY);
+            if (hit.param >= 0 && hit.param <= 1.0 && hit.dist <= 26.0) {
+              if (Math.floor(fx.timer * 4) !== Math.floor((fx.timer + dt) * 4)) {
+                d.hp = Math.max(0, d.hp - 25);
+                logMessage(`↳ Laser Contínuo em <strong>${d.name}</strong> (-25 HP)`, 'dot');
+                if (d.hp <= 0) setTimeout(() => d.hp = d.maxHp, 1500);
+              }
+            }
+          });
+
+        } else if (fx.tag === 'continuous_dot' || fx.tag === 'continuous_self') {
+          // Persistent DoT Hitbox (Ground Cursor vs Self Hero Center)
+          const isSelf = fx.tag === 'continuous_self';
+          const effectX = isSelf ? cx : fx.targetX;
+          const effectY = isSelf ? cy : fx.targetY;
+          const radius = isSelf ? 85 : 65;
+
+          const sp = SKILL_SPRITES[fx.id];
+          if (sp && sp.loaded && sp.img) {
+            const prog = 1.0 - (fx.timer / fx.maxTimer);
+            const currentFrame = Math.floor((prog * (sp.fps || 12) * 2) % sp.frames);
+            const fw = sp.frameW || 64;
+            const fh = sp.frameH || 64;
+            const scale = 2.6;
+
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(
+              sp.img,
+              currentFrame * fw, 0, fw, fh,
+              effectX - (fw * scale) / 2, effectY - (fh * scale) / 2,
+              fw * scale, fh * scale
+            );
+            ctx.restore();
+          }
+
+          ctx.beginPath();
+          ctx.arc(effectX, effectY, radius, 0, Math.PI * 2);
+          ctx.setLineDash([4, 3]);
+          ctx.stroke();
+          ctx.fill();
+
+          // DoT Tick damage every 0.25s
+          trainingDummies.forEach(d => {
+            const dx = cx + d.x;
+            const dy = cy + d.y;
+            if (Math.hypot(dx - effectX, dy - effectY) <= radius) {
+              if (Math.floor(fx.timer * 4) !== Math.floor((fx.timer + dt) * 4)) {
+                d.hp = Math.max(0, d.hp - 20);
+                logMessage(`↳ Dano Contínuo (${isSelf ? 'Self' : 'Ground'}) em <strong>${d.name}</strong> (-20 HP)`, 'dot');
+                if (d.hp <= 0) setTimeout(() => d.hp = d.maxHp, 1500);
+              }
+            }
+          });
+
+        } else if (fx.tag === 'cone_directional') {
+          const aimAngle = Math.atan2(fx.targetY - cy, fx.targetX - cx);
+          const range = fx.id === 'split_arrow' ? 320 : 180;
+          const fov = fx.id === 'cleave' ? Math.PI : Math.PI / 3;
+
+          const sp = SKILL_SPRITES[fx.id];
+          if (sp && sp.loaded && sp.img) {
+            const prog = 1.0 - (fx.timer / fx.maxTimer);
+            const currentFrame = Math.min(sp.frames - 1, Math.floor(prog * sp.frames));
+            const fw = sp.frameW || 64;
+            const fh = sp.frameH || 64;
+            const scale = 2.0;
+
+            if (fx.id === 'split_arrow') {
+              // Ranged projectile fan: 3 clean arrow instances (using Quick Shot sprite as base)
+              const arrowSprite = SKILL_SPRITES['quick_shot']?.loaded ? SKILL_SPRITES['quick_shot'] : sp;
+              const aImg = arrowSprite.img || sp.img;
+              const aFw = arrowSprite.frameW || 64;
+              const aFh = arrowSprite.frameH || 64;
+              const aTotalFrames = arrowSprite.frames || 6;
+              const aFrame = Math.min(aTotalFrames - 1, Math.floor(prog * aTotalFrames));
+
+              const travelProg = Math.min(1.0, prog / 0.75);
+              const dist = range * travelProg;
+              const spreadAngles = [0, -0.26, 0.26]; // 0 deg, -15 deg, +15 deg
+
+              spreadAngles.forEach(offsetAngle => {
+                const arrAngle = aimAngle + offsetAngle;
+                const arrX = cx + Math.cos(arrAngle) * dist;
+                const arrY = cy + Math.sin(arrAngle) * dist;
+
+                ctx.save();
+                ctx.imageSmoothingEnabled = false;
+                ctx.translate(arrX, arrY);
+                ctx.rotate(arrAngle);
+                ctx.drawImage(
+                  aImg,
+                  aFrame * aFw, 0, aFw, aFh,
+                  -(aFw * scale) / 2, -(aFh * scale) / 2,
+                  aFw * scale, aFh * scale
+                );
+                ctx.restore();
+              });
+            } else {
+              // Melee cleave / frontal cone
+              ctx.save();
+              ctx.imageSmoothingEnabled = false;
+              ctx.translate(cx, cy);
+              ctx.rotate(aimAngle);
+              ctx.drawImage(
+                sp.img,
+                currentFrame * fw, 0, fw, fh,
+                0, -(fh * scale) / 2,
+                fw * scale, fh * scale
+              );
+              ctx.restore();
+            }
+          }
+
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.arc(cx, cy, range, aimAngle - fov / 2, aimAngle + fov / 2);
+          ctx.closePath();
+          ctx.stroke();
+          ctx.fill();
+
+        } else if (fx.id === 'chain_lightning') {
+          // Dedicated Chain Lightning: projects lightning arc from caster directly to target unit
+          const sp = SKILL_SPRITES['chain_lightning'];
+          const beamAngle = Math.atan2(fx.targetY - cy, fx.targetX - cx);
+          const beamDist = Math.hypot(fx.targetX - cx, fx.targetY - cy);
+
+          // Connecting electric arcs on canvas
+          ctx.save();
+          ctx.strokeStyle = '#67e8f9';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          const segments = 6;
+          for (let seg = 1; seg < segments; seg++) {
+            const frac = seg / segments;
+            const midX = cx + Math.cos(beamAngle) * (beamDist * frac);
+            const midY = cy + Math.sin(beamAngle) * (beamDist * frac);
+            const perpX = -Math.sin(beamAngle) * ((Math.random() - 0.5) * 22);
+            const perpY = Math.cos(beamAngle) * ((Math.random() - 0.5) * 22);
+            ctx.lineTo(midX + perpX, midY + perpY);
+          }
+          ctx.lineTo(fx.targetX, fx.targetY);
+          ctx.stroke();
+
+          // Core bright white filament
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.0;
+          ctx.stroke();
+
+          // Render spritesheet at the impact node with forward rotation
+          if (sp && sp.loaded && sp.img) {
+            const prog = 1.0 - (fx.timer / fx.maxTimer);
+            const currentFrame = Math.min(sp.frames - 1, Math.floor(prog * sp.frames));
+            const fw = sp.frameW || 64;
+            const fh = sp.frameH || 64;
+            const scale = 2.0;
+
+            ctx.imageSmoothingEnabled = false;
+            ctx.translate(fx.targetX, fx.targetY);
+            ctx.rotate(beamAngle);
+            ctx.drawImage(
+              sp.img,
+              currentFrame * fw, 0, fw, fh,
+              -(fw * scale) / 2, -(fh * scale) / 2,
+              fw * scale, fh * scale
+            );
+          }
+          ctx.restore();
+
+        } else {
+          // Check if effect has loaded spritesheet
+          const sp = SKILL_SPRITES[fx.id];
+          if (sp && sp.loaded && sp.img) {
+            const prog = 1.0 - (fx.timer / fx.maxTimer);
+            const currentFrame = Math.min(sp.frames - 1, Math.floor(prog * sp.frames));
+            const fw = sp.frameW || 64;
+            const fh = sp.frameH || 64;
+            const isSelf = fx.tag === 'pbaoe_self' || fx.tag === 'self_buff';
+            const scale = fx.tag === 'self_buff' ? 1.75 : (fx.tag === 'pbaoe_self' ? 2.4 : 2.0);
+            const drawX = isSelf ? cx : fx.targetX;
+            const drawY = isSelf ? cy : fx.targetY;
+
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            ctx.translate(drawX, drawY);
+            if (fx.facingLeft) {
+              ctx.scale(-1, 1);
+            }
+            ctx.drawImage(
+              sp.img,
+              currentFrame * fw, 0, fw, fh,
+              -(fw * scale) / 2, -(fh * scale) / 2,
+              fw * scale, fh * scale
+            );
+            ctx.restore();
+          }
+
+          ctx.beginPath();
+          if (fx.tag === 'circle_ground' || fx.tag === 'target_unit') {
+            ctx.arc(fx.targetX, fx.targetY, fx.tag === 'target_unit' ? 32 : 65, 0, Math.PI * 2);
+          } else {
+            ctx.arc(cx, cy, 130, 0, Math.PI * 2);
+          }
+          ctx.stroke();
+          ctx.fill();
+        }
+        ctx.restore();
+
+        if (fx.timer <= 0) activeEffects.splice(i, 1);
+      }
+
+      // 4. DRAW DUMMIES
+      trainingDummies.forEach(d => {
+        const dx = cx + d.x;
+        const dy = cy + d.y;
+
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+        ctx.beginPath();
+        ctx.ellipse(dx, dy + 14, 14, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(dx - 10, dy - 18, 20, 28);
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(dx - 7, dy - 15, 14, 14);
+
+        const barW = 36;
+        const barH = 4;
+        ctx.fillStyle = '#1c1917';
+        ctx.fillRect(dx - barW / 2, dy - 26, barW, barH);
+        ctx.fillStyle = '#ef4444';
+        const fillW = Math.max(0, (barW * d.hp) / d.maxHp);
+        ctx.fillRect(dx - barW / 2, dy - 26, fillW, barH);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '8px Cozette, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('DUMMY', dx, dy - 30);
+      });
+
+      // 5. DRAW HERO
+      ctx.save();
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 12, 16, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#3b82f6';
+      ctx.fillRect(cx - 10, cy - 14, 20, 24);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(cx - 8, cy - 24, 16, 12);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(cx - 4, cy - 18, 8, 3);
+
+      ctx.fillStyle = '#fef08a';
+      ctx.font = '9px Cozette, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(currentClass.toUpperCase(), cx, cy - 32);
+
+      if (hero.swingAnim > 0) {
+        hero.swingAnim -= dt;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 26, -Math.PI / 3, Math.PI / 3);
+        ctx.strokeStyle = hero.swingColor;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 6. DRAW SPRITE INSPECTOR ANIMATOR
+      tickSpriteInspector(dt);
+
+      requestAnimationFrame(tick);
+    }
+
+    function tickSpriteInspector(dt) {
+      if (!spriteCtx || !spriteCanvas) return;
+      spriteAnimTime += dt;
+
+      const w = spriteCanvas.width;
+      const h = spriteCanvas.height;
+      const centerX = w / 2;
+      const centerY = h / 2;
+
+      // Dark background
+      spriteCtx.fillStyle = '#050608';
+      spriteCtx.fillRect(0, 0, w, h);
+
+      // Pixel art grid lines
+      spriteCtx.strokeStyle = '#111827';
+      spriteCtx.lineWidth = 1;
+      const gridSz = 16;
+      for (let x = 0; x < w; x += gridSz) {
+        spriteCtx.beginPath();
+        spriteCtx.moveTo(x, 0);
+        spriteCtx.lineTo(x, h);
+        spriteCtx.stroke();
+      }
+      for (let y = 0; y < h; y += gridSz) {
+        spriteCtx.beginPath();
+        spriteCtx.moveTo(0, y);
+        spriteCtx.lineTo(w, y);
+        spriteCtx.stroke();
+      }
+
+      // Check if skill has loaded sprite image
+      const sk = getSkill(selectedSkillId);
+      if (!sk) return;
+
+      const sp = SKILL_SPRITES[selectedSkillId];
+      if (sp && sp.loaded && sp.img) {
+        const totalFrames = sp.frames || 6;
+        const currentFrame = Math.floor((spriteAnimTime * (sp.fps || 10)) % totalFrames);
+        const fw = sp.frameW || 64;
+        const fh = sp.frameH || 64;
+        const scale = 2.0;
+
+        spriteCtx.save();
+        spriteCtx.imageSmoothingEnabled = false;
+        spriteCtx.drawImage(
+          sp.img,
+          currentFrame * fw, 0, fw, fh,
+          centerX - (fw * scale) / 2, centerY - (fh * scale) / 2,
+          fw * scale, fh * scale
+        );
+
+        spriteCtx.fillStyle = '#facc15';
+        spriteCtx.font = '9px Cozette, monospace';
+        spriteCtx.textAlign = 'center';
+        spriteCtx.fillText(`[FRAME ${currentFrame + 1}/${totalFrames}]`, centerX, centerY - 72);
+
+        spriteCtx.fillStyle = '#4ade80';
+        spriteCtx.font = '8px Cozette, monospace';
+        spriteCtx.fillText(`SPRITESHEET 16-BIT ATIVA (${fw}x${fh}px)`, centerX, centerY + 76);
+        spriteCtx.restore();
+        return;
+      }
+
+      // Placeholder frame loop (4 frames demo)
+      const frameIndex = Math.floor((spriteAnimTime * 4) % 4);
+
+      // Hitbox boundary box (translucent gray)
+      spriteCtx.save();
+      spriteCtx.strokeStyle = 'rgba(203, 213, 225, 0.4)';
+      spriteCtx.fillStyle = 'rgba(148, 163, 184, 0.08)';
+      spriteCtx.setLineDash([3, 3]);
+      spriteCtx.beginPath();
+      spriteCtx.rect(centerX - 48, centerY - 48, 96, 96);
+      spriteCtx.stroke();
+      spriteCtx.fill();
+
+      // Center crosshair
+      spriteCtx.setLineDash([]);
+      spriteCtx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+      spriteCtx.beginPath();
+      spriteCtx.moveTo(centerX - 10, centerY);
+      spriteCtx.lineTo(centerX + 10, centerY);
+      spriteCtx.moveTo(centerX, centerY - 10);
+      spriteCtx.lineTo(centerX, centerY + 10);
+      spriteCtx.stroke();
+
+      // Animated frame simulation
+      spriteCtx.fillStyle = '#38bdf8';
+      spriteCtx.font = '9px Cozette, monospace';
+      spriteCtx.textAlign = 'center';
+      spriteCtx.fillText(`[FRAME ${frameIndex + 1}/4]`, centerX, centerY - 60);
+
+      spriteCtx.fillStyle = '#64748b';
+      spriteCtx.font = '8px Cozette, monospace';
+      spriteCtx.fillText('SLOT PARA SPRITESHEET', centerX, centerY + 62);
+      spriteCtx.fillText(`TAG: ${sk.targetTag.toUpperCase()}`, centerX, centerY + 74);
+      spriteCtx.restore();
+    }
+
+    // Tabs
+    document.querySelectorAll('.class-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.class-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentClass = btn.dataset.class;
+        initDefaultSlots(currentClass);
+        logMessage(`Classe alterada para <strong>${currentClass.toUpperCase()}</strong>. Habilidades resetadas.`, 'cast');
+        renderSkills();
+      });
+    });
+
+    // Start
+    resizeCanvas();
+    initDefaultSlots('warrior');
+    renderSkills();
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

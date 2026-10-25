@@ -15,7 +15,9 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
   - **AUDIO:**
     - Master Audio: título em amarelo ouro `#fef08a` com botão de switch geral (`ON` / `OFF`).
     - Sound Effects: título em amarelo ouro `#fef08a` com botão de switch específico para sons de ataques e magias (`ON` / `OFF`).
-  - **DEVTOOLS:** Botões compactos de troca de classe (`WARRIOR`, `MAGE`, `HUNTER`, `ROGUE`) com indicador `ACTIVE`.
+  - **DEVTOOLS:**
+    - **Coluna Esquerda:** 3 botões de teleporte rápido direto por Ato (`ACT 1: OAKHAVEN TOWN` -> `act1_stage1`, `ACT 2: PORT OF SHADOWS` -> `act2_stage1`, `ACT 3: IRON BASTION` -> `act3_stage1`) com altura de 38px, moldura 9-slice interativa com hover, indicador/badge `CURRENT` no ato ativo e carregamento suave com `travelToZone()`.
+    - **Coluna Direita:** Botões compactos de troca de classe (`WARRIOR`, `MAGE`, `HUNTER`, `ROGUE`) com indicador `ACTIVE`.
 - [x] Ocultar os botões de abas centrais do topo (`MAP` e `TOWN` / `COMBAT`) durante a exibição da tela `Settings`, mantendo o topo limpo e reservado apenas para o botão `CFG`.
 - [x] **Clamping de Câmera e Bloqueio de Área Escura:** Câmera agora trava nos limites das bordas da arena (`1400x1400`), impedindo a visualização do espaço preto/vazio fora do mapa, com projeção de mouse recalculada (`cameraX`, `cameraY`) e `minCameraZoom` calibrado para 1.38.
 
@@ -42,41 +44,394 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
   - Balões de fala com `dialog_box_medium.png` e moldura de avatar `dialog_retrat.png`.
   - Retratos/Fotos dedicados em PNG para cada NPC salvos em `public/textures/npcs/portraits/` (`guardian.png`, `shopkeeper.png`, `blacksmith.png`, `captain.png`) para fácil substituição e personalização de arte.
   - Painéis centrais com divisores rúnicos e botões de ação contextuais.
-- [x] **Mercador (Shopkeeper):** Sistema completo de compra de itens (poções de vida/mana e 4 equipamentos escalados por Ato), botão de restock por 25 Gold e sistema de venda arrastando itens da mochila para o modal do mercador.
+- [x] **Mercador (Shopkeeper):** Sistema completo de compra de itens (catálogo com 6 equipamentos de combate escalados por Ato com precisão float; poções de vida/mana não são vendidas; preços substancialmente aumentados para valorização da moeda), botão de restock progressivo (inicia em 75G * escalonamento de Ato e cresce exponencialmente a cada uso consecutivo na expedição) e sistema de venda dinâmica arrastando itens da mochila para o modal do mercador com cálculo baseado em ilvl, afixos e raridade.
 - [x] **Guardian:** Painel central com diálogos de lore, introdução ao Ato e caixa de objetivos de expedição da zona atual.
-- [ ] **Ferreiro / Forja (Blacksmith):** Modal central para melhorias de equipamentos, refino e fusão/corrupção de itens (*Taint Forge*).
+- [x] **Ferreiro / Forja (Blacksmith & Taint Forge):**
+  - [x] **Interface Central no Inventario:** Modal central runico (960x880px, x: 440 a 1400) coexistindo com *Character Vitals* (esquerda) e *Paperdoll/Satchel* (direita), dividido em 3 abas simplificadas: `REFINE`, `SALVAGE` e `TAINT`. Abas elevadas diretamente abaixo do cabecalho com remocao da barra redundante de materiais superiores.
+  - [x] **Slots Sobrios sem Brilho no Vazio:** Slots de entrada de itens vazios mantem a moldura neutra `panelFrame9-Slice`, sem hover azulado ou feedback visual quando desocupados.
+  - [x] **Botoes de Acao no Canto Inferior Direito:** Botoes de acao de cada aba (`REFINE EQUIPMENT`, `DISMANTLE ITEM`, `COMMENCE ELDRITCH RITUAL`) alinhados a borda inferior direita de suas respectivas areas de trabalho (`rightX + rightW - btnW`).
+  - [x] **Sistema de Desmontagem (Salvage):** Reciclagem de itens individuais em 4 insumos por raridade (`Iron Scraps`, `Arcane Dust`, `Forged Ingot`, `Void Core`), com taxa de servico em Gold substancial: Normal `25 + (ilvl * 5)G`, Magic `60 + (ilvl * 12)G`, Rare `150 + (ilvl * 30)G`, Unique `400 + (ilvl * 80)G`. Botoes redundantes de lote removidos da UI. Trava de seguranca para itens favoritos (`isLocked`).
+  - [x] **Sprites dos Materiais de Forja (Pixel Art 32x32):** Gerados e organizados em `public/textures/items/materials/` com script reprodutivel em `scripts/generate_material_sprites.js`:
+    - `iron_scraps.png` (32x32): Placa de aco cisalhada com rebites, fratura por ferrugem, gancho torcido e porca sextavada.
+    - `arcane_dust.png` (32x32): Bolsa aveludada despejando monte de cristais azuis cintilantes e estrelas estelares subindo.
+    - `forged_ingot.png` (32x32): Lingote de ouro isometrico com chanfros reluzentes, estampa de bigorna forjada e reflexo especular.
+    - `void_core.png` (32x32): Singularidade cosmica escura cercada por anel de acrecao orbital e nucleo magenta pulsante.
+  - [x] **Sistema de Refino (+1 a +10):**
+    - Bonus continuo de +1.5% nos atributos base por nivel (+15.0% no teto +10) integrado no motor de atributos `recalculateStats()`.
+    - Curva de acerto e custos substanciais de Gold e materiais:
+      - Faixa Segura (+1 a +4): +1 (100.0%, `50 + ilvl*25G`), +2 (90.0%, `120 + ilvl*50G`), +3 (80.0%, `250 + ilvl*100G`), +4 (70.0%, `500 + ilvl*180G`).
+      - Faixa de Alto Risco (salto e custos massivos): +5 (50.0%, `1.200 + ilvl*350G`), +6 (30.0%, `2.500 + ilvl*600G`), +7 (18.0%, `5.000 + ilvl*1.000G`), +8 (10.0%, `10.000 + ilvl*1.800G`), +9 (5.0%, `20.000 + ilvl*3.200G`), +10 (2.0%, `45.000 + ilvl*6.000G`).
+    - Penalidade estrita: Falha nos niveis +1 a +4 mantem o nivel; falha a partir do +5 provoca 100.0% de regressao imediata (-1 nivel).
+  - [x] **Taint Forge (Altar Corrompido):** Ritual de alto risco consumindo item alvo + reliquia Unica de sacrificio + taxa monumental de Gold (`25.000 + ilvl*1.500G`). 4 resultados possiveis: 10.0% Despertar Eldritch (Jackpot com +5º afixo corrompido), 25.0% Mutacao Retorcida (rerrola afixo e trava refino), 30.0% Estase Corrompida / Brick (perde afixo e trava), 35.0% Desintegracao Total em cinzas amaldicoadas (destruicao permanente do item).
+  - [x] **Integracao de Drag & Drop e Seguranca de Itens:** Suporte a arrastar itens da mochila/equipamentos para os slots da forja, ejeção ao clicar nos sockets e devolucao automatica de itens para a mochila ao fechar o modal ou pressionar `Escape`. Zero-allocation rigoroso nos loops de renderizacao. Menu de contexto com opcoes de bloquear/desbloquear favorito (`star_favorite`) e atalho 'Place in Forge'. Protecao ativa impedindo venda de itens favoritos ou descarte na lixeira. Tooltips estendidas com escala de refino, tags [MASTERWORK], [TAINTED], [CORRUPTED BRICK] e [FAVORITE / LOCKED].
 - [ ] **Captain (Ajudantes / Pets):** NPC no hub da cidade responsável por apresentar, recrutar e gerenciar o ajudante ativo do jogador por Gold (ver `[TASK-09]`).
 
 ---
 
-### [TASK-03] Sistema de Habilidades Ativas (Slots 1, 2, 3 e 4)
-- [ ] Ativar a mecânica de conjuração de magias/golpes ativos via teclado (`1`, `2`, `3`, `4`).
-- [ ] Consumo de mana e tempos de recarga (cooldowns) com overlay visual de cooldown nos botões da hotbar.
-- [ ] **Janela Dedicada de Habilidades (Spellbook / Skill Tree):**
-  - Implementar uma janela específica para visualização, aprendizado e alocação de habilidades em seus respectivos slots (semelhante aos outros sistemas como Passivas e Inventário).
-  - Adicionar um botão dedicado no Utility Hub (canto inferior direito) com atalho de teclado para abrir/fechar esta janela.
-  - Criar um sprite placeholder (`skills.png` em 32x64) com estados normal e hover para posterior substituição pela arte final.
-- [ ] **Detalhamento e Mecânica das Skills por Arquétipo:**
-  - **Warrior:**
-    - *Skill 1 (Whirlwind):* Giro contínuo com espada causando dano físico em área aos inimigos ao redor.
-    - *Skill 2 (Ground Slam):* Golpe no chão com impacto em cone à frente, causando dano pesado e atordoando inimigos brevemente.
-    - *Skill 3 (War Cry):* Rugido que concede bônus temporário de armadura e aumento de dano físico.
-    - *Skill 4 (Iron Fortress):* Postura defensiva que bloqueia porcentagem de dano recebido e regenera vida.
-  - **Mage:**
-    - *Skill 1 (Frost Nova):* Explosão gélida radial que congela/retarda inimigos próximos e causa dano de gelo.
-    - *Skill 2 (Chain Lightning):* Descarga elétrica que salta entre até 4 alvos causando dano de raio e choque.
-    - *Skill 3 (Arcane Shield):* Escudo mágico temporário que absorve dano usando mana antes de consumir a vida.
-    - *Skill 4 (Meteor):* Invoca um meteoro de fogo na posição alvo causando dano massivo de área após pequeno atraso.
-  - **Hunter:**
-    - *Skill 1 (Multi-Shot):* Disparo em leque de 5 flechas atingindo múltiplos inimigos à distância.
-    - *Skill 2 (Rain of Arrows):* Chuva contínua de projéteis em uma área selecionada causando dano por segundo.
-    - *Skill 3 (Explosive Trap):* Coloca armadilha no chão que detona quando monstros se aproximam, causando dano de fogo.
-    - *Skill 4 (Eagle Eye):* Buff de concentração que aumenta drasticamente a chance de acerto crítico e velocidade de ataque.
-  - **Rogue:**
-    - *Skill 1 (Shadow Step):* Teletransporte instantâneo atrás do monstro alvo desferindo um golpe crítico imediato.
-    - *Skill 2 (Poison Dagger):* Ataque rápido que envenena o alvo, causando dano de caos contínuo por tempo.
-    - *Skill 3 (Smoke Screen):* Cortina de fumaça que cega inimigos e concede 100% de esquiva temporária.
-    - *Skill 4 (Blade Flurry):* Sequência frenética de estocadas rápidas em alta velocidade contra o alvo.
+### [TASK-03] Sistema de Habilidades Ativas (Slots 1, 2, 3 e 4) & Spellbook
+- [x] **Sprites e Acesso Visual:** Textura pixel art `skills.png` (32x64 normal/hover) criada em `public/textures/icons/actions/skills.png` (grimório arcano aberto com espada flamejante e aura dourada no hover).
+- [x] **Acesso Duplo Conectado:** Abertura via atalho de teclado `S` e botão temático `SKILL` integrado no Utility Hub (canto inferior direito).
+- [x] **Liberdade Total de Alocação nos 4 Slots:** O jogador tem total autonomia para equipar qualquer habilidade desbloqueada em qualquer um dos 4 slots (`1`, `2`, `3` ou `4`) da hotbar inferior, permitindo builds customizadas.
+- [x] **Desbloqueio Progressivo por Marcos de Nível:**
+  - Habilidades são desbloqueadas nos níveis **1, 4, 7, 10, 13, 16 e 20**.
+  - Habilidades bloqueadas exibem overlay escurecido com selo `REQUIRES LEVEL X`.
+- [x] **Catálogo Completo das 32 Habilidades (8 por Classe):**
+  - **Warrior:** Heavy Strike, Cleave, Leap Slam, Ground Slam, War Cry, Whirlwind, Iron Skin, Earthquake.
+  - **Mage:** Firebolt, Frost Nova, Blink, Chain Lightning, Arcane Shield, Blizzard, Flame Pillar / Meteor, Thunderstorm.
+  - **Hunter:** Quick Shot, Split Arrow, Tumble, Explosive Trap, Rain of Arrows, Eagle Eye, Snipe, Ballista Placement.
+  - **Rogue:** Twin Daggers, Poison Blade, Shadow Step, Fan of Knives, Smoke Screen, Adrenaline Rush, Blade Flurry, Shadow Clone.
+- [x] **Mecânica de Conjuração na Gameplay & Atribuição de Slots:**
+  - Teclas `1`, `2`, `3` e `4` no teclado e cliques na hotbar inferior acionam o lançamento da respectiva magia equipada no slot (`castSkill(slotIndex)`).
+  - Consumo imediato de mana e início do cooldown (com decremento float `Math.max(0.0, currentCooldown - dt)`).
+  - No Spellbook, grade de 2 linhas x 4 colunas com botões diretos `[SLOT 1]`, `[SLOT 2]`, `[SLOT 3]`, `[SLOT 4]` e indicador `[SLOT X ACTIVE]` para alocação instantânea.
+  - Integração no `autoCombat` para disparar habilidades ativas prontas automaticamente contra monstros no raio de alcance.
+- [x] **Spritesheet da Habilidade Heavy Strike (`heavy_strike.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/warrior/heavy_strike.png` e espelhado para organização interna em `public/textures/skills/warrior/heavy_strike.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_heavy_strike.js` utilizando buffers PNG nativos e zlib.
+  - Animação cinematográfica de impacto cinético com 6 fases:
+    - Frame 0 (x: 0..63): Windup e arco cortante cinético com corte diagonal.
+    - Frame 1 (x: 64..127): Impacto frontal máximo com flash de clivagem e feixes de energia radiante.
+    - Frame 2 (x: 128..191): Detonação no solo com fissuras irregulares, fragmentos de pedra voando e explosão cinemática radial.
+    - Frame 3 (x: 192..255): Onda de choque circular em expansão (raio ~25px) e ejeção de pedregulhos.
+    - Frame 4 (x: 256..319): Dissipação da onda de choque em segmentos e desaceleração dos detritos com poeira.
+    - Frame 5 (x: 320..383): Assentamento das partículas e dispersão final da névoa/fumaça.
+- [x] **Spritesheet da Habilidade Cleave (`cleave.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/warrior/cleave.png` e espelhado para organização de texturas em `public/textures/skills/warrior/cleave.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_cleave.js` com cálculos trigonométricos determinísticos via Node.js e zlib nativo.
+  - Animação cinematográfica de corte frontal em arco de 180 graus (cone direcional) com 6 fases:
+    - Frame 0 (x: 0..63): Iniciação e windup do corte entrando do topo/retaguarda com lâmina afunilada afiada e brilho estelar na ponta cortante.
+    - Frame 1 (x: 64..127): Aceleração explosiva percorrendo ~130 graus com traço duplo de vácuo, borda dourada reluzente e ejeção tangencial de faíscas metálicas.
+    - Frame 2 (x: 128..191): Apogeu do corte cobrindo o semicírculo frontal completo de 180 graus (-90° a +90°), espessura máxima de lâmina no ápice, onda de choque sônica destacada à frente e explosão de faíscas incandescentes em leque.
+    - Frame 3 (x: 192..255): Desprendimento da lâmina de vácuo cinemática em avanço frontal, fragmentação em ondas cortantes de ar e dispersão das faíscas térmicas.
+    - Frame 4 (x: 256..319): Dissipação em lamelas tracejadas de vento cortante desacelerando e resfriamento das faíscas em brasas alaranjadas e fumaça tênue.
+    - Frame 5 (x: 320..383): Assentamento final dos resquícios de ar e poeira residual dissolvendo para transparência total.
+- [x] **Spritesheet da Habilidade Leap Slam (`leap_slam.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/warrior/leap_slam.png` e espelhado para organização de texturas em `public/textures/skills/warrior/leap_slam.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_leap_slam.js` via Node.js e zlib nativo.
+  - Animação cinematográfica de esmagamento no solo (cursor AoE circular com efeito de atordoamento/stun) em 6 fases:
+    - Frame 0 (x: 0..63): Touchdown no solo com vetores verticais de força cinética, flash estelar de impacto branco/dourado e fissuras iniciais no leito de rocha.
+    - Frame 1 (x: 64..127): Detonação do solo formando cratera central profunda, ejeção de rochas e pedregulhos balísticos para cima, e expansão da onda concussiva circular (raio ~16px).
+    - Frame 2 (x: 128..191): Apogeu da onda de choque de atordoamento (raio ~26px) com estrelas de stun e daze orbitando o perímetro, fragmentos rochosos em suspensão máxima e espessas nuvens de poeira na base.
+    - Frame 3 (x: 192..255): Deslocamento e quebra da onda de choque em anel tracejado em expansão (raio ~30px), retorno descendente dos pedregulhos e rolamento de poeira.
+    - Frame 4 (x: 256..319): Fragmentos de pedra colidindo no chão e se partindo em cascalho/entulho, anel de fumaça cinzenta rolando pelo piso e fissuras residuais escuras.
+    - Frame 5 (x: 320..383): Assentamento final dos detritos e dissipação suave dos vapores e poeira residual para transparência total.
+- [x] **Spritesheet da Habilidade Ground Slam (`ground_slam.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/warrior/ground_slam.png` e espelhado para organização de texturas em `public/textures/skills/warrior/ground_slam.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_ground_slam.js` com modelagem trigonométrica via Node.js e zlib nativo.
+  - Animação cinematográfica de onda de choque sísmica em cone direcional de 60 graus (~PI/3) com efeito de atordoamento/stun em 6 fases:
+    - Frame 0 (x: 0..63): Golpe no solo na origem (ox: 8, oy: 32) com flash de impacto em estrela de 4 pontas, vetores de força cinética descendente, abertura inicial de fissuras em leque e broto da primeira estaca rochosa.
+    - Frame 1 (x: 64..127): Propagação na zona inicial da onda sísmica (raio ~22px) com erupção agressiva das primeiras estacas pontiagudas de rocha, ramificação de fissuras e estrelas de stun.
+    - Frame 2 (x: 128..191): Avanço para a meia-distância com erupção de espinhos gigantescos de rocha no centro e flancos (altura até 12px), onda de choque concussiva dourada (raio ~38px) e ejeção de lascas de pedra.
+    - Frame 3 (x: 192..255): Apogeu do cone sísmico de 60 graus atingindo alcance frontal terminal (raio ~50px), colunas maciças de pedra nas bordas do leque, estrelas de stun orbitando o perímetro e densas nuvens de poeira.
+    - Frame 4 (x: 256..319): Dissipação da onda de choque em lamelas tracejadas no limite frontal (x ~54..60), fratura e desmoronamento dos espinhos de rocha em cascalho e rolamento de poeira.
+    - Frame 5 (x: 320..383): Assentamento completo das estacas em seixos e pedregulhos no piso, vapores de poeira se dissipando e fissuras residuais escuras atenuadas para transparência total.
+- [x] **Spritesheet da Habilidade War Cry (`war_cry.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/warrior/war_cry.png` e espelhado para organização de texturas em `public/textures/skills/warrior/war_cry.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_war_cry.js` via Node.js nativo e zlib.
+  - Animação cinematográfica de rugido ancestral e auto-fortalecimento (Self Buff / Stance / +35% Armor / +25% Phys) em 6 fases:
+    - Frame 0 (x: 0..63): Iniciação do brado com flash de compressão sônica na altura do peito/garganta, primeiro anel de pressão acústica e ativação do círculo de base nos pés.
+    - Frame 1 (x: 64..127): Detonação da onda sonora ondulada (raio ~18px), pilares verticais de luz dourada ascendente, elevação das primeiras runas ancestrais (lança e cornos) e faíscas de fúria.
+    - Frame 2 (x: 128..191): Apogeu da explosão acústica (raio ~28px) com 4 runas de batalha reluzentes no topo, silhueta espectral do escudo de égide guerreira se formando ao redor do torso e estrelas cardeais de poder.
+    - Frame 3 (x: 192..255): Dissipação da onda sônica externa e condensação da barreira protetora em escudo rúnico dourado/âmbar, absorvendo partículas de fúria avermelhadas para dentro do herói.
+    - Frame 4 (x: 256..319): Postura fortificada ativa com égide reluzente, feixes suaves de aura ascendente e fagulhas de fúria carmesim orbitando os ombros e punhos.
+    - Frame 5 (x: 320..383): Estado de buff estabilizado com contorno suave de escudo protetor, selo rúnico no peito e círculo decorativo nos pés para transição contínua.
+- [x] **Spritesheet da Habilidade Whirlwind (`whirlwind.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/warrior/whirlwind.png` e espelhado para organização de texturas em `public/textures/skills/warrior/whirlwind.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_whirlwind.js` com rotação trigonométrica contínua (60 graus por frame) via Node.js e zlib nativo.
+  - Vórtice contínuo de lâminas em 360 graus centrado no herói (Continuous Self / AoE Slice 160px) em loop contínuo perfeitamente harmonizado em 6 fases rotacionais:
+    - Frame 0 (x: 0..63): Início da rotação base (0°). Dupla lâmina de corte em foice oposta (180° entre si), traço duplo de vácuo, anel externo tracejado e faíscas centrífugas.
+    - Frame 1 (x: 64..127): Avanço rotacional em 60°. Giro horário com vórtice interno secundário a raio ~16px, pontas cortantes com brilho estelar branco puro e ejeção de fagulhas.
+    - Frame 2 (x: 128..191): Avanço rotacional em 120°. Crista da onda de vácuo impulsionando o aço prateado/dourado e rastro de vento elíptico na base.
+    - Frame 3 (x: 192..255): Avanço rotacional em 180°. Lâminas cruzam a inversão polar mantendo densidade e aerodinâmica nítidas, com olho central livre preservando a visibilidade do herói.
+    - Frame 4 (x: 256..319): Avanço rotacional em 240°. Rastro supersônico com estiramento cinético em ambar/laranja e faíscas tangenciais projetadas para fora.
+    - Frame 5 (x: 320..383): Avanço rotacional em 300°. Alinhamento final da tempestade de aço conectando perfeitamente de volta ao Frame 0 (360° = 0°) em loop infinito suave.
+- [x] **Spritesheet da Habilidade Iron Fortress (`iron_fortress.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/warrior/iron_fortress.png` e espelhado para organização de texturas em `public/textures/skills/warrior/iron_fortress.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_iron_fortress.js` via Node.js nativo e zlib.
+  - Animação cinematográfica de postura defensiva inabalável e regeneração de vida (Self Buff / Stance / -50% DMG / +8% HP/s) em 6 fases:
+    - Frame 0 (x: 0..63): Queda e impacto de pesadas placas de aço/ferro encravando no solo nas laterais dos pés (y: 46), faíscas de colisão e centelha inicial de vitalidade esmeralda no peito.
+    - Frame 1 (x: 64..127): Trancamento dos escudos de torre (pavises) com rebites reluzentes, início da projeção da cúpula hexagonal adamantina e anel inicial de pulso regenerativo esmeralda/dourado.
+    - Frame 2 (x: 128..191): Apogeu da fortaleza adamantina com cúpula facetada completa (raio ~25px), barricada frontal trancada, onda de choque curativa com cruzes de cura (+) subindo e brasão dourado no topo.
+    - Frame 3 (x: 192..255): Estabilização do bastião de ferro com feixes verticais de infusão vital fluindo para o guerreiro e anel externo de onda tracejada se dissipando.
+    - Frame 4 (x: 256..319): Postura fortificada contínua (-50% dano sofrido) com cúpula reluzente, escudos de torre firmes nas laterais e partículas de cura esmeralda flutuando suavemente.
+    - Frame 5 (x: 320..383): Estado de equilíbrio sustentado com escudos ancorados, cúpula adamantina tênue e sutis fagulhas de regeneração, garantindo transição e loop limpos.
+- [x] **Spritesheet da Habilidade Earthquake (`earthquake.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/warrior/earthquake.png` e espelhado para organização de texturas em `public/textures/skills/warrior/earthquake.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_earthquake.js` via Node.js nativo e zlib.
+  - Conclusão do catálogo das 8 habilidades do Warrior com erupção sísmica cataclísmica de 360 graus em torno do herói (pbaoe_self / 320% Dano / Fissuras Sísmicas 200px) em 6 fases:
+    - Frame 0 (x: 0..63): Ruptura tectônica no epicentro com flash em estrela de 8 pontas, abertura de fraturas em cruz e X revelando magma incandescente e anel de compressão de alta pressão.
+    - Frame 1 (x: 64..127): Gêisers verticais de lava e magma irrompendo das fendas, ejeção balística de rochas de basalto para cima, expansão da onda de choque sísmica primária e faíscas vulcânicas.
+    - Frame 2 (x: 128..191): Apogeu cataclísmico com ondas de choque triplas em cascata (raios ~29px, ~19px e ~10px), colunas maciças de magma no topo e blocos de rocha no zênite de altitude.
+    - Frame 3 (x: 192..255): Deslocamento e quebra da onda de choque em anel tracejado, queda das rochas de basalto, lago de lava borbulhante e expansão de fumaça preta vulcânica espessa.
+    - Frame 4 (x: 256..319): Impacto e esfacelamento dos blocos em cascalho pelo chão, resfriamento do magma em veios de brasas avermelhadas e nuvens de cinzas rolando pelo solo.
+- [x] **Spritesheet da Habilidade Firebolt (`firebolt.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/mage/firebolt.png` e espelhado para organização de texturas em `public/textures/skills/mage/firebolt.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_firebolt.js` via Node.js nativo e zlib.
+  - Animação cinematográfica de projétil linear ígneo veloz e penetrante (Straight Line / Linear Projectile / 125% Fire DMG / Ignite 3.0s) em 6 fases:
+    - Frame 0 (x: 0..63): Ignição e disparo inicial (cx: 28, cy: 32) com embrião de bola de fogo compacto, flash estelar central, anel de compressão térmica e ejeção de faíscas com margens generosas.
+    - Frame 1 (x: 64..127): Aceleração supersônica e estiramento cinético com ogiva aerodinâmica perfurante compacta (ponta em x: 44, cy: 32, comprimento 16px, r: 3.8px), núcleo branco-solar, corpo de chamas vermelhas/alaranjadas e cauda sinuosa trançada sem tocar as bordas.
+    - Frame 2 (x: 128..191): Apogeu de velocidade e clivagem sônica do ar (ponta em x: 47, cy: 32) com cone de choque de Mach contido, pulso de diamante de compressão na esteira, brilho estelar perfurante na agulha e chuva de brasas sem corte.
+    - Frame 3 (x: 192..255): Ruptura térmica e impacto direto no alvo centralizado em (cx: 32, cy: 32) com flash estelar branco-dourado, anéis de choque concussivos tracejados (raio max 15px), jatos de plasma e labaredas contidas com 15-18px de margem em todas as bordas.
+    - Frame 4 (x: 256..319): Conflagração explosiva e detonação de chamas perfeitamente centralizada em (cx: 32, cy: 32) com lóbulos de fogo reduzidos (r: 5.5px), línguas de fogo saltando até 15px do centro, nuvens de fuligem e chuva de fagulhas com 16px de margem de segurança.
+    - Frame 5 (x: 320..383): Rescaldo de fumaça e brasas esparsas centralizado em (cx: 32, cy: 32) com tufos volumétricos compactos (r: 5.5px), braseiro residual central e faíscas dissolvendo suavemente para transparência total com 17px de margem.
+- [x] **Spritesheet da Habilidade Frost Nova (`frost_nova.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/mage/frost_nova.png` e espelhado para organização de texturas em `public/textures/skills/mage/frost_nova.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_frost_nova.js` via Node.js nativo e zlib.
+  - Animação cinematográfica de detonação criogênica radial (Circle Ground / Radial Freeze / 120% Cold DMG / Freeze 2.0s) em 6 fases:
+    - Frame 0 (x: 0..63): Flash rime congelante no chão com fissuras de gelo hexagonais e centelhas frias.
+    - Frame 1 (x: 64..127): Erupção de 8 lanças glaciais pontiagudas brotando do piso e anel expansivo de rime.
+    - Frame 2 (x: 128..191): Apogeu da explosão com 12 lanças cristalinas translúcidas, anel de choque e brilho estelar polar.
+    - Frame 3 (x: 192..255): Fragmentação e estilhaçamento das lanças em projéteis de gelo afiados voando radialmente.
+    - Frame 4 (x: 256..319): Dissipação em pó de diamante glacial, nuvens de névoa fria e geada no solo.
+    - Frame 5 (x: 320..383): Sublimação suave dos cristais de neve e névoa ártica para transparência total.
+- [x] **Spritesheet da Habilidade Blink (`blink.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/mage/blink.png` e espelhado para organização de texturas em `public/textures/skills/mage/blink.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_blink.js` via Node.js nativo e zlib.
+  - Animação cinematográfica de translocação dimensional / teleporte arcano (Circle Ground / Teleport 240px / Chaos Magic) em 6 fases:
+    - Frame 0 (x: 0..63): Desmaterialização na origem com anéis rúnicos astrais e partículas espiralando para dentro.
+    - Frame 1 (x: 64..127): Colapso gravitacional e fenda de vácuo com feixe vertical de translocação e faíscas magenta.
+    - Frame 2 (x: 128..191): Túnel hiperespacial com linhas de dobra temporal e singularidade estelar central.
+    - Frame 3 (x: 192..255): Apogeu da rematerialização no destino com flash estelar ofuscante de 8 pontas e anel de fase.
+    - Frame 4 (x: 256..319): Onda de choque dimensional expansiva com nuvens etéreas lilases e poeira estelar.
+    - Frame 5 (x: 320..383): Dissolução serena das partículas residuais e ripples de vácuo para transparência total.
+- [x] **Spritesheet da Habilidade Chain Lightning (`chain_lightning.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/mage/chain_lightning.png` e espelhado para organização de texturas em `public/textures/skills/mage/chain_lightning.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_chain_lightning.js` via Node.js nativo e zlib.
+  - Animação cinematográfica de descarga de alta voltagem e ricochete em cadeia (Target Unit / Directional / 180% Lightning DMG / Chain 4) em 6 fases:
+    - Frame 0 (x: 0..63): Ionização pré-descarga com orbe de plasma na origem e primeiros filamentos elétricos.
+    - Frame 1 (x: 64..127): Raio primário líder supersônico avançando com zigue-zague angular e bainha ciano.
+    - Frame 2 (x: 128..191): Apogeu do arco condutor conectando de ponta a ponta com núcleo branco espesso e múltiplas bifurcações violentas.
+    - Frame 3 (x: 192..255): Impacto condutivo no alvo e detonação com 3 ramificações de ricochete disparando para novos alvos.
+    - Frame 4 (x: 256..319): Desintegração do canal de plasma em contas brilhantes e anel de choque eletromagnético.
+    - Frame 5 (x: 320..383): Centelhas estáticas residuais dissipando suavemente para transparência total.
+- [x] **Spritesheet da Habilidade Arcane Shield (`arcane_shield.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/mage/arcane_shield.png` e espelhado para organização de texturas em `public/textures/skills/mage/arcane_shield.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_arcane_shield.js` via Node.js nativo e zlib.
+  - Animação cinematográfica de égide mágica prismática (Self Buff / Stance / Absorção de Dano via Mana) em 6 fases:
+    - Frame 0 (x: 0..63): Inicialização da égide com 3 orbes de mana condensando e ativação do selo rúnico nos pés.
+    - Frame 1 (x: 64..127): Cristalização dos favos hexagonais da cúpula arcana e orbes em rotação ascendente.
+    - Frame 2 (x: 128..191): Apogeu da barreira com cúpula facetada completa, 4 orbes nos vértices e selo rúnico no topo.
+    - Frame 3 (x: 192..255): Pulso de absorção com anel de sobretensão ciano e correntes de éter fluindo para o mago.
+    - Frame 4 (x: 256..319): Postura defensiva sustentada com cúpula translúcida cintilante e orbes orbitais contínuos.
+    - Frame 5 (x: 320..383): Estado de barreira estabilizado para loop contínuo e transição fluida.
+- [x] **Spritesheet da Habilidade Blizzard (`blizzard.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/mage/blizzard.png` e espelhado para organização de texturas em `public/textures/skills/mage/blizzard.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_blizzard.js` via Node.js nativo e zlib.
+  - Animação cinematográfica em loop rotacional contínuo de 360 graus (Continuous DoT / Circle Ground / 210% Cold DMG / Ice Storm 4.0s) em 6 fases angulares:
+    - Rotação rigorosa de 60 graus por frame ($\pi/3$), conectando perfeitamente do Frame 5 ao Frame 0 ($360^\circ \equiv 0^\circ$).
+    - 3 braços espirais de tempestade ártica, estalactites caindo, granizo e anel de vento congelante com olho central calmo.
+- [x] **Spritesheet da Habilidade Flame Pillar (`flame_pillar.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/mage/flame_pillar.png` e espelhado para organização de texturas em `public/textures/skills/mage/flame_pillar.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_flame_pillar.js` via Node.js nativo e zlib.
+  - Animação cinematográfica de coluna vulcânica em erupção (Circle Ground / 260% Fire DMG / Volcanic Eruption) em 6 fases:
+    - Frame 0 (x: 0..63): Selo de magma oval no solo com rachaduras incandescentes e faíscas ascendentes.
+    - Frame 1 (x: 64..127): Gêiser inicial de plasma ardente rompendo para cima com anel de choque na base.
+    - Frame 2 (x: 128..191): Apogeu do pilar vulcânico massivo (de y: 48 até y: 12), núcleo branco-solar e labaredas espiralando.
+    - Frame 3 (x: 192..255): Expansão e quebra da crista em cogumelo de fogo, chuva de brasas e lago de lava na base.
+    - Frame 4 (x: 256..319): Colapso do pilar em redemoinho de fogo residual e nuvens escuras de fuligem.
+    - Frame 5 (x: 320..383): Solo chamuscado com cinzas e fumaça de basalto se dissipando para transparência total.
+- [x] **Spritesheet da Habilidade Meteor (`meteor.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/mage/meteor.png` e espelhado para organização de texturas em `public/textures/skills/mage/meteor.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_meteor.js` via Node.js nativo e zlib.
+  - Conclusão do catálogo das 8 habilidades do Mage com impacto celestial cataclísmico (Circle Ground / 350% Fire DMG / Celestial Impact) em 6 fases:
+    - Frame 0 (x: 0..63): Alvo rúnico ardente no solo e aproximação da sombra do meteoro.
+    - Frame 1 (x: 64..127): Entrada atmosférica diagonal do bólido em chamas com cauda de reentrada supersônica.
+    - Frame 2 (x: 128..191): Ponto zero do impacto violento com flash ofuscante em estrela de 8 pontas e ejeção de magma.
+    - Frame 3 (x: 192..255): Apogeu da detonação com ondas de choque sísmicas duplas e blocos de basalto em suspensão aérea.
+    - Frame 4 (x: 256..319): Expansão da bola de fogo e nuvem de cogumelo vulcânico com pedregulhos em queda.
+    - Frame 5 (x: 320..383): Cratera residual fumegante com cinzas e fumaça dissolvendo suavemente para transparência total.
+- [x] **Spritesheet da Habilidade Quick Shot (`quick_shot.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/hunter/quick_shot.png` e espelhado para organização de texturas em `public/textures/skills/hunter/quick_shot.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_quick_shot.js` via Node.js nativo e zlib.
+  - Disparo linear rápido de flecha de longo alcance (Line Linear / Physical) em 6 fases:
+    - Frame 0 (x: 0..63): Liberação da corda do arco e flash inicial de saída.
+    - Frame 1 (x: 64..127): Aceleração com traço de vento e ponta de aço afiada.
+    - Frame 2 (x: 128..191): Apogeu do voo em alta velocidade com anel de vácuo sônico.
+    - Frame 3 (x: 192..255): Impacto de perfuração no alvo com faíscas cinéticas e lascas.
+    - Frame 4 (x: 256..319): Penetração do projétil e dissipação do rastro de vento.
+    - Frame 5 (x: 320..383): Resíduos de ar e faíscas dissolvendo para transparência total.
+- [x] **Spritesheet da Habilidade Split Arrow (`split_arrow.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/hunter/split_arrow.png` e espelhado para organização de texturas em `public/textures/skills/hunter/split_arrow.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_split_arrow.js` via Node.js nativo e zlib.
+  - Disparo de flechas em leque angular de 3 pontas (Cone Directional / Physical) em 6 fases:
+    - Frame 0 (x: 0..63): Tensão e soltura concentrada das 3 flechas da aljava.
+    - Frame 1 (x: 64..127): Abertura angular do leque em 3 trajetórias com rastros de ar.
+    - Frame 2 (x: 128..191): Apogeu da dispersão em leque perfurante com faíscas metálicas.
+    - Frame 3 (x: 192..255): Múltiplos impactos simultâneos com estrelas de dano e estilhaços.
+    - Frame 4 (x: 256..319): Projéteis atravessando e rastros de ar se dissipando.
+    - Frame 5 (x: 320..383): Partículas de vento e poeira residual dissolvendo para transparência total.
+- [x] **Spritesheet da Habilidade Tumble (`tumble.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/hunter/tumble.png` e espelhado para organização de texturas em `public/textures/skills/hunter/tumble.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_tumble.js` via Node.js nativo e zlib.
+  - Efeito cinético de poeira, atrito de solo e esteira de vento do rolamento/dash (Line Linear / Self Buff / Physical) em 6 fases:
+    - Frame 0 (x: 0..63): Arranque e impulso inicial com tufos de poeira e terra ejetados para trás pelos pés, faíscas de atrito e linhas de aceleração frontal.
+    - Frame 1 (x: 64..127): Deslocamento veloz com esteira horizontal de poeira e fumaça rente ao solo e cascalho arremessado para trás.
+    - Frame 2 (x: 128..191): Apogeu do dash com ondas de choque cônicas de vácuo (slipstream), poeira de arrasto achatada e esteira aerodinâmica.
+    - Frame 3 (x: 192..255): Frenagem e aterrissagem com o caçador cravando os pés no chão, leque de poeira espirrando para a frente e nuvem densa de atrito subindo.
+    - Frame 4 (x: 256..319): Expansão e elevação dos tufos de fumaça e poeira em volutas arredondadas com motas de terra em suspensão.
+    - Frame 5 (x: 320..383): Dissipação serena das partículas residuais e plumas translúcidas de poeira para transparência total.
+- [x] **Spritesheet da Habilidade Explosive Trap (`explosive_trap.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/hunter/explosive_trap.png` e espelhado para organização de texturas em `public/textures/skills/hunter/explosive_trap.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_explosive_trap.js` via Node.js nativo e zlib.
+  - Armadilha mecânica de solo com núcleo explosivo e detonação de fogo (Summon Totem / Circle Ground / Fire DMG) em 6 fases:
+    - Frame 0 (x: 0..63): Armadilha posicionada no solo com mandíbulas abertas, dentes de ferro e frasco de nitroglicerina pulsando.
+    - Frame 1 (x: 64..127): Ativação por proximidade, anel de aviso carmesim no chão, mandíbulas se fechando e centelha no pavio.
+    - Frame 2 (x: 128..191): Detonação inicial com anéis de choque de fogo e ejeção de estilhaços e faíscas quentes.
+    - Frame 3 (x: 192..255): Apogeu da bola de fogo com cogumelo expansivo de plasma amarelo-alaranjado e borda de fumaça escura.
+    - Frame 4 (x: 256..319): Dissipação das chamas em nuvem densa de fuligem com cratera chamuscada e brasas residuais.
+    - Frame 5 (x: 320..383): Plumas de fumaça tênue e solo carbonizado dissolvendo suavemente para transparência total.
+- [x] **Spritesheet da Habilidade Rain of Arrows (`rain_of_arrows.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/hunter/rain_of_arrows.png` e espelhado para organização de texturas em `public/textures/skills/hunter/rain_of_arrows.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_rain_of_arrows.js` via Node.js nativo e zlib.
+  - Chuva contínua de flechas em área circular de solo (Continuous DoT / Circle Ground / Physical) em 6 fases:
+    - Frame 0 (x: 0..63): Sombra e anel de mira no solo com primeiras flechas celestes descendo em ângulo com rastros de ar.
+    - Frame 1 (x: 64..127): Primeiro impacto de flechas no chão com nuvens de poeira e vibração das hastes de madeira.
+    - Frame 2 (x: 128..191): Salva densa de flechas cravando no solo com estilhaços de terra e múltiplos pontos de impacto.
+    - Frame 3 (x: 192..255): Apogeu da tempestade com saturação máxima de flechas fincadas, brilhos metálicos nas pontas e redemoinho de poeira.
+    - Frame 4 (x: 256..319): Encerramento da saraivada com flechas vibrando no solo e poeira baixando.
+    - Frame 5 (x: 320..383): Leito residual de flechas cravadas na terra e brilhos de aço nas pontas.
+- [x] **Spritesheet da Habilidade Eagle Eye (`eagle_eye.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/hunter/eagle_eye.png` e espelhado para organização de texturas em `public/textures/skills/hunter/eagle_eye.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_eagle_eye.js` via Node.js nativo e zlib.
+  - Foco de precisão absoluta com manifestação do Olho da Águia e retículos de mira (Self Buff / Physical / +30% Crit / +25% Speed) em 6 fases:
+    - Frame 0 (x: 0..63): Concentração de foco com retículo circular dourado e olho em fenda se formando.
+    - Frame 1 (x: 64..127): Abertura do olho espectral com íris dourada radiante e crista de penas de falcão.
+    - Frame 2 (x: 128..191): Olhar penetrante com brilho esbranquiçado na pupila e ondas concêntricas de percepção.
+    - Frame 3 (x: 192..255): Apogeu do Lock-On com suportes de mira vermelhos e feixes de laser cruzados em cruz perfeita.
+    - Frame 4 (x: 256..319): Incorporação do poder com ascensão da coroa de penas douradas e partículas de acuidade descendo.
+    - Frame 5 (x: 320..383): Aura duradoura de foco com gema/brilho estelar persistente e retículos sutis de prontidão.
+- [x] **Spritesheet da Habilidade Snipe (`snipe.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/hunter/snipe.png` e espelhado para organização de texturas em `public/textures/skills/hunter/snipe.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_snipe.js` via Node.js nativo e zlib.
+  - Disparo de franco-atirador hiper-sônico perfurante com cones de choque sônico (Line Linear / Physical / Pierce All / Crit 100%) em 6 fases:
+    - Frame 0 (x: 0..63): Flash de boca de pressão concentrada e dardo pesado de aço rompendo a barreira do som.
+    - Frame 1 (x: 64..127): Aceleração hipersônica com cone parabólico de boom sônico e túnel de vácuo.
+    - Frame 2 (x: 128..191): Apogeu do voo em velocidade terminal com cones duplos de choque ciano/branco e rastro aerodinâmico.
+    - Frame 3 (x: 192..255): Impacto cinético devastador de penetração com anéis de choque dourados e faíscas perfurantes.
+    - Frame 4 (x: 256..319): Saída perfurante contínua com colapso do túnel de vácuo em ondas de pressão.
+    - Frame 5 (x: 320..383): Dissipação das ondulações de ar e partículas cintilantes para transparência total.
+- [x] **Spritesheet da Habilidade Ballista (`ballista.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/hunter/ballista.png` e espelhado para organização de texturas em `public/textures/skills/hunter/ballista.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_ballista.js` via Node.js nativo e zlib.
+  - Conclusão do catálogo das 8 habilidades do Hunter com torre balista automatizada montada no chão (Summon Totem / Physical) em 6 fases:
+    - Frame 0 (x: 0..63): Desdobramento das pernas de tripé de madeira no solo com puffs de terra e trava de pivô de ferro.
+    - Frame 1 (x: 64..127): Abertura dos braços de proa da balista e guincho de engrenagens de latão puxando a corda.
+    - Frame 2 (x: 128..191): Carregamento do dardo pesado na calha com lente óptica de mira esmeralda trancando o alvo.
+    - Frame 3 (x: 192..255): DISPARO! Descompressão violenta da corda, ejeção do dardo pesado em alta velocidade, recuo da torre e fumaça na boca.
+    - Frame 4 (x: 256..319): Ciclo de recuo e reinserção de novo dardo na calha com clique de engrenagem.
+    - Frame 5 (x: 320..383): Postura engatilhada e vigilante pronta para o próximo disparo automático no campo.
+- [x] **Spritesheet da Habilidade Twin Daggers (`twin_daggers.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/rogue/twin_daggers.png` e espelhado para organização de texturas em `public/textures/skills/rogue/twin_daggers.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_twin_daggers.js` via Node.js nativo e zlib.
+  - Ataque duplo em cruz com adagas gêmeas afiadas (Target Unit / Physical) em 6 fases:
+    - Frame 0 (x: 0..63): Entrada do primeiro corte diagonal descendente com brilho estelar na ponta da lâmina.
+    - Frame 1 (x: 64..127): Segundo corte cruzado em sentido oposto interceptando o primeiro no centro com faíscas de atrito.
+    - Frame 2 (x: 128..191): Apogeu do corte em 'X' com núcleo branco incandescente e faíscas metálicas disparando em leque.
+    - Frame 3 (x: 192..255): Onda de choque de laceração em expansão com anéis de corte se afastando do ponto central.
+    - Frame 4 (x: 256..319): Fragmentação das incisões em traços tracejados e resfriamento das faíscas metálicas.
+    - Frame 5 (x: 320..383): Dissipação serena das partículas residuais para transparência total.
+- [x] **Spritesheet da Habilidade Poison Blade (`poison_blade.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/rogue/poison_blade.png` e espelhado para organização de texturas em `public/textures/skills/rogue/poison_blade.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_poison_blade.js` via Node.js nativo e zlib.
+  - Golpe com lâmina banhada em veneno virulento e gotas viscosas (Target Unit / Chaos) em 6 fases:
+    - Frame 0 (x: 0..63): Lâmina denteada cortando com revestimento espesso de veneno verde-esmeralda e gotas pingando.
+    - Frame 1 (x: 64..127): Impacto do corte corrosivo com esguicho perpendicular de toxina verde-ácido e clarão de perfuração.
+    - Frame 2 (x: 128..191): Apogeu da erupção ácida com gotículas tóxicas espirrando em raio amplo e início de fervura.
+    - Frame 3 (x: 192..255): Formação e estouro de bolhas viscosas de veneno com vapores corrosivos subindo da laceração.
+    - Frame 4 (x: 256..319): Expansão das nuvens de gás tóxico em volutas verdes ascendentes e gotas caindo ao solo.
+    - Frame 5 (x: 320..383): Dissipação final das névoas translúcidas de veneno para transparência total.
+- [x] **Spritesheet da Habilidade Shadow Step (`shadow_step.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/rogue/shadow_step.png` e espelhado para organização de texturas em `public/textures/skills/rogue/shadow_step.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_shadow_step.js` via Node.js nativo e zlib.
+  - Teleporte pelas sombras com ataque crítico pelas costas (Target Unit / Chaos) em 6 fases:
+    - Frame 0 (x: 0..63): Vórtice de sombras espiralando no ponto de partida com fenda de vácuo místico.
+    - Frame 1 (x: 64..127): Colapso dimensional e fenda de escuridão com partículas lilases implodindo para dentro.
+    - Frame 2 (x: 128..191): Rematerialização súbita no destino com erupção radial de tentáculos sombrios e olho de transição.
+    - Frame 3 (x: 192..255): Apogeu do ataque furtivo com corte crítico duplo magenta/púrpura e explosão estelar ofuscante.
+    - Frame 4 (x: 256..319): Onda de choque de sangria sombria com névoa violeta se desprendendo da incisão.
+    - Frame 5 (x: 320..383): Dissolução serena dos resquícios de éter para transparência total.
+- [x] **Spritesheet da Habilidade Fan of Knives (`fan_of_knives.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/rogue/fan_of_knives.png` e espelhado para organização de texturas em `public/textures/skills/rogue/fan_of_knives.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_fan_of_knives.js` via Node.js nativo e zlib.
+  - Explosão radial em 360 graus de adagas arremessadas em 8 direções (PBAoE Self / Physical) em 6 fases:
+    - Frame 0 (x: 0..63): Giro central de iniciação com 8 punhais agrupados ao redor do núcleo e anel de vento.
+    - Frame 1 (x: 64..127): Disparo centrifugo das 8 lâminas se afastando do centro com caudas aerodinâmicas brancas.
+    - Frame 2 (x: 128..191): Apogeu da revoada de aço com anel simétrico de lâminas, onda de choque e faíscas.
+    - Frame 3 (x: 192..255): Alcance perimetral máximo (raio ~27px) com brilho de impacto simultâneo nas 8 pontas.
+    - Frame 4 (x: 256..319): Transfixação das lâminas e fragmentação dos anéis de vento em arcos tracejados.
+    - Frame 5 (x: 320..383): Dissipação das esteiras de vento e partículas de brilho para transparência total.
+- [x] **Spritesheet da Habilidade Smoke Screen (`smoke_screen.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/rogue/smoke_screen.png` e espelhado para organização de texturas em `public/textures/skills/rogue/smoke_screen.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_smoke_screen.js` via Node.js nativo e zlib.
+  - Bomba de fumaça tática para evasão total e cegueira (PBAoE Self / Chaos) em 6 fases:
+    - Frame 0 (x: 0..63): Frasco químico estilhaçando no solo com centelhas roxas e primeiros jatos de fumaça densa.
+    - Frame 1 (x: 64..127): Erupção volumétrica agressiva de lóbulos de fumaça cinza-chumbo e púrpura escura.
+    - Frame 2 (x: 128..191): Apogeu da cortina de fumaça com cúpula densa de ocultação visual e bordas de éter lilás.
+    - Frame 3 (x: 192..255): Expansão horizontal e elevação suave da nuvem cobrindo a silhueta do herói.
+    - Frame 4 (x: 256..319): Rarefação da fumaça abrindo fendas e resíduos químicos assentando no chão.
+    - Frame 5 (x: 320..383): Volutas tênues translúcidas dissolvendo suavemente para transparência total.
+- [x] **Spritesheet da Habilidade Adrenaline (`adrenaline.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/rogue/adrenaline.png` e espelhado para organização de texturas em `public/textures/skills/rogue/adrenaline.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_adrenaline.js` via Node.js nativo e zlib.
+  - Surto fisiológico de vigor e reflexos instantâneos com pulso cardíaco (Self Buff / Physical) em 6 fases:
+    - Frame 0 (x: 0..63): Pico sistólico em onda de pulso cardíaco no peito e anel de ativação rúnica nos pés.
+    - Frame 1 (x: 64..127): Onda de choque cardiovascular carmesim em expansão e colunas ascendentes de aceleração.
+    - Frame 2 (x: 128..191): Apogeu do surto com anéis duplos de pulsação rubi, faíscas douradas e flash central branco.
+    - Frame 3 (x: 192..255): Transformação em aura colunar de velocidade com chevrons ascendentes e centelhas de reflexo.
+    - Frame 4 (x: 256..319): Postura estabilizada com anéis de energia e feixes de agilidade envolvendo o tronco.
+    - Frame 5 (x: 320..383): Centelhas douradas e auréola carmesim residual prontas para o loop contínuo de combate.
+- [x] **Spritesheet da Habilidade Blade Flurry (`blade_flurry.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/rogue/blade_flurry.png` e espelhado para organização de texturas em `public/textures/skills/rogue/blade_flurry.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_blade_flurry.js` via Node.js nativo e zlib.
+  - Rajada furiosa de 6 estocadas ultrarrápidas em cone direcional de 60 graus (Cone Directional / Physical) em 6 fases:
+    - Frame 0 (x: 0..63): Iniciação com as primeiras 2 estocadas saindo da origem com anel de compressão sônica.
+    - Frame 1 (x: 64..127): Aceleração supersônica com 3 vetores de perfuração linear e ondas de choque.
+    - Frame 2 (x: 128..191): Apogeu da saraivada com 6 estocadas em leque frontal, anéis sônicos duplos e faíscas douradas.
+    - Frame 3 (x: 192..255): Impacto penetrante no alvo com anel de perfuração concussivo e estilhaços metálicos.
+    - Frame 4 (x: 256..319): Retração das lâminas com colapso do túnel de vácuo em linhas onduladas.
+    - Frame 5 (x: 320..383): Dissipação final das esteiras de ar e faíscas residuais para transparência total.
+- [x] **Spritesheet da Habilidade Shadow Clone (`shadow_clone.png`):**
+  - Spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com contornos escuros limpos, fundo transparente e zero blur de anti-aliasing.
+  - Salvo como entrega em `public/assets/skills/rogue/shadow_clone.png` e espelhado para organização de texturas em `public/textures/skills/rogue/shadow_clone.png`.
+  - Script gerador reprodutível em `scripts/generate_skill_shadow_clone.js` via Node.js nativo e zlib.
+  - Conclusão definitiva das 32 habilidades ativas do jogo (8 por classe) com invocação de clone das sombras (Summon Totem / Chaos) em 6 fases:
+    - Frame 0 (x: 0..63): Fenda de poça sombria se abrindo no piso com tentáculos ascendentes de escuridão pura.
+    - Frame 1 (x: 64..127): Elevação e condensação da silhueta espectral encapuzada emergindo da poça umbrosa.
+    - Frame 2 (x: 128..191): Despertar do clone com olhos púrpuras brilhantes acendendo e adagas gêmeas de sombra forjadas.
+    - Frame 3 (x: 192..255): Apogeu de prontidão com postura de combate cruzada, chamas de caos violeta e capa ondulando.
+    - Frame 4 (x: 256..319): Postura vigilante autônoma em campo de batalha com olhos fixos no alvo e poça de ancoragem.
+    - Frame 5 (x: 320..383): Estado de prontidão estável e loop sustentado durante toda a duração da invocação.
 
 ---
 
@@ -134,27 +489,27 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
 
 ### [TASK-09] Sistema de Ajudantes / Companheiros de Combate (Estilo Diablo 2)
 - [ ] Implementar a mecânica de Ajudante Ativo (Companheiro/Pet) que acompanha o jogador na arena de combate.
-- [ ] **Sem necessidade de equipamentos ou inventário próprio** (o ajudante escala automaticamente suas forças com o nível/status do jogador).
-- [ ] **3 Tipos de Ajudantes Disponíveis:**
+- [ ] **Sem necessidade de equipamentos ou inventário próprio** (o ajudante escala automaticamente suas forças com o nível/status do jogador; dano direto contido em 10% a 15% do DPS do herói, foco estrito em utilidade tática, auras e controle).
+- [ ] **3 Tipos de Ajudantes Disponíveis (Valores Balanceados):**
   1. **O Velho Guardião (Frontline & Sobrevivência):**
      - Um guerreiro humano idoso, veterano rabugento que vive reclamando das dores nas costas e do peso da armadura.
      - Combate corpo a corpo na linha de frente com espada/escudo enferrujado.
-     - **Aura:** Concede aura passiva constante de aumento de Armadura e regeneração de vida (`+HP/s`) ao jogador.
-     - Habilidade ativa de Provocação (*Taunt*): grita uma reclamação que puxa a atenção e atrai todos os monstros para si, aliviando o jogador.
-  2. **O Cão Artilheiro (Dano à Distância & Utilidade):**
+     - **Aura de Baluarte:** Concede aura passiva de +6.0% de Armadura e +0.8% de HP/s de regeneração de vida ao herói (raio de 240px).
+     - **Habilidade Ativa (Taunt / Provocação):** Cooldown de 18.0s. Grita uma reclamação que força os monstros em raio de 160px a focarem nele por 2.5s, aliviando o herói.
+  2. **O Cão Artilheiro (Meia Distância & Utilidade Tática):**
      - Um cachorro falante, simpático e tático, carregando uma torreta mecânica montada nas costas (*turret*).
-     - Posiciona-se à meia distância atrás do herói descarregando disparos rápidos automáticos da torreta.
-     - **Aura:** Concede aura passiva constante de velocidade de ataque e chance de acerto crítico ao jogador.
-     - Habilidade de apoio: rajadas concentradas de tiros perfurantes com estilhaços contra grupos de monstros (sem knockback).
+     - Posiciona-se à meia distância (120px a 160px) atrás do herói, disparando tiros rápidos automáticos de apoio.
+     - **Aura de Mira Tática:** Concede aura passiva de +5.0% de Velocidade de Ataque e +3.0% de Chance de Acerto Crítico ao herói (raio de 260px).
+     - **Habilidade Ativa (Rajada Supressora):** Cooldown de 12.0s. Disparo concentrado de estilhaços em cone atingindo até 5 alvos e aplicando Vulnerabilidade (-5.0% de resistência a dano) por 3.5s (sem knockback).
   3. **O Mago Anão (Suporte Elemental & Recursos):**
      - Um anão erudito, arrogante e sabichão que se gaba de saber todas as magias e teorias cósmicas do universo.
-     - Orbita o jogador levitando ou com passos curtos conjurando feitiços arcanos.
-     - **Aura:** Concede aura passiva constante de regeneração acelerada de Mana (`+MP/s`) ao jogador.
-     - Habilidade de controle de grupo: pulso elemental com congelamento/choque que atordoa grupos de monstros.
+     - Orbita o jogador em passos curtos ou levitação leve (60px a 90px), conjurando feitiços arcanos.
+     - **Aura de Confluência Arcana:** Concede aura passiva de +1.5 MP/s de regeneração de Mana e -5.0% no custo de Mana de habilidades ao herói (raio de 260px).
+     - **Habilidade Ativa (Pulso Criostático):** Cooldown de 16.0s. Libera uma onda de choque que congela monstros próximos por 1.2s e aplica 25.0% de lentidão por mais 2.0s.
 - [ ] **Integração no Motor de Jogo:**
   - Renderização integrada no **Y-sorting** do [GameEngine.ts](file:///c:/Users/igorm/OneDrive/Documents/GitHub/MyriadTalesWeb/src/GameEngine.ts) para sobreposição de profundidade perfeita com herói e monstros.
-  - IA suave de perseguição/lealdade: segue o jogador, ataca o alvo mais próximo e teleporta suavemente para perto caso fique muito distante.
-  - Contratação e troca de ajudante gerenciadas no NPC *Capitão dos Mercenários* no hub da cidade (`[TASK-02]`).
+  - IA suave de perseguição/lealdade: segue o jogador com interpolação contínua (float precision), zero alocações por tick, e teleporte suave caso se distancie excessivamente.
+  - Contratação e troca de ajudante gerenciadas no NPC *Capitão Vance* no hub da cidade (`[TASK-02]`).
 
 ---
 
@@ -176,3 +531,69 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
 - [x] Zoom de câmera padrão ajustado para 500% (5.0x) e limite máximo aumentado para 500% com renderização nítida sem anti-aliasing blur.
 - [x] Escala global de fontes com padrão de 120% (1.2x).
 - [x] Tela de Configurações e Test Lab implementada como visualização própria de janela unificada (`activeView = 'settings'`), limpando totalmente a barra lateral direita do combate.
+- [x] **[TASK-10] Sistema de Tiers de Monstros, Afixos e Escalonamento Não-Linear por Ato:**
+  - **Hierarquia de Tiers:**
+    - *Comuns (Brancos):* Unidades de horda, sem resistência a CC, knockback pleno.
+    - *Campeões (Azuis):* Matilhas de 3 unidades compartilhando 1 afixo, +80% HP, +30% Dano, 30% resistência a CC e 40% redução de knockback.
+    - *Elites (Amarelos):* Comandantes com aura dourada nos pés, 4x HP, +60% Dano, 2 afixos aleatórios, 60% resistência a CC e imunes a knockback.
+    - *Mini-Chefes:* Despertados pelo threshold de abates da zona (`zoneKillCount >= zoneKillsRequired`), 10x HP, +100% Dano, 2 afixos garantidos, 80% resistência a CC e imunes a knockback.
+    - *Chefes de Ato (Malakor, Gorgoroth, Ignis):* 30x a 50x HP, barra de Stagger/Posture (atordoamento por dano acumulado de 3.5s), gatilhos de fases aos 75%, 50% e 25% de vida com invocação de adds de sangue, e barra de vida superior estilizada com moldura e porcentagem.
+  - [x] **Ícones de Rarity / Tier de Monstros (Pixel Art 16x16):** Criadas caveirinhas estilizadas em `public/textures/icons/rarity/` para substituição dos círculos no chão:
+    - `skull_champion.png` (Azul `#60a5fa` / `#3b82f6`)
+    - `skull_elite.png` (Amarelo / Dourado `#facc15` / `#eab308`)
+    - `skull_miniboss.png` (Roxo `#c084fc` / `#a855f7`)
+    - `skull_boss.png` (Vermelho `#f87171` / `#dc2626`)
+  - **Catálogo de Afixos Dinâmicos (Zero-Allocation):**
+    - *Vampírico:* Converte 25% do dano causado ao herói em cura imediata com indicador verde (`+X`).
+    - *Volátil / Explosão ao Morrer:* Círculo vermelho com borda tracejada telegrafado no chão por 1.2s que detona causando dano em área.
+    - *Barreira Elemental:* Escudo protetor que absorve 40% do dano total com overlay ciano na barra de vida e recarga gradual.
+    - *Prisão Ártica (Frostbind):* Golpes aplicam gelo no herói por 2.5s, reduzindo velocidade de movimento e ataque em 35% com anel gélido nos pés e ícone de debuff no HUD (`public/textures/icons/debuffs/debuff_chill.png` em 18x18).
+  - [x] **Biblioteca de Ícones de Debuff (Pixel Art 18x18):** Criada em `public/textures/icons/debuffs/` para exibição de status negativos no HUD do herói:
+    - `debuff_chill.png`: Floco de neve cristalino em tons de ciano/branco com borda de debuff carmesim.
+    - `debuff_bleed.png`: Gota de sangue carmesim com corte diagonal de laceração e gota secundária (#ef4444 / #991b1b).
+    - `debuff_poison.png`: Gota borbulhante de veneno cáustico esmeralda com bolhas tóxicas (#22c55e / #14532d / #86efac).
+    - `debuff_burn.png`: Línguas de fogo ardentes vivas em gradiente alaranjado/amarelo com núcleo branco (#f97316 / #ea580c / #facc15).
+    - `debuff_shock.png`: Raio elétrico ziguezagueante bifurcado em azul/amarelo com centelhas (#38bdf8 / #facc15 / #ffffff).
+    - `debuff_stun.png`: Espiral orbital rúnica giratória em tons dourados de atordoamento (#fef08a / #ca8a04 / #854d0e).
+    - `debuff_curse.png`: Olho espectral em fenda com pupila profana em tons violeta/magenta sombrio (#c084fc / #9333ea / #581c87).
+    - *Espinhos:* Reflete 12% do dano direto recebido como dano físico, mitigável pela armadura do herói.
+    - *Teleporte Tático (Blink):* Monstro teleporta para trás ao receber dano massivo ou cair abaixo de 50% HP (cooldown 7.5s).
+  - **Fórmulas de Escalonamento Não-Linear por Nível de Área (`zoneLevel`):**
+    - `HP(lvl) = BaseHP * (1.0 + 0.18 * lvl)^1.35`
+    - `Dmg(lvl) = BaseDmg * (1.0 + 0.12 * lvl)^1.20`
+    - `Armor(lvl) = BaseArmor * (1.0 + 0.15 * lvl)` com mitigação real de dano físico sofrido pelos monstros.
+  - **Densidade Progressiva de Horda:**
+    - Ato 1: 16 monstros (12 comuns, 1 pack de campeões, 1 elite).
+    - Ato 2: 26 monstros (18 comuns, 2 packs de campeões, 2 elites).
+    - Ato 3: 38 monstros (26 comuns, 3 packs de campeões, 3 elites).
+    - Zonas de Chefe: Chefe de Ato + 8 a 16 lacaios de suporte.
+- [x] **Rebalanceamento Geral da Economia (Deflação de Drops, Valorização do Gold e Restock Progressivo):**
+  - **Deflação Drástica de Drops:** Drop de monstros comuns reduzido para 45% de chance com 2 a 5 moedas de ouro (cortando a inflação desmedida). Campeões (3x), Elites (7x), Minibosses (18x) e Chefes (45x) devidamente escalados com precisão float e som de moeda apenas em abates com drop efetivo.
+- [x] **Substituicao de Auras no Chao por Caveirinhas de Raridade na Barra de Vida:** Remocao das elipses coloridas no chao sob os pes dos monstros (que poluiam a visao da arena) e adicao das 4 caveirinhas estilizadas 16x16 pixel art (azul para Campeoes, amarela para Elites, roxa para Minibosses e vermelha para Chefes) renderizadas com precisao float e zero-allocation alinhadas a esquerda logo abaixo da barra de vida do monstro.
+  - **Valorização do Catálogo do Shopkeeper:** Equipamentos procedurais com preços elevados (`baseCost = 75.0`, multiplicadores `Magic = 3.2`, `Rare = 9.5`), transformando a compra de equipamentos raros em conquistas de alto valor.
+  - **Restock Progressivo Anti-Abuso:** Custo de renovação dinâmico (`75G * act * 1.35^shopRestockCount`) com reset ao transferir de zona.
+  - **Venda Justa e Proporcional:** Fórmula dinâmica baseada em nível do item, afixos e raridade, incentivando a reciclagem e venda de drops indesejados.
+- [x] **Suporte a Atributos Implícitos (Base Item Implicits) e Desativação Temporária de Drops Unique:**
+  - **Remoção de Drops Unique:** Raridade Unique removida temporariamente dos drops aleatórios e de chefes/minibosses até o design detalhado de itens lendários/únicos no futuro. Distribuição de raridade ajustada para Rare (25%), Magic (45%) e Normal (30%).
+  - **Atributos Implícitos de Base:** Base item implicits extraídos e escalados por ilvl para todas as peças geradas (incluindo equipamentos normais/brancos), garantindo que todo item possua atributos perceptíveis e úteis.
+  - **Integração com RecalculateStats e Tooltip:** Atributo implícito somado diretamente aos atributos de combate e sobrevivência do personagem sem alocações em loop, e renderizado com destaque em ciano (`#38bdf8`) logo abaixo do divisor no tooltip de equipamentos.
+- [x] **[TASK-11] Implementação Completa das 32 Habilidades Ativas (Active Skills Engine):**
+  - **Autoridade Centralizada (`src/SkillDatabase.ts`):** Banco de dados abrangendo todas as 32 habilidades (8 por classe: Warrior, Mage, Hunter, Rogue) com geometrias estritas (`TargetingShape`: `line_linear`, `cone_directional`, `circle_ground`, `continuous_dot`, `continuous_self`, `pbaoe_self`, `self_buff`, `target_unit`, `summon_totem`, `summon_minion`), custos de mana float, tempos de recarga float, alcances, raios, velocidades de projéteis e regras de renderização (`renderAbovePlayer`, `isRogueClone`).
+  - **Motor Balístico e Projéteis Determinísticos (`projectilePool`):** Piscina estática com anti-alocação (zero GC spikes no loop principal), cálculo de trajetória baseada em tempo e velocidade linear, suporte a perfuração (`pierceRemaining` para Quick Shot, Split Arrow e Snipe) e detecção de impacto.
+  - **Piscina de Efeitos de Habilidades (`skillEffectPool`):** Gerenciamento de ondas de choque, fatiamentos cônicos, zonas contínuas no solo (Blizzard, Rain of Arrows), auras que acompanham o herói (Whirlwind), armadilhas e totens estacionários.
+  - **Ordem de Camadas de Renderização (Z-Index Layering):**
+    - Efeitos de chão e decals renderizados abaixo de herói e monstros.
+    - Entidades desenhadas via Y-Sorting determinístico.
+    - **Regra Crítica Respeitada:** Habilidades com a tag `renderAbovePlayer` (`Self Buff` e `Self AoE`: Iron Fortress, War Cry, Earthquake, Arcane Shield, Frost Nova, Eagle Eye, Adrenaline, Fan of Knives, Smoke Screen) são desenhadas estritamente **ACIMA** do sprite do herói como uma sobreposição límpida, com ajuste de offset vertical (-12px) e animação disparada 1 única vez para buffs.
+    - **Orientação Horizontal Sem Rotação Invertida:** Sprites como Explosive Trap, Heavy Strike e cortes não rotacionam verticalmente; o espelhamento é estritamente horizontal (`scale(-1, 1)`) respeitando o facing do jogador.
+    - **Skills Cônicas e Single Target:** Cleave, Ground Slam e Heavy Strike projetam seus cortes e impactos à frente do personagem (+42px / +38px no vetor de facing).
+    - **Chain Lightning & Magias em Área no Cursor:** Chain Lightning agora opera como círculo de solo atingindo 4 alvos aleatórios simultâneos com raios verticais direcionados para baixo. Blizzard, Flame Pillar e Meteor operam em Cursor AoE (`circle_ground`).
+    - **Rogue Shadow Clone Companion Pet:** O clone espectral atua como companheiro pet dinâmico que orbita o jogador com movimentação fluida (Idle, Walk, Attack01) e persegue/ataca monstros próximos ativamente.
+    - **Sincronização de Classes no DevTools:** Ao alternar de classe no DevTools, as habilidades equipadas nos 4 slots são imediatamente resetadas para as habilidades padrão da classe escolhida, evitando descompasso de tags e parâmetros.
+  - **Hunter Split Arrow:** Disparo balístico triplo em leque (-15°, 0°, +15°) utilizando a flecha do Quick Shot como base viajando fisicamente pelo cenário.
+  - **Spellbook & Skills Hub:**
+    - Tela dedicada do Spellbook conectada à tecla `[B]`, botão `SKILL` no Utility Hub e botão `[X]`/`[ESC]`.
+    - 8 cartas de habilidades em grid 2x4 com abas de troca rápida de classe (`WARRIOR`, `MAGE`, `HUNTER`, `ROGUE`) e 4 botões diretos de equipar em slots (`[EQUIP 1]`, `[EQUIP 2]`, `[EQUIP 3]`, `[EQUIP 4]`).
+    - Hotbar inferior de combate atualizada com os 4 slots refletindo as habilidades equipadas com seus nomes abreviados, cores de tipo de dano e overlay translúcido de recarga em segundos com precisão float.
+    - Integração plena com Auto-Combat (`Digit0`), acionando habilidades equipadas disponíveis quando em alcance ou golpe básico alternativo.
+

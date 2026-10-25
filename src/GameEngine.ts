@@ -3,6 +3,59 @@ import { ItemGenerator, type EquipmentItem } from './ItemGenerator';
 import { PassiveTree, type PassiveNode } from './PassiveTree';
 import { WorldMapEngine } from './WorldMapEngine';
 import { audio } from './AudioManager';
+import { 
+  type ActiveSkillDefinition, 
+  SKILL_DATABASE, 
+  ALL_SKILLS_BY_ID 
+} from './SkillDatabase';
+
+export type SpellbookSkill = ActiveSkillDefinition;
+export const SPELLBOOK_SKILLS: Record<string, ActiveSkillDefinition[]> = SKILL_DATABASE;
+export const ALL_SKILLS_MAP: Record<string, ActiveSkillDefinition> = ALL_SKILLS_BY_ID;
+
+export class Projectile {
+  public active: boolean = false;
+  public skillId: string = '';
+  public skillDef: ActiveSkillDefinition | null = null;
+  public x: number = 0;
+  public y: number = 0;
+  public vx: number = 0;
+  public vy: number = 0;
+  public rotation: number = 0;
+  public distanceTraveled: number = 0;
+  public maxRange: number = 400;
+  public pierceRemaining: number = 0;
+  public damage: number = 0;
+  public isCrit: boolean = false;
+  public animTimer: number = 0;
+}
+
+export class ActiveSkillEffect {
+  public active: boolean = false;
+  public skillId: string = '';
+  public skillDef: ActiveSkillDefinition | null = null;
+  public x: number = 0;
+  public y: number = 0;
+  public rotation: number = 0;
+  public animTimer: number = 0;
+  public duration: number = 0.5;
+  public maxDuration: number = 0.5;
+  public tickRate: number = 0.5;
+  public tickTimer: number = 0;
+  public radius: number = 50;
+  public damage: number = 0;
+  public isCrit: boolean = false;
+  public followPlayer: boolean = false;
+  public renderAbovePlayer: boolean = false;
+  public facingLeft: boolean = false;
+  public offsetY: number = 0;
+  public isOneShotAnim: boolean = false;
+  public isClone: boolean = false;
+  public cloneAttackTimer: number = 0;
+  public cloneFacingLeft: boolean = false;
+  public cloneState: 'Idle' | 'Walk' | 'Attack01' = 'Idle';
+  public cloneOrbitAngle: number = 0;
+}
 
 export interface Ascendancy {
   id: string;
@@ -86,9 +139,28 @@ export class GameEngine {
   public ornateSheet: HTMLImageElement | null = null;
 
   // Active Screen state
-  public activeView: 'game' | 'tree' | 'inventory' | 'ascendancy' | 'map' | 'settings' = 'game';
+  public activeView: 'game' | 'tree' | 'inventory' | 'ascendancy' | 'map' | 'settings' | 'spellbook' = 'game';
   public settingsTab: 'graphics' | 'audio' | 'devtools' = 'graphics';
   public vitalsTab: 'overview' | 'offense' | 'defense' = 'overview';
+  public spellbookTab: 'warrior' | 'mage' | 'hunter' | 'rogue' | null = null;
+
+  // Active Combat Skills (Slots 1, 2, 3, 4)
+  public playerEquippedSkills: string[] = ['heavy_strike', 'cleave', 'leap_slam', 'ground_slam'];
+  public skillCooldowns: [number, number, number, number] = [0.0, 0.0, 0.0, 0.0];
+
+  public getDefaultSkillsForClass(classId: string): string[] {
+    switch (classId.toLowerCase()) {
+      case 'mage':
+        return ['firebolt', 'frost_nova', 'chain_lightning', 'arcane_shield'];
+      case 'hunter':
+        return ['quick_shot', 'split_arrow', 'tumble', 'explosive_trap'];
+      case 'rogue':
+        return ['twin_daggers', 'poison_blade', 'shadow_step', 'fan_of_knives'];
+      case 'warrior':
+      default:
+        return ['heavy_strike', 'cleave', 'leap_slam', 'ground_slam'];
+    }
+  }
 
   // Gameplay World Camera Zoom (Only affects gameplay arena, UI stays 1:1)
   public cameraZoom: number = 5.0;
@@ -503,6 +575,8 @@ export class GameEngine {
 
   public damageNumberPool: ObjectPool<DamageNumber>;
   public monsterPool: ObjectPool<Monster>;
+  public projectilePool: ObjectPool<Projectile>;
+  public skillEffectPool: ObjectPool<ActiveSkillEffect>;
 
   private lastTime: number = 0;
   private keys: Set<string> = new Set();
@@ -522,6 +596,16 @@ export class GameEngine {
       m.deathTimer = 0;
       m.hurtTimer = 0;
       m.state = 'Idle';
+    });
+    this.projectilePool = new ObjectPool<Projectile>(128, () => new Projectile(), (p) => {
+      p.active = true;
+      p.distanceTraveled = 0;
+      p.animTimer = 0;
+    });
+    this.skillEffectPool = new ObjectPool<ActiveSkillEffect>(64, () => new ActiveSkillEffect(), (e) => {
+      e.active = true;
+      e.animTimer = 0;
+      e.tickTimer = 0;
     });
 
     // Inventory 20 slots (5x4 grid)
@@ -1055,6 +1139,7 @@ export class GameEngine {
       ['icon_bag', '/textures/icons/actions/bag.png'],
       ['icon_tree', '/textures/icons/actions/passive_tree.png'],
       ['icon_ascendancy', '/textures/icons/actions/ascendancy.png'],
+      ['icon_skills', '/textures/icons/actions/skills.png'],
       ['icon_settings', '/textures/icons/actions/settings.png'],
       ['btn_accept', '/textures/icons/actions/btn_accept.png'],
       ['btn_reject', '/textures/icons/actions/btn_reject.png'],
@@ -1080,7 +1165,40 @@ export class GameEngine {
       ['portrait_blacksmith', '/textures/npcs/portraits/blacksmith.png'],
       ['portrait_shopkeeper', '/textures/npcs/portraits/shopkeeper.png'],
       ['portrait_guardian', '/textures/npcs/portraits/guardian.png'],
-      ['portrait_captain', '/textures/npcs/portraits/captain.png']
+      ['portrait_captain', '/textures/npcs/portraits/captain.png'],
+      // 32 Active Skill Spritesheets
+      ['skill_heavy_strike', '/assets/skills/warrior/heavy_strike.png'],
+      ['skill_cleave', '/assets/skills/warrior/cleave.png'],
+      ['skill_leap_slam', '/assets/skills/warrior/leap_slam.png'],
+      ['skill_ground_slam', '/assets/skills/warrior/ground_slam.png'],
+      ['skill_war_cry', '/assets/skills/warrior/war_cry.png'],
+      ['skill_whirlwind', '/assets/skills/warrior/whirlwind.png'],
+      ['skill_iron_fortress', '/assets/skills/warrior/iron_fortress.png'],
+      ['skill_earthquake', '/assets/skills/warrior/earthquake.png'],
+      ['skill_firebolt', '/assets/skills/mage/firebolt.png'],
+      ['skill_frost_nova', '/assets/skills/mage/frost_nova.png'],
+      ['skill_blink', '/assets/skills/mage/blink.png'],
+      ['skill_chain_lightning', '/assets/skills/mage/chain_lightning.png'],
+      ['skill_arcane_shield', '/assets/skills/mage/arcane_shield.png'],
+      ['skill_blizzard', '/assets/skills/mage/blizzard.png'],
+      ['skill_flame_pillar', '/assets/skills/mage/flame_pillar.png'],
+      ['skill_meteor', '/assets/skills/mage/meteor.png'],
+      ['skill_quick_shot', '/assets/skills/hunter/quick_shot.png'],
+      ['skill_split_arrow', '/assets/skills/hunter/split_arrow.png'],
+      ['skill_tumble', '/assets/skills/hunter/tumble.png'],
+      ['skill_explosive_trap', '/assets/skills/hunter/explosive_trap.png'],
+      ['skill_rain_of_arrows', '/assets/skills/hunter/rain_of_arrows.png'],
+      ['skill_eagle_eye', '/assets/skills/hunter/eagle_eye.png'],
+      ['skill_snipe', '/assets/skills/hunter/snipe.png'],
+      ['skill_ballista', '/assets/skills/hunter/ballista.png'],
+      ['skill_twin_daggers', '/assets/skills/rogue/twin_daggers.png'],
+      ['skill_poison_blade', '/assets/skills/rogue/poison_blade.png'],
+      ['skill_shadow_step', '/assets/skills/rogue/shadow_step.png'],
+      ['skill_fan_of_knives', '/assets/skills/rogue/fan_of_knives.png'],
+      ['skill_smoke_screen', '/assets/skills/rogue/smoke_screen.png'],
+      ['skill_adrenaline', '/assets/skills/rogue/adrenaline.png'],
+      ['skill_blade_flurry', '/assets/skills/rogue/blade_flurry.png'],
+      ['skill_shadow_clone', '/assets/skills/rogue/shadow_clone.png']
     ];
 
     const promises = list.map(([key, src]) => {
@@ -1202,6 +1320,10 @@ export class GameEngine {
     window.addEventListener('keydown', (e) => {
       this.keys.add(e.code);
       if (e.code === 'Digit0') this.player.autoCombat = !this.player.autoCombat;
+      if (e.code === 'Digit1') this.castSkill(0);
+      if (e.code === 'Digit2') this.castSkill(1);
+      if (e.code === 'Digit3') this.castSkill(2);
+      if (e.code === 'Digit4') this.castSkill(3);
       if (e.code === 'KeyQ') {
         this.player.hp = Math.min(this.player.maxHp, this.player.hp + 80);
         audio.play('potion_drink', 0.85);
@@ -1209,6 +1331,10 @@ export class GameEngine {
       if (e.code === 'KeyE') {
         this.player.mana = Math.min(this.player.maxMana, this.player.mana + 50);
         audio.play('potion_drink', 0.85);
+      }
+      if (e.code === 'KeyB') {
+        this.activeView = this.activeView === 'spellbook' ? 'game' : 'spellbook';
+        audio.play('ui_click', 0.6);
       }
       if (e.code === 'KeyP') {
         this.activeView = this.activeView === 'tree' ? 'game' : 'tree';
@@ -1308,7 +1434,7 @@ export class GameEngine {
         const tabGap = 16;
         if (this.activeView === 'settings') {
           // No top navigation tabs in settings
-        } else if (this.activeView === 'inventory' || this.activeView === 'tree' || this.activeView === 'ascendancy') {
+        } else if (this.activeView === 'inventory' || this.activeView === 'tree' || this.activeView === 'ascendancy' || this.activeView === 'spellbook') {
           if (this.mouseX >= midX - 75 && this.mouseX <= midX + 75) {
             audio.play('ui_click', 0.6);
             this.activeView = 'game';
@@ -1384,16 +1510,16 @@ export class GameEngine {
         const sx = skillStartX + i * (skillSlotSize + skillSpacing);
         if (this.mouseX >= sx && this.mouseX <= sx + skillSlotSize && this.mouseY >= skillY && this.mouseY <= skillY + skillSlotSize) {
           audio.play('ui_click', 0.6);
-          // Placeholder for skill casting
+          this.castSkill(i);
           return;
         }
       }
 
-      // 3. Utility Hotbar (Bottom-Right: AUTO [0], TREE [P], ASC [K], BAG [I])
+      // 3. Utility Hotbar (Bottom-Right: AUTO [0], TREE [P], ASC [K], SKILL [B], BAG [I])
       const utilSlotSize = 40;
       const utilY = this.canvas.height - 46;
       const utilSpacing = 8;
-      const utilCount = 4;
+      const utilCount = 5;
       const utilStartX = this.canvas.width - (utilCount * utilSlotSize + (utilCount - 1) * utilSpacing) - 24;
       for (let i = 0; i < utilCount; i++) {
         const ux = utilStartX + i * (utilSlotSize + utilSpacing);
@@ -1402,7 +1528,8 @@ export class GameEngine {
           if (i === 0) this.player.autoCombat = !this.player.autoCombat;
           if (i === 1) this.activeView = this.activeView === 'tree' ? 'game' : 'tree';
           if (i === 2) this.activeView = this.activeView === 'ascendancy' ? 'game' : 'ascendancy';
-          if (i === 3) this.activeView = this.activeView === 'inventory' ? 'game' : 'inventory';
+          if (i === 3) this.activeView = this.activeView === 'spellbook' ? 'game' : 'spellbook';
+          if (i === 4) this.activeView = this.activeView === 'inventory' ? 'game' : 'inventory';
           return;
         }
       }
@@ -1435,6 +1562,10 @@ export class GameEngine {
       } else if (this.activeView === 'ascendancy') {
         if (e.button === 0) {
           this.handleAscendancyMouseDown();
+        }
+      } else if (this.activeView === 'spellbook') {
+        if (e.button === 0) {
+          this.handleSpellbookMouseDown();
         }
       } else if (this.activeView === 'inventory') {
         if (e.button === 0) {
@@ -2151,6 +2282,525 @@ export class GameEngine {
     }
   }
 
+  public castSkill(slotIndex: number): boolean {
+    if (slotIndex < 0 || slotIndex >= 4) return false;
+    if (this.player.deathTimer > 0) return false;
+    if (this.skillCooldowns[slotIndex] > 0.0) return false;
+
+    const skillId = this.playerEquippedSkills[slotIndex];
+    if (!skillId) return false;
+    const skill = ALL_SKILLS_MAP[skillId];
+    if (!skill) return false;
+
+    // Check mana cost
+    if (this.player.mana < skill.manaCost) {
+      return false;
+    }
+
+    // Deduct mana with float precision
+    this.player.mana = Math.max(0.0, this.player.mana - skill.manaCost);
+    // Set cooldown
+    this.skillCooldowns[slotIndex] = skill.cooldown;
+
+    // Cycle attack animations (Warrior: 1-3, Mage: 1-2, Hunter: 1-2, Rogue: 1-2)
+    const currentClassId = (this.characterClasses[this.selectedClassIndex]?.id || 'warrior').toLowerCase();
+    const maxAttacks = currentClassId === 'warrior' ? 3 : 2;
+    this.player.attackCombo = (this.player.attackCombo % maxAttacks) + 1;
+    this.player.state = `Attack0${this.player.attackCombo}` as 'Attack01' | 'Attack02' | 'Attack03';
+    this.player.animTimer = 0.0;
+    this.player.attackCooldown = Math.max(0.15, skill.castPoint || 0.2);
+
+    // Audio SFX Dispatch
+    if (skill.damageType === 'FIRE') {
+      audio.play('fireball', 0.9, 0.05);
+    } else if (skill.damageType === 'COLD' || skill.damageType === 'LIGHTNING') {
+      audio.play('magic_cast', 0.85, 0.05);
+    } else if (currentClassId === 'hunter') {
+      audio.play('arrow_shot', 0.85, 0.05);
+    } else {
+      audio.play('slash', 0.85, 0.05);
+    }
+
+    // Damage Calculation with Float Precision
+    const pMin = Math.max(10.0, this.player.minDamage || 25.0);
+    const pMax = Math.max(pMin, this.player.maxDamage || 45.0);
+    const rolledDmg = pMin + Math.random() * (pMax - pMin);
+    const affinityKey = skill.damageType.toLowerCase();
+    const affinity = this.bloodlines[this.selectedBloodlineIndex]?.damageAffinities[affinityKey] || 1.1;
+    const isCrit = Math.random() < ((this.player.critChance || 5.0) / 100.0);
+    const critMultiplier = isCrit ? ((this.player.critMultiplier || 150.0) / 100.0) : 1.0;
+    const skillMultiplier = (skill.multiplier || 100.0) / 100.0;
+    const rawPlayerDmg = rolledDmg * affinity * critMultiplier * skillMultiplier;
+
+    // World Target Coordinates
+    const targetX = this.screenToWorldX(this.mouseX);
+    const targetY = this.screenToWorldY(this.mouseY);
+    const angleToTarget = Math.atan2(targetY - this.player.y, targetX - this.player.x);
+
+    // Mechanics Dispatch by TargetingShape
+    switch (skill.targetShape) {
+      case 'line_linear': {
+        // Linear Ballistic Projectiles (Firebolt, Quick Shot, Snipe, Tumble)
+        if (skill.id === 'tumble') {
+          // Dash forward 160px
+          const dashDist = 160.0;
+          this.player.x = Math.max(70, Math.min(1330, this.player.x + Math.cos(angleToTarget) * dashDist));
+          this.player.y = Math.max(70, Math.min(1330, this.player.y + Math.sin(angleToTarget) * dashDist));
+          const fx = this.skillEffectPool.get();
+          fx.skillId = skill.id;
+          fx.skillDef = skill;
+          fx.x = this.player.x;
+          fx.y = this.player.y;
+          fx.rotation = angleToTarget;
+          fx.duration = 0.5;
+          fx.maxDuration = 0.5;
+          fx.radius = 40;
+          fx.renderAbovePlayer = false;
+        } else {
+          const spd = skill.projectileSpeed || 520.0;
+          const p = this.projectilePool.get();
+          p.skillId = skill.id;
+          p.skillDef = skill;
+          p.x = this.player.x;
+          p.y = this.player.y;
+          p.vx = Math.cos(angleToTarget) * spd;
+          p.vy = Math.sin(angleToTarget) * spd;
+          p.rotation = angleToTarget;
+          p.maxRange = skill.range || 420.0;
+          p.pierceRemaining = skill.pierceCount ?? (skill.id === 'snipe' ? 99 : 0);
+          p.damage = rawPlayerDmg;
+          p.isCrit = isCrit;
+        }
+        break;
+      }
+
+      case 'cone_directional': {
+        if (skill.id === 'split_arrow') {
+          // Hunter Split Arrow: 3 ballistic arrows traveling forward in fan formation (-15, 0, +15 deg)
+          const spd = skill.projectileSpeed || 500.0;
+          const fanAngles = [-0.2618, 0, 0.2618]; // -15, 0, +15 deg
+          for (const fa of fanAngles) {
+            const finalAngle = angleToTarget + fa;
+            const p = this.projectilePool.get();
+            p.skillId = 'split_arrow';
+            p.skillDef = skill;
+            p.x = this.player.x;
+            p.y = this.player.y;
+            p.vx = Math.cos(finalAngle) * spd;
+            p.vy = Math.sin(finalAngle) * spd;
+            p.rotation = finalAngle;
+            p.maxRange = skill.range || 320.0;
+            p.pierceRemaining = 1;
+            p.damage = rawPlayerDmg;
+            p.isCrit = isCrit;
+          }
+        } else {
+          // Directional Sweeping Cone Hitbox (Cleave, Ground Slam, Blade Flurry)
+          // Positioned strictly in front of the player
+          const coneRange = skill.range || 120.0;
+          const coneHalfAngle = (skill.coneAngle || Math.PI * 0.5) / 2.0;
+          const forwardOffset = 42.0;
+
+          // Spawn VFX in front of player
+          const fx = this.skillEffectPool.get();
+          fx.skillId = skill.id;
+          fx.skillDef = skill;
+          fx.x = this.player.x + (this.player.facingLeft ? -forwardOffset : forwardOffset);
+          fx.y = this.player.y;
+          fx.facingLeft = this.player.facingLeft;
+          fx.duration = 0.45;
+          fx.maxDuration = 0.45;
+          fx.radius = coneRange;
+          fx.renderAbovePlayer = false;
+
+          for (let i = 0; i < this.monsterPool.count; i++) {
+            const m = this.monsterPool.getActive(i);
+            if (m.state === 'Death' || m.hp <= 0) continue;
+            const dist = Math.hypot(m.x - this.player.x, m.y - this.player.y);
+            if (dist <= coneRange + forwardOffset) {
+              const targetAngle = Math.atan2(m.y - this.player.y, m.x - this.player.x);
+              let angleDiff = Math.abs(angleToTarget - targetAngle);
+              while (angleDiff > Math.PI) angleDiff = Math.abs(angleDiff - 2 * Math.PI);
+              if (angleDiff <= coneHalfAngle) {
+                this.applyMonsterDamage(m, rawPlayerDmg, isCrit, skill);
+              }
+            }
+          }
+        }
+        break;
+      }
+
+      case 'circle_ground': {
+        // Ground targeted impact (Leap Slam, Flame Pillar, Meteor, Blink, Blizzard, Chain Lightning)
+        if (skill.id === 'blink') {
+          // Instant Teleport
+          const maxBlinkDist = skill.range || 240.0;
+          const distToCursor = Math.hypot(targetX - this.player.x, targetY - this.player.y);
+          const travel = Math.min(distToCursor, maxBlinkDist);
+          this.player.x = Math.max(70, Math.min(1330, this.player.x + Math.cos(angleToTarget) * travel));
+          this.player.y = Math.max(70, Math.min(1330, this.player.y + Math.sin(angleToTarget) * travel));
+
+          const fx = this.skillEffectPool.get();
+          fx.skillId = skill.id;
+          fx.skillDef = skill;
+          fx.x = this.player.x;
+          fx.y = this.player.y;
+          fx.duration = 0.45;
+          fx.maxDuration = 0.45;
+          fx.radius = 50;
+          fx.renderAbovePlayer = false;
+        } else if (skill.id === 'leap_slam') {
+          // Leap Slam jumps to location
+          const maxLeapDist = skill.range || 260.0;
+          const distToCursor = Math.hypot(targetX - this.player.x, targetY - this.player.y);
+          const travel = Math.min(distToCursor, maxLeapDist);
+          this.player.x = Math.max(70, Math.min(1330, this.player.x + Math.cos(angleToTarget) * travel));
+          this.player.y = Math.max(70, Math.min(1330, this.player.y + Math.sin(angleToTarget) * travel));
+
+          const fx = this.skillEffectPool.get();
+          fx.skillId = skill.id;
+          fx.skillDef = skill;
+          fx.x = this.player.x;
+          fx.y = this.player.y;
+          fx.duration = 0.55;
+          fx.maxDuration = 0.55;
+          fx.radius = skill.radius || 90.0;
+          fx.renderAbovePlayer = false;
+
+          this.dealAreaDamage(this.player.x, this.player.y, fx.radius, rawPlayerDmg, isCrit, skill);
+        } else if (skill.id === 'chain_lightning') {
+          // Chain Lightning Ground Circle: strikes up to 4 random monsters inside cursor circle
+          const radius = skill.radius || 140.0;
+          const fx = this.skillEffectPool.get();
+          fx.skillId = skill.id;
+          fx.skillDef = skill;
+          fx.x = targetX;
+          fx.y = targetY;
+          fx.duration = 0.55;
+          fx.maxDuration = 0.55;
+          fx.radius = radius;
+          fx.damage = rawPlayerDmg;
+          fx.isCrit = isCrit;
+          fx.renderAbovePlayer = false;
+
+          // Find monsters inside the circle and hit up to 4
+          const candidates: Monster[] = [];
+          for (let i = 0; i < this.monsterPool.count; i++) {
+            const m = this.monsterPool.getActive(i);
+            if (m.state === 'Death' || m.hp <= 0) continue;
+            const dist = Math.hypot(m.x - targetX, m.y - targetY);
+            if (dist <= radius) {
+              candidates.push(m);
+            }
+          }
+
+          // Shuffle and pick up to 4
+          for (let i = candidates.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const temp = candidates[i];
+            candidates[i] = candidates[j];
+            candidates[j] = temp;
+          }
+
+          const hitCount = Math.min(4, candidates.length);
+          for (let h = 0; h < hitCount; h++) {
+            const targetMob = candidates[h];
+            this.applyMonsterDamage(targetMob, rawPlayerDmg, isCrit, skill);
+            // Spawn vertical lightning bolt effect on each struck monster
+            const subFx = this.skillEffectPool.get();
+            subFx.skillId = 'chain_lightning';
+            subFx.skillDef = skill;
+            subFx.x = targetMob.x;
+            subFx.y = targetMob.y - 10;
+            subFx.duration = 0.45;
+            subFx.maxDuration = 0.45;
+            subFx.renderAbovePlayer = false;
+          }
+        } else if (skill.id === 'blizzard') {
+          // Blizzard: Persistent ticking ice storm at cursor AoE
+          const fx = this.skillEffectPool.get();
+          fx.skillId = skill.id;
+          fx.skillDef = skill;
+          fx.x = targetX;
+          fx.y = targetY;
+          fx.duration = skill.duration || 4.0;
+          fx.maxDuration = fx.duration;
+          fx.tickRate = skill.tickRate || 0.5;
+          fx.tickTimer = 0.0;
+          fx.radius = skill.radius || 160.0;
+          fx.damage = rawPlayerDmg * 0.35;
+          fx.isCrit = isCrit;
+          fx.renderAbovePlayer = false;
+        } else {
+          // Cursor AoE Ground impacts (Meteor, Flame Pillar)
+          const fx = this.skillEffectPool.get();
+          fx.skillId = skill.id;
+          fx.skillDef = skill;
+          fx.x = targetX;
+          fx.y = targetY;
+          fx.duration = skill.duration || 0.75;
+          fx.maxDuration = fx.duration;
+          fx.radius = skill.radius || 110.0;
+          fx.damage = rawPlayerDmg;
+          fx.isCrit = isCrit;
+          fx.renderAbovePlayer = false;
+
+          this.dealAreaDamage(targetX, targetY, fx.radius, rawPlayerDmg, isCrit, skill);
+        }
+        break;
+      }
+
+      case 'continuous_dot': {
+        // Persistent ticking ground area hazard (Rain of Arrows)
+        const fx = this.skillEffectPool.get();
+        fx.skillId = skill.id;
+        fx.skillDef = skill;
+        fx.x = targetX;
+        fx.y = targetY;
+        fx.duration = skill.duration || 4.0;
+        fx.maxDuration = fx.duration;
+        fx.tickRate = skill.tickRate || 0.5;
+        fx.tickTimer = 0.0;
+        fx.radius = skill.radius || 130.0;
+        fx.damage = rawPlayerDmg * 0.35; // Per-tick damage
+        fx.isCrit = isCrit;
+        fx.renderAbovePlayer = false;
+        break;
+      }
+
+      case 'continuous_self': {
+        // Persistent moving aura centered on player (Whirlwind)
+        const fx = this.skillEffectPool.get();
+        fx.skillId = skill.id;
+        fx.skillDef = skill;
+        fx.x = this.player.x;
+        fx.y = this.player.y;
+        fx.duration = skill.duration || 3.0;
+        fx.maxDuration = fx.duration;
+        fx.tickRate = skill.tickRate || 0.4;
+        fx.tickTimer = 0.0;
+        fx.radius = skill.radius || 100.0;
+        fx.damage = rawPlayerDmg * 0.4;
+        fx.isCrit = isCrit;
+        fx.followPlayer = true;
+        fx.renderAbovePlayer = true;
+        fx.offsetY = -12.0; // Shift upward towards player torso
+        break;
+      }
+
+      case 'pbaoe_self': {
+        // Point-blank area of effect radiating from hero (War Cry, Earthquake, Frost Nova, Fan of Knives, Smoke Screen)
+        const fx = this.skillEffectPool.get();
+        fx.skillId = skill.id;
+        fx.skillDef = skill;
+        fx.x = this.player.x;
+        fx.y = this.player.y;
+        fx.duration = 0.55;
+        fx.maxDuration = 0.55;
+        fx.radius = skill.radius || 120.0;
+        fx.damage = rawPlayerDmg;
+        fx.isCrit = isCrit;
+        fx.followPlayer = true;
+        fx.renderAbovePlayer = true; // CRITICAL: strictly rendered ABOVE the player
+        if (skill.id === 'earthquake' || skill.id === 'war_cry') {
+          fx.offsetY = -12.0;
+        }
+
+        this.dealAreaDamage(this.player.x, this.player.y, fx.radius, rawPlayerDmg, isCrit, skill);
+        break;
+      }
+
+      case 'self_buff': {
+        // Self enhancement aura (Iron Fortress, Arcane Shield, Eagle Eye, Adrenaline)
+        // Animates ONCE on the player while buff remains active
+        const fx = this.skillEffectPool.get();
+        fx.skillId = skill.id;
+        fx.skillDef = skill;
+        fx.x = this.player.x;
+        fx.y = this.player.y;
+        const totalFrames = skill.frameCount || 6;
+        const fps = skill.fps || 12;
+        const animDuration = totalFrames / fps; // Plays exactly 1 time
+        fx.duration = animDuration;
+        fx.maxDuration = animDuration;
+        fx.isOneShotAnim = true;
+        fx.radius = 45;
+        fx.followPlayer = true;
+        fx.renderAbovePlayer = true; // CRITICAL: strictly rendered ABOVE the player
+        if (skill.id === 'iron_fortress') {
+          fx.offsetY = -12.0;
+        }
+
+        if (skill.id === 'adrenaline') {
+          this.player.mana = Math.min(this.player.maxMana, this.player.mana + 30.0);
+        }
+        break;
+      }
+
+      case 'target_unit': {
+        // Single target attacks (Heavy Strike, Twin Daggers, Poison Blade, Shadow Step)
+        // Always animated in FRONT of the player towards facing direction
+        let bestTarget: Monster | null = null;
+        let bestDist = skill.range || 90.0;
+        for (let i = 0; i < this.monsterPool.count; i++) {
+          const m = this.monsterPool.getActive(i);
+          if (m.state === 'Death' || m.hp <= 0) continue;
+          const d = Math.hypot(m.x - this.player.x, m.y - this.player.y);
+          if (d <= bestDist) {
+            bestDist = d;
+            bestTarget = m;
+          }
+        }
+
+        if (skill.id === 'shadow_step' && bestTarget) {
+          const behindAngle = Math.atan2(bestTarget.y - this.player.y, bestTarget.x - this.player.x);
+          this.player.x = bestTarget.x + Math.cos(behindAngle) * 35.0;
+          this.player.y = bestTarget.y + Math.sin(behindAngle) * 35.0;
+        }
+
+        const forwardOffset = 38.0;
+        const hitX = this.player.x + (this.player.facingLeft ? -forwardOffset : forwardOffset);
+        const hitY = this.player.y;
+
+        const fx = this.skillEffectPool.get();
+        fx.skillId = skill.id;
+        fx.skillDef = skill;
+        fx.x = hitX;
+        fx.y = hitY;
+        fx.facingLeft = this.player.facingLeft;
+        fx.duration = 0.45;
+        fx.maxDuration = 0.45;
+        fx.radius = skill.radius || 45.0;
+        fx.renderAbovePlayer = false;
+
+        if (bestTarget) {
+          this.applyMonsterDamage(bestTarget, rawPlayerDmg, isCrit, skill);
+        } else {
+          // Check if any monster was in front of strike
+          for (let i = 0; i < this.monsterPool.count; i++) {
+            const m = this.monsterPool.getActive(i);
+            if (m.state === 'Death' || m.hp <= 0) continue;
+            if (Math.hypot(m.x - hitX, m.y - hitY) <= 45.0) {
+              this.applyMonsterDamage(m, rawPlayerDmg, isCrit, skill);
+              break;
+            }
+          }
+        }
+        break;
+      }
+
+      case 'summon_totem': {
+        // Stationary ground totem/trap (Ballista, Explosive Trap)
+        const fx = this.skillEffectPool.get();
+        fx.skillId = skill.id;
+        fx.skillDef = skill;
+        fx.x = targetX;
+        fx.y = targetY;
+        fx.duration = skill.duration || 10.0;
+        fx.maxDuration = fx.duration;
+        fx.tickRate = skill.tickRate || 1.0;
+        fx.tickTimer = 0.0;
+        fx.radius = skill.radius || 60.0;
+        fx.damage = rawPlayerDmg;
+        fx.isCrit = isCrit;
+        fx.renderAbovePlayer = false;
+        break;
+      }
+
+      case 'summon_minion': {
+        // Shadow Clone (Instantiates Rogue minion companion orbiting and fighting alongside player)
+        const fx = this.skillEffectPool.get();
+        fx.skillId = skill.id;
+        fx.skillDef = skill;
+        fx.x = this.player.x + 35.0;
+        fx.y = this.player.y + 10.0;
+        fx.duration = skill.duration || 10.0;
+        fx.maxDuration = fx.duration;
+        fx.isClone = true;
+        fx.cloneState = 'Idle';
+        fx.cloneOrbitAngle = Math.random() * Math.PI * 2;
+        fx.cloneAttackTimer = 0.0;
+        fx.radius = 45.0;
+        fx.damage = rawPlayerDmg * 0.75;
+        fx.isCrit = isCrit;
+        fx.renderAbovePlayer = false;
+        break;
+      }
+    }
+
+    return true;
+  }
+
+  private dealAreaDamage(x: number, y: number, radius: number, rawDamage: number, isCrit: boolean, skill: ActiveSkillDefinition) {
+    for (let i = 0; i < this.monsterPool.count; i++) {
+      const m = this.monsterPool.getActive(i);
+      if (m.state === 'Death' || m.hp <= 0) continue;
+      const dist = Math.hypot(m.x - x, m.y - y);
+      if (dist <= radius) {
+        this.applyMonsterDamage(m, rawDamage, isCrit, skill);
+      }
+    }
+  }
+
+  private applyMonsterDamage(m: Monster, rawDamage: number, isCrit: boolean, skill: ActiveSkillDefinition) {
+    const finalDmg = Math.max(1, Math.round(rawDamage * (1.0 + (Math.random() * 0.2 - 0.1))));
+    m.hp -= finalDmg;
+    m.hitFlash = 0.18;
+
+    const dn = this.damageNumberPool.get();
+    dn.x = m.x;
+    dn.y = m.y - 25;
+    dn.amount = finalDmg;
+    dn.color = isCrit ? '#ffd60a' : (skill ? skill.typeColor : '#ffffff');
+
+    if (isCrit) {
+      audio.play('crit_hit', 1.0, 0.05);
+    } else {
+      audio.play('hit', 0.75, 0.1);
+    }
+
+    if (m.hp <= 0) {
+      m.hp = 0;
+      m.state = 'Death';
+      m.deathTimer = 0.55;
+      m.animTimer = 0;
+
+      audio.play('monster_death', 0.8, 0.05);
+      audio.play('coin', 0.7, 0.08);
+
+      this.player.gold += m.isMiniBoss ? 250 : 45;
+      const xpGained = m.isBoss ? 450 : (m.isMiniBoss ? 180 : 35);
+      this.addExperience(xpGained);
+
+      const emptySlot = this.inventory.slice(0, 20).findIndex(slot => slot === null);
+      if (emptySlot !== -1 && (m.isMiniBoss || Math.random() < 0.4)) {
+        const dropRarity = m.isBoss ? 'Unique' : (m.isMiniBoss ? 'Rare' : undefined);
+        this.inventory[emptySlot] = ItemGenerator.generateDrop(this.player.worldTier, dropRarity);
+
+        if (dropRarity === 'Unique') audio.play('item_unique', 1.0);
+        else if (dropRarity === 'Rare') audio.play('item_rare', 0.9);
+      }
+
+      if (m.isMiniBoss) {
+        audio.play('area_clear', 1.0);
+        this.isZoneCleared = true;
+        this.worldMap.markZoneCleared(this.currentZone.id);
+        this.victoryBannerTimer = 5.0;
+      } else {
+        this.zoneKillCount++;
+        if (!this.miniBossSpawned && this.zoneKillCount >= this.zoneKillsRequired) {
+          this.spawnMiniBoss(false);
+        }
+      }
+    } else {
+      if (!m.state.startsWith('Attack')) {
+        m.state = 'Hurt';
+        m.hurtTimer = 0.22;
+        m.animTimer = 0;
+      }
+    }
+  }
+
   private loop(currentTime: number) {
     const dt = Math.min(0.1, (currentTime - this.lastTime) / 1000.0);
     this.lastTime = currentTime;
@@ -2172,6 +2822,13 @@ export class GameEngine {
   }
 
   private update(dt: number) {
+    // Decrement active skill cooldowns (float precision)
+    for (let i = 0; i < 4; i++) {
+      if (this.skillCooldowns[i] > 0.0) {
+        this.skillCooldowns[i] = Math.max(0.0, this.skillCooldowns[i] - dt);
+      }
+    }
+
     if (this.player.deathTimer > 0) {
       this.player.deathTimer -= dt;
       this.player.animTimer += dt * 6;
@@ -2263,7 +2920,7 @@ export class GameEngine {
       this.moveIndicatorTimer -= dt;
     }
 
-    // 2. Auto-Attack mode (Idle attack: automatically strikes nearest monster in range)
+    // 2. Auto-Combat: Fire available active skills or trigger basic strike
     if (this.player.autoCombat) {
       let nearestDist = 9999;
       let nearestM: Monster | null = null;
@@ -2276,8 +2933,18 @@ export class GameEngine {
 
       if (nearestM) {
         targetX = nearestM.x;
-        // Trigger auto attack when monster is in melee range without forcing character movement
-        if (nearestDist <= 90) {
+        let skillFired = false;
+        for (let s = 0; s < 4; s++) {
+          if (this.skillCooldowns[s] <= 0.0) {
+            const skillDef = ALL_SKILLS_MAP[this.playerEquippedSkills[s]];
+            if (skillDef && this.player.mana >= skillDef.manaCost) {
+              this.castSkill(s);
+              skillFired = true;
+              break;
+            }
+          }
+        }
+        if (!skillFired && nearestDist <= 90) {
           this.triggerAttack();
         }
       }
@@ -2417,6 +3084,129 @@ export class GameEngine {
       dn.lifeTime += dt;
       dn.y -= dt * 45;
       if (dn.lifeTime >= 0.8) this.damageNumberPool.release(i);
+    }
+
+    // -------------------------------------------------------------
+    // 3. PROJECTILE TICK ENGINE (Deterministic ballistic motion & collision)
+    // -------------------------------------------------------------
+    for (let i = this.projectilePool.count - 1; i >= 0; i--) {
+      const p = this.projectilePool.getActive(i);
+      const stepX = p.vx * dt;
+      const stepY = p.vy * dt;
+      p.x += stepX;
+      p.y += stepY;
+      p.distanceTraveled += Math.hypot(stepX, stepY);
+      p.animTimer += dt * (p.skillDef?.fps || 12);
+
+      // Check collision with living monsters
+      let hasHit = false;
+      for (let mIdx = 0; mIdx < this.monsterPool.count; mIdx++) {
+        const m = this.monsterPool.getActive(mIdx);
+        if (m.state === 'Death' || m.hp <= 0) continue;
+        const dist = Math.hypot(m.x - p.x, m.y - p.y);
+        if (dist <= 30.0 * (m.scale || 1.0)) {
+          this.applyMonsterDamage(m, p.damage, p.isCrit, p.skillDef!);
+          hasHit = true;
+          if (p.pierceRemaining > 0) {
+            p.pierceRemaining--;
+          } else {
+            break;
+          }
+        }
+      }
+
+      if ((hasHit && p.pierceRemaining <= 0) || p.distanceTraveled >= p.maxRange || p.x < 0 || p.x > 1400 || p.y < 0 || p.y > 1400) {
+        this.projectilePool.release(i);
+      }
+    }
+
+    // -------------------------------------------------------------
+    // 4. ACTIVE SKILL EFFECT TICK ENGINE (Auras, ground DoTs, totems, clone)
+    // -------------------------------------------------------------
+    for (let i = this.skillEffectPool.count - 1; i >= 0; i--) {
+      const fx = this.skillEffectPool.getActive(i);
+      fx.duration -= dt;
+      fx.animTimer += dt * (fx.skillDef?.fps || 12);
+
+      if (fx.followPlayer) {
+        fx.x = this.player.x;
+        fx.y = this.player.y;
+      }
+
+      // Continuous ticking damage (DoT ground, Whirlwind, Totem)
+      if (fx.tickRate > 0) {
+        fx.tickTimer += dt;
+        if (fx.tickTimer >= fx.tickRate) {
+          fx.tickTimer = 0.0;
+          this.dealAreaDamage(fx.x, fx.y, fx.radius, fx.damage, fx.isCrit, fx.skillDef!);
+        }
+      }
+
+      // Rogue Shadow Clone Autonomous Companion Pet AI (Walks around player, attacks nearby monsters)
+      if (fx.isClone) {
+        fx.cloneAttackTimer += dt;
+        fx.cloneOrbitAngle += dt * 0.8; // Slowly orbits around player
+        
+        // Find closest monster
+        let nearestMonster: Monster | null = null;
+        let nearestDist = 220.0;
+        for (let mIdx = 0; mIdx < this.monsterPool.count; mIdx++) {
+          const m = this.monsterPool.getActive(mIdx);
+          if (m.state === 'Death' || m.hp <= 0) continue;
+          const dist = Math.hypot(m.x - fx.x, m.y - fx.y);
+          if (dist <= nearestDist) {
+            nearestDist = dist;
+            nearestMonster = m;
+          }
+        }
+
+        if (nearestMonster) {
+          // Combat Mode: move towards monster and attack
+          const mdx = nearestMonster.x - fx.x;
+          const mdy = nearestMonster.y - fx.y;
+          const mDist = Math.hypot(mdx, mdy);
+          fx.cloneFacingLeft = mdx < 0;
+
+          if (mDist > 48.0) {
+            fx.cloneState = 'Walk';
+            fx.x += (mdx / mDist) * 135.0 * dt;
+            fx.y += (mdy / mDist) * 135.0 * dt;
+          } else {
+            // In melee range: strike monster
+            if (fx.cloneAttackTimer >= 0.60) {
+              fx.cloneAttackTimer = 0.0;
+              fx.cloneState = 'Attack01';
+              fx.animTimer = 0.0;
+              this.applyMonsterDamage(nearestMonster, fx.damage, fx.isCrit, fx.skillDef!);
+              audio.play('slash', 0.65, 0.08);
+            } else if (fx.animTimer >= 5.0) {
+              fx.cloneState = 'Idle';
+            }
+          }
+        } else {
+          // Orbit Follow Mode: companion follows player in smooth circle
+          const targetOrbitX = this.player.x + Math.cos(fx.cloneOrbitAngle) * 55.0;
+          const targetOrbitY = this.player.y + Math.sin(fx.cloneOrbitAngle) * 35.0;
+          const odx = targetOrbitX - fx.x;
+          const ody = targetOrbitY - fx.y;
+          const oDist = Math.hypot(odx, ody);
+
+          if (oDist > 12.0) {
+            fx.cloneState = 'Walk';
+            fx.cloneFacingLeft = odx < 0;
+            const followSpeed = Math.min(260.0, Math.max(90.0, oDist * 3.5));
+            fx.x += (odx / oDist) * followSpeed * dt;
+            fx.y += (ody / oDist) * followSpeed * dt;
+          } else {
+            fx.cloneState = 'Idle';
+            fx.cloneFacingLeft = this.player.facingLeft;
+          }
+        }
+      }
+
+      if (fx.duration <= 0) {
+        this.skillEffectPool.release(i);
+      }
     }
 
     // Victory Banner Timer
@@ -2606,6 +3396,13 @@ export class GameEngine {
 
     if (this.activeView === 'settings') {
       this.drawSettingsScreen();
+      this.drawHUD();
+      if (this.isLoadingScreen) this.drawLoadingScreen();
+      return;
+    }
+
+    if (this.activeView === 'spellbook') {
+      this.drawSpellbookScreen();
       this.drawHUD();
       if (this.isLoadingScreen) this.drawLoadingScreen();
       return;
@@ -2831,6 +3628,93 @@ export class GameEngine {
       }
     }
 
+    // 4b. Draw Skill Effects (Ground AoEs & Below Player Decals)
+    for (let i = 0; i < this.skillEffectPool.count; i++) {
+      const fx = this.skillEffectPool.getActive(i);
+      if (fx.renderAbovePlayer || fx.isClone) continue; // Drawn later
+      const texKey = `skill_${fx.skillId}`;
+      const tex = this.textures.get(texKey);
+      if (tex) {
+        const frameSize = tex.height; // Exactly 64px
+        const totalFrames = Math.max(1, Math.floor(tex.width / frameSize));
+        const currentFrame = fx.isOneShotAnim 
+          ? Math.min(totalFrames - 1, Math.floor(fx.animTimer))
+          : Math.floor(fx.animTimer) % totalFrames;
+        const drawSize = frameSize;
+        this.ctx.save();
+        this.ctx.translate(fx.x, fx.y + (fx.offsetY || 0));
+        if (fx.facingLeft) {
+          this.ctx.scale(-1, 1); // Flip horizontally ONLY for left/right
+        }
+        this.ctx.drawImage(tex, currentFrame * frameSize, 0, frameSize, frameSize, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+        this.ctx.restore();
+      }
+    }
+
+    // 4c. Draw Rogue Shadow Clone Companion Pet (Humanoid companion utilizing rogue animations)
+    for (let i = 0; i < this.skillEffectPool.count; i++) {
+      const fx = this.skillEffectPool.getActive(i);
+      if (!fx.isClone) continue;
+      const stateKey = fx.cloneState === 'Attack01' ? 'rogue_attack01' : (fx.cloneState === 'Walk' ? 'rogue_walk' : 'rogue_idle');
+      const cloneTex = this.textures.get(stateKey) || this.textures.get('rogue_idle') || this.textures.get('rogue_attack01');
+      if (cloneTex) {
+        const frameSize = cloneTex.height;
+        const totalFrames = Math.max(1, Math.floor(cloneTex.width / frameSize));
+        const currentFrame = fx.cloneState === 'Attack01' 
+          ? Math.min(totalFrames - 1, Math.floor(fx.animTimer)) 
+          : Math.floor(fx.animTimer) % totalFrames;
+        this.ctx.save();
+        this.ctx.translate(fx.x, fx.y);
+        if (fx.cloneFacingLeft) this.ctx.scale(-1, 1);
+        this.ctx.globalAlpha = 0.85;
+        this.ctx.drawImage(cloneTex, currentFrame * frameSize, 0, frameSize, frameSize, -40, -48, 80, 80);
+        this.ctx.restore();
+      }
+    }
+
+    // 4d. Draw Self Buffs & Self AoEs strictly ABOVE the Player
+    for (let i = 0; i < this.skillEffectPool.count; i++) {
+      const fx = this.skillEffectPool.getActive(i);
+      if (!fx.renderAbovePlayer) continue; // Strictly overlay above player
+      const texKey = `skill_${fx.skillId}`;
+      const tex = this.textures.get(texKey);
+      if (tex) {
+        const frameSize = tex.height; // Exactly 64px
+        const totalFrames = Math.max(1, Math.floor(tex.width / frameSize));
+        const currentFrame = fx.isOneShotAnim 
+          ? Math.min(totalFrames - 1, Math.floor(fx.animTimer))
+          : Math.floor(fx.animTimer) % totalFrames;
+        const drawSize = frameSize;
+        this.ctx.save();
+        this.ctx.translate(fx.x, fx.y + (fx.offsetY || 0));
+        if (fx.facingLeft) {
+          this.ctx.scale(-1, 1); // Flip horizontally ONLY
+        }
+        this.ctx.drawImage(tex, currentFrame * frameSize, 0, frameSize, frameSize, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+        this.ctx.restore();
+      }
+    }
+
+    // 4e. Draw Ballistic & Linear Projectiles (Firebolt, Quick Shot, Split Arrow, Snipe)
+    for (let i = 0; i < this.projectilePool.count; i++) {
+      const p = this.projectilePool.getActive(i);
+      // Split arrow reuses quick_shot arrow sprite
+      const lookupSkillId = p.skillId === 'split_arrow' ? 'quick_shot' : p.skillId;
+      const texKey = `skill_${lookupSkillId}`;
+      const tex = this.textures.get(texKey);
+      if (tex) {
+        const frameSize = tex.height; // Exactly 64px
+        const totalFrames = Math.max(1, Math.floor(tex.width / frameSize));
+        const currentFrame = Math.floor(p.animTimer) % totalFrames;
+        const pSize = frameSize;
+        this.ctx.save();
+        this.ctx.translate(p.x, p.y);
+        this.ctx.rotate(p.rotation);
+        this.ctx.drawImage(tex, currentFrame * frameSize, 0, frameSize, frameSize, -pSize / 2, -pSize / 2, pSize, pSize);
+        this.ctx.restore();
+      }
+    }
+
     // 5. Damage Numbers & Visual Callouts
     for (let i = 0; i < this.damageNumberPool.count; i++) {
       const dn = this.damageNumberPool.getActive(i);
@@ -2846,8 +3730,6 @@ export class GameEngine {
         this.ctx.fillText(`${dn.amount}`, dn.x - 12, dn.y);
       }
     }
-
-
 
     // Restore context so UI, HUD, and Modals are rendered 1:1 on screen without any distortion
     this.ctx.restore();
@@ -3154,10 +4036,28 @@ export class GameEngine {
       this.ctx.font = this.getFont(7);
       this.ctx.fillText(`${i + 1}`, sx + 5, skillY + 11);
 
-      // Placeholder dot / indicator
-      this.ctx.fillStyle = '#475569';
-      this.ctx.font = this.getFont(6);
-      this.ctx.fillText('SKILL', sx + 6, skillY + 26);
+      // Skill definition from playerEquippedSkills
+      const skillId = this.playerEquippedSkills[i];
+      const activeSkill = skillId ? ALL_SKILLS_MAP[skillId] : null;
+      this.ctx.fillStyle = isHover ? '#fef08a' : (activeSkill ? activeSkill.typeColor : '#94a3b8');
+      this.ctx.font = this.getFont(5.5);
+      const skillLabel = activeSkill ? activeSkill.shortName : 'SKILL';
+      this.ctx.fillText(skillLabel, sx + 5, skillY + 26);
+
+      // Cooldown overlay & timer
+      const cd = this.skillCooldowns[i];
+      if (cd > 0.0 && activeSkill && activeSkill.cooldown > 0.0) {
+        const cdRatio = Math.min(1.0, cd / activeSkill.cooldown);
+        this.ctx.fillStyle = 'rgba(0, 0, 0, 0.68)';
+        const overlayH = Math.floor((skillSize - 10) * cdRatio);
+        this.ctx.fillRect(sx + 5, skillY + 5 + (skillSize - 10 - overlayH), skillSize - 10, overlayH);
+
+        this.ctx.fillStyle = '#ffffff';
+        this.ctx.font = this.getFont(6);
+        this.ctx.textAlign = 'center';
+        this.ctx.fillText(cd.toFixed(1) + 's', sx + skillSize / 2, skillY + 36);
+        this.ctx.textAlign = 'left';
+      }
     }
 
     // C. Passive Skill Slots (1-slot spacing gap, then 2 passive skill sockets identical to skill slots)
@@ -3191,13 +4091,14 @@ export class GameEngine {
     const utilSize = 40;
     const utilY = this.canvas.height - 46;
     const utilSpacing = 8;
-    const utilCount = 4;
+    const utilCount = 5;
     const utilStartX = this.canvas.width - (utilCount * utilSize + (utilCount - 1) * utilSpacing) - 24;
 
     const utilitySlots = [
       { key: '0', icon: 'icon_auto', label: 'AUTO', active: this.player.autoCombat },
       { key: 'P', icon: 'icon_tree', label: 'TREE', active: this.activeView === 'tree' },
       { key: 'K', icon: 'icon_ascendancy', label: 'ASC', active: this.activeView === 'ascendancy' },
+      { key: 'B', icon: 'icon_skills', label: 'SKILL', active: this.activeView === 'spellbook' },
       { key: 'I', icon: 'icon_bag', label: 'BAG', active: this.activeView === 'inventory' }
     ];
 
@@ -4318,6 +5219,9 @@ export class GameEngine {
         if (x >= rightColX && x <= rightColX + classBtnW && y >= by && y <= by + classBtnH) {
           audio.play('ui_click', 0.6);
           this.selectedClassIndex = c;
+          const newClassId = this.characterClasses[c].id;
+          this.playerEquippedSkills = this.getDefaultSkillsForClass(newClassId);
+          this.skillCooldowns = [0.0, 0.0, 0.0, 0.0];
           this.recalculateStats();
           return true;
         }
@@ -4576,6 +5480,248 @@ export class GameEngine {
     }
 
     this.ctx.textAlign = 'left';
+  }
+
+  // -------------------------------------------------------------
+  // SPELLBOOK & ACTIVE SKILLS DEDICATED SCREEN
+  // -------------------------------------------------------------
+  private drawSpellbookScreen() {
+    // 0. Dark void backdrop
+    this.ctx.fillStyle = '#07080c';
+    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+    const curHeroClass = (this.characterClasses[this.selectedClassIndex]?.id || 'warrior').toLowerCase();
+    const activeTab = this.spellbookTab ?? (curHeroClass as 'warrior' | 'mage' | 'hunter' | 'rogue');
+
+    // 1. TOP HEADER BANNER (Full width under top navigation bar)
+    const headerX = 20;
+    const headerY = 68;
+    const headerW = this.canvas.width - 40;
+    const headerH = 68;
+
+    this.draw9Slice('mainPanel9-Slice', headerX, headerY, headerW, headerH);
+
+    this.ctx.fillStyle = '#f87171';
+    this.ctx.font = this.getFont(12.0);
+    this.ctx.fillText('SPELLBOOK & ACTIVE SKILLS', 40, 98);
+
+    this.ctx.fillStyle = '#94a3b8';
+    this.ctx.font = this.getFont(8.0);
+    this.ctx.fillText(
+      `HERO ARCHETYPE: ${curHeroClass.toUpperCase()}   4 COMBAT SLOTS [1, 2, 3, 4]   CLICK ANY SLOT BUTTON TO EQUIP   [B] OR [ESC] TO CLOSE`,
+      40,
+      120
+    );
+
+    // Class Filter Tabs centered inside the header banner
+    const classTabs: ('warrior' | 'mage' | 'hunter' | 'rogue')[] = ['warrior', 'mage', 'hunter', 'rogue'];
+    const tabBtnW = 110;
+    const tabBtnH = 36;
+    const tabGap = 10;
+    const tabsStartX = this.canvas.width - 60 - 40 - (4 * tabBtnW + 3 * tabGap);
+    const tabsY = 84;
+
+    for (let c = 0; c < classTabs.length; c++) {
+      const tabKey = classTabs[c];
+      const tx = tabsStartX + c * (tabBtnW + tabGap);
+      const isHover = this.mouseX >= tx && this.mouseX <= tx + tabBtnW && this.mouseY >= tabsY && this.mouseY <= tabsY + tabBtnH;
+      const isSelected = activeTab === tabKey;
+
+      const slice = isSelected ? 'buttonPressed9-Slice' : (isHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice');
+      this.draw9Slice(slice, tx, tabsY, tabBtnW, tabBtnH);
+
+      this.ctx.fillStyle = isSelected ? '#fef08a' : (isHover ? '#ffffff' : '#cbd5e1');
+      this.ctx.font = this.getFont(8);
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText(tabKey.toUpperCase(), tx + tabBtnW / 2, tabsY + 23);
+      this.ctx.textAlign = 'left';
+    }
+
+    // Close Button [X] in header
+    const closeX = this.canvas.width - 60;
+    const closeY = 85;
+    const closeW = 34;
+    const closeH = 34;
+    const isCloseHover = this.mouseX >= closeX && this.mouseX <= closeX + closeW && this.mouseY >= closeY && this.mouseY <= closeY + closeH;
+    this.draw9Slice(isCloseHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', closeX, closeY, closeW, closeH);
+    this.ctx.fillStyle = isCloseHover ? '#f87171' : '#ffffff';
+    this.ctx.font = this.getFont(10);
+    this.ctx.textAlign = 'center';
+    this.ctx.fillText('X', closeX + closeW / 2, closeY + 23);
+    this.ctx.textAlign = 'left';
+
+    // 2. 8 ACTIVE SKILL CARDS (2 ROWS X 4 COLUMNS)
+    const skillsList = SPELLBOOK_SKILLS[activeTab] || SPELLBOOK_SKILLS['warrior'];
+    const colCount = 4;
+    const colW = Math.floor((this.canvas.width - 40 - (colCount - 1) * 16) / colCount);
+    const startX = 20;
+    const startY = 148;
+    const rowGap = 16;
+    const cardH = Math.floor((this.canvas.height - startY - 24 - rowGap) / 2);
+    const btnGap = 8;
+    const btnW = Math.floor((colW - 32 - 3 * btnGap) / 4);
+    const btnH = 34;
+
+    for (let i = 0; i < skillsList.length; i++) {
+      const skill = skillsList[i];
+      const row = Math.floor(i / 4);
+      const col = i % 4;
+      const colX = startX + col * (colW + 16);
+      const cardY = startY + row * (cardH + rowGap);
+
+      // Card frame
+      this.draw9Slice('mainPanel9-Slice', colX, cardY, colW, cardH);
+
+      // Damage Type Pill (Top Left)
+      const pillW = 104;
+      const pillH = 26;
+      const pillX = colX + 16;
+      const pillY = cardY + 14;
+      this.draw9Slice('panelFrame9-Slice', pillX, pillY, pillW, pillH);
+      this.ctx.fillStyle = skill.typeColor;
+      this.ctx.font = this.getFont(7.5);
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText(skill.damageType, pillX + pillW / 2, pillY + 17);
+      this.ctx.textAlign = 'left';
+
+      // Resource Pill (Top Right)
+      const resW = 160;
+      const resH = 26;
+      const resX = colX + colW - 16 - resW;
+      const resY = cardY + 14;
+      this.draw9Slice('panelFrame9-Slice', resX, resY, resW, resH);
+      this.ctx.fillStyle = '#38bdf8';
+      this.ctx.font = this.getFont(7.5);
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText(`${skill.manaCost} MP • CD ${skill.cooldown.toFixed(1)}s`, resX + resW / 2, resY + 17);
+      this.ctx.textAlign = 'left';
+
+      // Skill Name
+      this.ctx.fillStyle = '#ffffff';
+      this.ctx.font = this.getFont(11);
+      this.ctx.fillText(skill.name, colX + 16, cardY + 64);
+
+      // Subtitle
+      this.ctx.fillStyle = '#94a3b8';
+      this.ctx.font = this.getFont(7);
+      this.ctx.fillText(`TARGET: ${skill.targetShape.toUpperCase()}`, colX + 16, cardY + 82);
+
+      // Divider
+      this.drawOrnateSprite('dividerMiddle', colX + 16, cardY + 92, colW - 32, 8);
+
+      // Status Effect & Ratio Box
+      const boxX = colX + 16;
+      const boxY = cardY + 104;
+      const boxW = colW - 32;
+      const boxH = 50;
+      this.draw9Slice('buttonNormal9-Slice', boxX, boxY, boxW, boxH);
+
+      this.ctx.fillStyle = '#f472b6';
+      this.ctx.font = this.getFont(7.5);
+      this.ctx.fillText(`STATUS: ${skill.statusEffect}`, boxX + 12, boxY + 20);
+
+      this.ctx.fillStyle = '#fef08a';
+      this.ctx.font = this.getFont(7.5);
+      this.ctx.fillText(`RATIO: ${skill.multiplier.toFixed(1)}% BASE DAMAGE`, boxX + 12, boxY + 38);
+
+      // Description lines
+      this.ctx.fillStyle = '#cbd5e1';
+      this.ctx.font = this.getFont(7.5);
+      for (let l = 0; l < Math.min(3, skill.descLines.length); l++) {
+        this.ctx.fillText(skill.descLines[l], colX + 16, cardY + 180 + l * 18);
+      }
+
+      // Flavor / Lore line
+      if (skill.flavorLines.length > 0) {
+        this.ctx.fillStyle = '#64748b';
+        this.ctx.font = this.getFont(7);
+        this.ctx.fillText(skill.flavorLines[0], colX + 16, cardY + 252);
+      }
+
+      // Divider above slot buttons
+      this.drawOrnateSprite('dividerMiddle', colX + 16, cardY + cardH - 60, colW - 32, 8);
+
+      // 4 Direct Equip to Slot Buttons [SLOT 1] [SLOT 2] [SLOT 3] [SLOT 4]
+      const btnY = cardY + cardH - 46;
+      for (let s = 0; s < 4; s++) {
+        const bx = colX + 16 + s * (btnW + btnGap);
+        const isEquippedInSlot = this.playerEquippedSkills[s] === skill.id;
+        const isHover = this.mouseX >= bx && this.mouseX <= bx + btnW && this.mouseY >= btnY && this.mouseY <= btnY + btnH;
+
+        const slice = isEquippedInSlot ? 'buttonPressed9-Slice' : (isHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice');
+        this.draw9Slice(slice, bx, btnY, btnW, btnH);
+
+        this.ctx.textAlign = 'center';
+        this.ctx.font = this.getFont(7.5);
+        this.ctx.fillStyle = isEquippedInSlot ? '#4ade80' : (isHover ? '#ffffff' : '#cbd5e1');
+        const label = isEquippedInSlot ? `[S${s + 1} ACTIVE]` : `[EQUIP ${s + 1}]`;
+        this.ctx.fillText(label, bx + btnW / 2, btnY + 22);
+        this.ctx.textAlign = 'left';
+      }
+    }
+  }
+
+  private handleSpellbookMouseDown() {
+    // 1. Close Button [X]
+    const closeX = this.canvas.width - 60;
+    const closeY = 85;
+    const closeW = 34;
+    const closeH = 34;
+    if (this.mouseX >= closeX && this.mouseX <= closeX + closeW && this.mouseY >= closeY && this.mouseY <= closeY + closeH) {
+      audio.play('ui_click', 0.6);
+      this.activeView = 'game';
+      return;
+    }
+
+    // 2. Class Filter Tabs
+    const classTabs: ('warrior' | 'mage' | 'hunter' | 'rogue')[] = ['warrior', 'mage', 'hunter', 'rogue'];
+    const tabBtnW = 110;
+    const tabBtnH = 36;
+    const tabGap = 10;
+    const tabsStartX = this.canvas.width - 60 - 40 - (4 * tabBtnW + 3 * tabGap);
+    const tabsY = 84;
+
+    for (let c = 0; c < classTabs.length; c++) {
+      const tx = tabsStartX + c * (tabBtnW + tabGap);
+      if (this.mouseX >= tx && this.mouseX <= tx + tabBtnW && this.mouseY >= tabsY && this.mouseY <= tabsY + tabBtnH) {
+        audio.play('ui_click', 0.6);
+        this.spellbookTab = classTabs[c];
+        return;
+      }
+    }
+
+    // 3. Equip to Slot Buttons [SLOT 1] [SLOT 2] [SLOT 3] [SLOT 4]
+    const curHeroClass = (this.characterClasses[this.selectedClassIndex]?.id || 'warrior').toLowerCase();
+    const activeTab = this.spellbookTab ?? (curHeroClass as 'warrior' | 'mage' | 'hunter' | 'rogue');
+    const skillsList = SPELLBOOK_SKILLS[activeTab] || SPELLBOOK_SKILLS['warrior'];
+    const colCount = 4;
+    const colW = Math.floor((this.canvas.width - 40 - (colCount - 1) * 16) / colCount);
+    const startX = 20;
+    const startY = 148;
+    const rowGap = 16;
+    const cardH = Math.floor((this.canvas.height - startY - 24 - rowGap) / 2);
+    const btnGap = 8;
+    const btnW = Math.floor((colW - 32 - 3 * btnGap) / 4);
+    const btnH = 34;
+
+    for (let i = 0; i < skillsList.length; i++) {
+      const skill = skillsList[i];
+      const row = Math.floor(i / 4);
+      const col = i % 4;
+      const colX = startX + col * (colW + 16);
+      const cardY = startY + row * (cardH + rowGap);
+      const btnY = cardY + cardH - 46;
+
+      for (let s = 0; s < 4; s++) {
+        const bx = colX + 16 + s * (btnW + btnGap);
+        if (this.mouseX >= bx && this.mouseX <= bx + btnW && this.mouseY >= btnY && this.mouseY <= btnY + btnH) {
+          audio.play('ui_click', 0.6);
+          this.playerEquippedSkills[s] = skill.id;
+          this.skillCooldowns[s] = 0.0;
+          return;
+        }
+      }
+    }
   }
 }
 
