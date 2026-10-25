@@ -4106,18 +4106,6 @@ export class GameEngine {
           || this.textures.get('hero_idle');
 
         if (heroTex) {
-          // Chill aura ring under hero feet when affected by Frostbind
-          if (this.playerChillTimer > 0) {
-            this.ctx.save();
-            this.ctx.beginPath();
-            this.ctx.ellipse(this.player.x, this.player.y + 14, 22, 9, 0, 0, Math.PI * 2);
-            this.ctx.fillStyle = 'rgba(56, 189, 248, 0.28)';
-            this.ctx.fill();
-            this.ctx.strokeStyle = '#38bdf8';
-            this.ctx.lineWidth = 1.2;
-            this.ctx.stroke();
-            this.ctx.restore();
-          }
 
           const heroFrameSize = heroTex.height;
           const totalFrames = Math.max(1, Math.floor(heroTex.width / heroFrameSize));
@@ -4211,41 +4199,6 @@ export class GameEngine {
           this.ctx.restore();
         }
 
-        // Aura ring under feet for Champions, Elites, Mini-Bosses and Bosses
-        if (m.state !== 'Death') {
-          this.ctx.save();
-          this.ctx.beginPath();
-          if (m.tier === 'champion') {
-            this.ctx.ellipse(m.x, m.y + 14 * scale, 22 * scale, 10 * scale, 0, 0, Math.PI * 2);
-            this.ctx.fillStyle = 'rgba(59, 130, 246, 0.22)';
-            this.ctx.fill();
-            this.ctx.strokeStyle = '#60a5fa';
-            this.ctx.lineWidth = 1.2;
-            this.ctx.stroke();
-          } else if (m.tier === 'elite') {
-            this.ctx.ellipse(m.x, m.y + 16 * scale, 28 * scale, 12 * scale, 0, 0, Math.PI * 2);
-            this.ctx.fillStyle = 'rgba(234, 179, 8, 0.28)';
-            this.ctx.fill();
-            this.ctx.strokeStyle = '#facc15';
-            this.ctx.lineWidth = 1.5;
-            this.ctx.stroke();
-          } else if (m.tier === 'miniboss') {
-            this.ctx.ellipse(m.x, m.y + 20 * scale, 38 * scale, 16 * scale, 0, 0, Math.PI * 2);
-            this.ctx.fillStyle = 'rgba(168, 85, 247, 0.28)';
-            this.ctx.fill();
-            this.ctx.strokeStyle = '#c084fc';
-            this.ctx.lineWidth = 1.8;
-            this.ctx.stroke();
-          } else if (m.tier === 'boss') {
-            this.ctx.ellipse(m.x, m.y + 24 * scale, 48 * scale, 20 * scale, 0, 0, Math.PI * 2);
-            this.ctx.fillStyle = 'rgba(220, 38, 38, 0.35)';
-            this.ctx.fill();
-            this.ctx.strokeStyle = '#f87171';
-            this.ctx.lineWidth = 2.0;
-            this.ctx.stroke();
-          }
-          this.ctx.restore();
-        }
 
         const key = `${m.animPrefix}_${m.state.toLowerCase()}`;
         const tex = this.textures.get(key) || this.textures.get(`${m.animPrefix}_idle`);
@@ -4333,9 +4286,9 @@ export class GameEngine {
               if (skullKey) {
                 const skullTex = this.textures.get(skullKey);
                 if (skullTex && skullTex.complete && skullTex.naturalWidth > 0) {
-                  const skullSize = (m.tier === 'boss' || m.tier === 'miniboss') ? 14 : 12;
-                  const skullX = m.x - barW / 2;
-                  const skullY = m.isBoss ? (barY + barH + 6) : (barY + barH + 2);
+                  const skullSize = (m.tier === 'boss' || m.tier === 'miniboss') ? 7.0 : 6.0;
+                  const skullX = m.x - barW / 2.0;
+                  const skullY = m.isBoss ? (barY + barH + 3.0) : (barY + barH + 1.5);
                   this.ctx.drawImage(skullTex, skullX, skullY, skullSize, skullSize);
                 }
               }
@@ -4712,21 +4665,14 @@ export class GameEngine {
         if (timer > 0) {
           const curX = debBaseX + debuffIndex * (debSize + debSpacing);
           
-          // Socket Background Frame
-          this.ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-          this.ctx.fillRect(curX, debY, debSize, debSize);
-          this.ctx.strokeStyle = def.color;
-          this.ctx.lineWidth = 1.5;
-          this.ctx.strokeRect(curX, debY, debSize, debSize);
-
-          // Debuff Icon
+          // Debuff Icon (Raw sprite, no frame)
           const debTex = this.textures.get(def.tex);
           if (debTex && debTex.complete && debTex.naturalWidth > 0) {
-            this.ctx.drawImage(debTex, curX + 2.0, debY + 2.0, debSize - 4.0, debSize - 4.0);
+            this.ctx.drawImage(debTex, curX, debY, debSize, debSize);
           } else {
-            this.ctx.fillStyle = def.color;
+            this.ctx.fillStyle = '#64748b';
             this.ctx.beginPath();
-            this.ctx.arc(curX + debSize / 2.0, debY + debSize / 2.0, 6.0, 0, Math.PI * 2);
+            this.ctx.arc(curX + debSize / 2.0, debY + debSize / 2.0, 8.0, 0, Math.PI * 2);
             this.ctx.fill();
           }
 
@@ -4747,11 +4693,7 @@ export class GameEngine {
             const tipH = 46.0;
             const tipX = Math.min(curX, this.canvas.width - tipW - 10.0);
             const tipY = debY + debSize + 6.0;
-            this.ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
-            this.ctx.fillRect(tipX, tipY, tipW, tipH);
-            this.ctx.strokeStyle = def.color;
-            this.ctx.lineWidth = 1.0;
-            this.ctx.strokeRect(tipX, tipY, tipW, tipH);
+            this.draw9Slice('mainPanel9-Slice', tipX, tipY, tipW, tipH);
 
             this.ctx.fillStyle = def.color;
             this.ctx.font = 'bold 11px monospace';
