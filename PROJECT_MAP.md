@@ -7,6 +7,7 @@
     ├── ObjectPool.ts              # Object pooling for damage numbers and monsters
     ├── PassiveTree.ts             # Passive tree logic and constellation engine
     ├── SkillDatabase.ts           # Authoritative database and definitions for all 32 Active Skills
+    ├── CloudSaveManager.ts        # Supabase PostgreSQL persistence and resilient LocalStorage fallback
     └── AudioManager.ts            # Sound synthesis and Web Audio engine
 
 ---
@@ -26,7 +27,7 @@
 ### B. Controles e Movimentacao do Jogador (`GameEngine.ts`)
 * **Movimentacao Hibrida (Teclado ou Mouse):**
   - **Teclado:** `W`, `A`, `S`, `D` ou Setas do teclado para movimentacao direta.
-  - **Mouse (Click-to-Move / Hold-to-Walk com Isolamento de Chao):** Clique com botao esquerdo estritamente no chao da arena define o ponto de destino (ponto amarelo `rgba(250, 204, 21)` com fade suave). Cliques originados em mapas mundi, barras de topo, painel de vitals ou botoes de UI nunca ativam movimento nem vazam para a arena (`isGroundClickStarted`). Clicar sobre um monstro prioriza o ataque.
+  - **Mouse (Click-to-Move / Hold-to-Walk com Isolamento Estrito de Chao):** Clique com botao esquerdo estritamente no chao da arena quando em jogo ativo (`activeView === 'game'`) define o ponto de destino (ponto amarelo `rgba(250, 204, 21)` com fade suave). Cliques dentro ou sobre quaisquer janelas e sobreposicoes de interface (`Map`, `Tree`, `Ascendancy`, `Spellbook`, `Inventory`, `Settings`, painel de vitais ou barras de topo) possuem isolamento estrito via interceptacao e retornos antecipados (`return;`), impedindo que o evento de clique vaze para a arena de combate, dispare ataques acidentais (`triggerAttack`) ou defina posicoes de caminhada indesejadas (`targetMovePos` e `isGroundClickStarted`). Clicar sobre um monstro com a tela de jogo ativa prioriza o ataque.
 * **Combat & Survival Hub (Canto Inferior Esquerdo):**
   - **Fileira Superior (Pocoes de Sobrevivencia):**
     - `Q`: Consome **Pocao de Vida** (`LIFE / HP`).
@@ -986,8 +987,13 @@
       - Ao alternar de classe no painel de DevTools, as habilidades equipadas nos 4 slots da hotbar são automaticamente resetadas para as habilidades iniciais padrão da classe selecionada (`getDefaultSkillsForClass`), impedindo incompatibilidades de tags e dados residuais entre diferentes arquétipos.
     - **Fast Travel por Ato no DevTools (Resolução de Carregamento Assíncrono):**
       - Ao clicar em qualquer cidade de Ato (Oakhaven, Port of Shadows, Iron Bastion), o motor detecta a transição de Ato, invoca `worldMap.setAct(act)` carregando imediatamente a lista correta de waypoints e auto-desbloqueia a cidade alvo, executando o teleporte e transição de tela sem travamentos ou falhas de busca.
-    - **Arquitetura de Spritesheets 4 Direções (Norte, Sul, Leste, Oeste):**
-      - Definida a solução técnica ideal de criar spritesheets dedicadas para o eixo vertical (Norte e Sul), mantendo a spritesheet atual para o eixo horizontal (Leste e Oeste com flip), garantindo arte nativa desenhada à mão sem deformações ou rotações artificiais.
+    - **Persistência em Nuvem com Supabase e Fallback Local (`CloudSaveManager.ts`):**
+      - Integração com PostgreSQL Serverless no Supabase via Vercel Storage na região de São Paulo (`gru1`).
+      - Tabela relacional `player_saves` com políticas RLS ativas para leitura e escrita por `user_id`.
+      - Snapshot serializado em coluna `save_data jsonb` contendo nível, XP, ouro, classe, sangue, ascendências, materiais, habilidades, nós da árvore de passivas, inventário de 20 slots, equipamentos e waypoints.
+      - State locks assíncronos (`isSaving`, `isLoading`) impedindo sobrecarga no loop de renderização a 60fps.
+      - Disparo automático de salvamento em 3 momentos: transição entre zonas (`applyZoneTransfer`), ciclo periódico de 3 minutos e fechamento da aba do navegador (`beforeunload`).
+      - Fallback automático e transparente em `LocalStorage` para garantir persistência offline e redundância total de dados.
 
 
 

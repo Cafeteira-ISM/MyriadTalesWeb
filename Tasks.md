@@ -598,4 +598,12 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
     - 8 cartas de habilidades em grid 2x4 com abas de troca rápida de classe (`WARRIOR`, `MAGE`, `HUNTER`, `ROGUE`) e 4 botões diretos de equipar em slots (`[EQUIP 1]`, `[EQUIP 2]`, `[EQUIP 3]`, `[EQUIP 4]`).
     - Hotbar inferior de combate atualizada com os 4 slots refletindo as habilidades equipadas com seus nomes abreviados, cores de tipo de dano e overlay translúcido de recarga em segundos com precisão float.
     - Integração plena com Auto-Combat (`Digit0`), acionando habilidades equipadas disponíveis quando em alcance ou golpe básico alternativo.
+- [x] **Isolamento de Cliques de Mouse nas Telas e Menus de UI (Click-Leak Quarantine):**
+  - Corrigido vazamento de eventos de `mousedown` através de janelas e sobreposições (`activeView === 'map'`, `'tree'`, `'ascendancy'`, `'spellbook'`, `'inventory'`, `'settings'`).
+  - Bloqueio estrito no ouvinte de eventos do canvas com retornos imediatos (`return;`), garantindo que interações, cliques em áreas vazias ou arraste de itens dentro de modais nunca acionem disparos de ataques (`triggerAttack`) ou movimentação do personagem na arena de jogo (`targetMovePos` e `isGroundClickStarted`).
+- [x] **[TASK-12] Persistência em Nuvem com Supabase e Fallback Local (`CloudSaveManager`):**
+  - Banco de dados PostgreSQL serverless provisionado no Supabase via Vercel Storage (região São Paulo `gru1`).
+  - Tabela `player_saves` criada com proteção RLS (Row Level Security) e coluna `save_data jsonb` contendo snapshot completo: nível, XP, ouro, classe, sangue, ascendências, materiais da forja, habilidades equipadas, nós alocados da árvore de passivas, equipamentos vestidos, satchel de 20 slots e waypoints desbloqueados.
+  - Sincronização inteligente com state locks assíncronos (`isSaving`, `isLoading`), auto-save na troca de zonas (`applyZoneTransfer`), auto-save periódico a cada 3 minutos e salvamento emergencial no encerramento de aba (`beforeunload`).
+  - Fallback transparente e resiliente em `LocalStorage` para funcionamento offline e sem interrupções.
 

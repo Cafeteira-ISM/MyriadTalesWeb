@@ -8,6 +8,7 @@ import {
   SKILL_DATABASE, 
   ALL_SKILLS_BY_ID 
 } from './SkillDatabase';
+import { CloudSaveManager, type PlayerSaveData } from './CloudSaveManager';
 
 export type SpellbookSkill = ActiveSkillDefinition;
 export const SPELLBOOK_SKILLS: Record<string, ActiveSkillDefinition[]> = SKILL_DATABASE;
@@ -710,6 +711,8 @@ export class GameEngine {
   };
   public projectilePool: ObjectPool<Projectile>;
   public skillEffectPool: ObjectPool<ActiveSkillEffect>;
+  public autoSaveTimer: number = 0.0;
+  public readonly autoSaveInterval: number = 180.0; // Auto-save to cloud every 3 minutes
 
   private lastTime: number = 0;
   private keys: Set<string> = new Set();
@@ -772,14 +775,117 @@ export class GameEngine {
     await this.loadOrnateUI();
     await audio.preloadAudio();
 
-    // Start with empty equipment and satchel (drops obtained via gameplay)
+    // Load saved game from cloud or local storage
+    const userId = CloudSaveManager.getOrCreateUserId();
+    const savedState = await CloudSaveManager.loadFromCloud(userId);
+    if (savedState) {
+      this.importSaveData(savedState);
+    } else {
+      // Start in peaceful town Oakhaven Town (Act 1)
+      this.travelToZone('act1_stage1');
+    }
 
-    // Start in peaceful town Oakhaven Town (Act 1)
-    this.travelToZone('act1_stage1');
+    // Auto-save on page close or tab hide
+    window.addEventListener('beforeunload', () => {
+      this.saveGame();
+    });
 
     this.recalculateStats();
     this.lastTime = performance.now();
     requestAnimationFrame(this.loop.bind(this));
+  }
+
+  public exportSaveData(): PlayerSaveData {
+    const allocatedNodes: string[] = [];
+    for (const nodeId of this.passiveTree.allocatedNodes) {
+      allocatedNodes.push(String(nodeId));
+    }
+
+    const unlockedWaypoints: string[] = [];
+    for (const [wpId, wp] of this.worldMap.waypoints.entries()) {
+      if (wp.status === 'unlocked' || wp.status === 'cleared') {
+        unlockedWaypoints.push(wpId);
+      }
+    }
+
+    return {
+      userId: CloudSaveManager.getOrCreateUserId(),
+      level: this.player.level,
+      currentXp: this.player.currentXp,
+      nextLevelXp: this.player.nextLevelXp,
+      gold: this.player.gold,
+      selectedClassIndex: this.selectedClassIndex,
+      selectedBloodlineIndex: this.selectedBloodlineIndex,
+      selectedAscendancyIds: [...this.selectedAscendancyIds],
+      materials: { ...this.player.materials },
+      playerMaterials: { ...this.playerMaterials },
+      playerEquippedSkills: [...this.playerEquippedSkills],
+      allocatedPassiveNodes: allocatedNodes,
+      passivePointsAvailable: this.passiveTree.availablePoints,
+      equipment: JSON.parse(JSON.stringify(this.equipment)),
+      inventory: JSON.parse(JSON.stringify(this.inventory)),
+      unlockedWaypoints,
+      currentZoneId: this.currentZone?.id || 'act1_stage1',
+      savedAt: Date.now()
+    };
+  }
+
+  public importSaveData(save: PlayerSaveData): void {
+    if (!save) return;
+
+    if (typeof save.level === 'number') this.player.level = save.level;
+    if (typeof save.currentXp === 'number') this.player.currentXp = save.currentXp;
+    if (typeof save.nextLevelXp === 'number') this.player.nextLevelXp = save.nextLevelXp;
+    if (typeof save.gold === 'number') this.player.gold = save.gold;
+    if (typeof save.selectedClassIndex === 'number') this.selectedClassIndex = save.selectedClassIndex;
+    if (typeof save.selectedBloodlineIndex === 'number') this.selectedBloodlineIndex = save.selectedBloodlineIndex;
+    if (Array.isArray(save.selectedAscendancyIds)) this.selectedAscendancyIds = [...save.selectedAscendancyIds];
+    if (save.materials) this.player.materials = { ...this.player.materials, ...save.materials };
+    if (save.playerMaterials) this.playerMaterials = { ...this.playerMaterials, ...save.playerMaterials };
+    if (Array.isArray(save.playerEquippedSkills) && save.playerEquippedSkills.length === 4) {
+      this.playerEquippedSkills = [...save.playerEquippedSkills];
+    }
+
+    if (Array.isArray(save.allocatedPassiveNodes)) {
+      this.passiveTree.allocatedNodes.clear();
+      for (const n of save.allocatedPassiveNodes) {
+        const numId = Number(n);
+        if (!isNaN(numId)) {
+          this.passiveTree.allocatedNodes.add(numId);
+          const node = this.passiveTree.nodes.get(numId);
+          if (node) node.allocated = true;
+        }
+      }
+    }
+    if (typeof save.passivePointsAvailable === 'number') {
+      this.passiveTree.availablePoints = save.passivePointsAvailable;
+    }
+
+    if (save.equipment) {
+      this.equipment = { ...this.equipment, ...save.equipment };
+    }
+    if (Array.isArray(save.inventory)) {
+      for (let i = 0; i < 20; i++) {
+        this.inventory[i] = save.inventory[i] || null;
+      }
+    }
+
+    if (Array.isArray(save.unlockedWaypoints)) {
+      for (const wpId of save.unlockedWaypoints) {
+        const wp = this.worldMap.waypoints.get(wpId);
+        if (wp && wp.status === 'locked') {
+          wp.status = 'unlocked';
+        }
+      }
+    }
+
+    const startZone = save.currentZoneId || 'act1_stage1';
+    this.travelToZone(startZone, true);
+  }
+
+  public saveGame(): void {
+    const data = this.exportSaveData();
+    CloudSaveManager.saveToCloud(data).catch(() => {});
   }
 
   public resetCharacter() {
@@ -915,6 +1021,9 @@ export class GameEngine {
     } else {
       this.setupTownNPCs();
     }
+
+    // Auto-save game state on zone transfer
+    this.saveGame();
   }
 
   private setupTownNPCs() {
@@ -1773,18 +1882,24 @@ export class GameEngine {
             this.recalculateStats();
           }
         }
+        return;
       } else if (this.activeView === 'ascendancy') {
         if (e.button === 0) {
           this.handleAscendancyMouseDown();
         }
+        return;
       } else if (this.activeView === 'spellbook') {
         if (e.button === 0) {
           this.handleSpellbookMouseDown();
         }
+        return;
       } else if (this.activeView === 'inventory') {
         if (e.button === 0) {
           this.handleInventoryMouseDown();
         }
+        return;
+      } else if (this.activeView === 'map' || this.activeView === 'settings') {
+        return;
       } else if (this.activeView === 'game') {
         if (e.button === 0) {
           // Check click on active NPC speech balloon and action button (Fixed screen space at bottom-center)
@@ -3316,6 +3431,13 @@ export class GameEngine {
     if (this.forgeStatusTimer > 0) {
       this.forgeStatusTimer -= dt;
       if (this.forgeStatusTimer <= 0) this.forgeStatusMessage = '';
+    }
+
+    // Periodic auto-save to cloud
+    this.autoSaveTimer += dt;
+    if (this.autoSaveTimer >= this.autoSaveInterval) {
+      this.autoSaveTimer = 0.0;
+      this.saveGame();
     }
 
     // Decrement active skill cooldowns (float precision)
