@@ -1036,38 +1036,6 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
         '"A flashing silver hurricane carving',
         'plate and leather into ribbons."'
       ]
-    },
-    {
-      id: 'shadow_clone',
-      name: 'SHADOW CLONE',
-      shortName: 'CLON',
-      className: 'rogue',
-      damageType: 'CHAOS',
-      typeColor: '#c084fc',
-      targetShape: 'summon_minion', // Mobile minion duplicating rogue avatar
-      manaCost: 50.0,
-      cooldown: 25.00,
-      castPoint: 0.20,
-      multiplier: 70.0,
-      range: 120.0,
-      radius: 140.0,
-      duration: 7.00,
-      tickRate: 0.80,
-      isRogueClone: true, // Special flag: instantiates Rogue clone minion!
-      statusEffect: 'SHADOW DUPLICATE (7.0S)',
-      renderAbovePlayer: false,
-      spriteSheetPath: '/assets/skills/rogue/shadow_clone.png',
-      frameCount: 6,
-      fps: 12,
-      descLines: [
-        'Conjures a dark spectral rogue duplicate that',
-        'mimics attacks alongside the rogue,',
-        'doubling active strike output for 7.00s.'
-      ],
-      flavorLines: [
-        '"Step from the mirror into the dark,',
-        'striking from two places at once."'
-      ]
     }
   ]
 };

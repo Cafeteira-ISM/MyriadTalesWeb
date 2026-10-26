@@ -71,7 +71,23 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
     - Integração do spritesheet oficial desenhado pelo criador: `public/textures/ui/star_favorite.png` (16x32px, contendo 2 frames de 16x16px: repouso e hover/ativo).
     - Renderização da estrela com tamanho dobrado (16x16px) no canto inferior esquerdo do slot do item (em equipamentos e na grade da mochila), com alternância de frame sob hover do cursor e fallback suave.
     - Exibição do distintivo `[FAVORITED]` no tooltip do item ao passar o mouse.
-    - O estado de favorito é persistido automaticamente na nuvem (`saveGame()`).
+- [x] **Revisão Geral e Polimento de Sistemas (v0.1.020 ALPHA):**
+  - **AutoCombat:** Removido completamente do jogo (estado `player.autoCombat`, textura `icon_auto`, keybinding `Digit0`, botão `AUTO` do utility hub inferior e loop automático de disparo de habilidades/ataques). A barra de utilidades agora conta com 4 slots compactos: `TREE (P)`, `PATH (K)`, `SKILL (B)` e `BAG (I)`.
+  - **Tipos Elementais (Cosmic):** Atualizado o painel de atributos do personagem (`Character Sheet`), alterando `INC CHAOS` para **`INC COSMIC`** na seção Offense e `CHAOS RESIST` para **`COSMIC RESIST`** na seção Defense, bem como os efeitos textuais de debuffs (`COSMIC DAMAGE OVER TIME`).
+  - **Path & Fragmentos Divinos:**
+    - Identidade renomeada de `Ascendancy` para **`Path`** na barra de utilidades, cabeçalho da tela de especializações (`PATH OF DESTINY`), visão geral de atributos e dicas de carregamento.
+    - Implementado o sistema de progressão por **Fragmentos Divinos** (`fragmentsUnlocked: 0 a 3`) sincronizados na nuvem:
+      - 1º Fragmento: liberado ao derrotar o chefe do Ato 1 (`act1_stage8`) e avançar para o Ato 2 pela primeira vez (desbloqueia o 1º Path).
+      - 2º Fragmento: liberado ao derrotar o chefe do Ato 2 (`act2_stage8`) e avançar para o Ato 3 pela primeira vez (desbloqueia o 2º Path).
+      - 3º Fragmento: liberado ao derrotar o chefe do Ato 3 (`act3_stage8`) e avançar de WorldTier 1 para WorldTier 2 pela primeira vez (desbloqueia a escolha de 1 skill de outra classe).
+    - Trava dinâmica de seleção: com 0 fragmentos, os cards exibem status `LOCKED (ACT 1)` com bloqueio de seleção; com 1 fragmento, permite 1 Path ativo; com 2 ou mais fragmentos, permite 2 Paths ativos simultaneamente.
+  - **Blacksmith Forge:**
+    - **Estimated Material Recovery:** Implementado sistema de cache de rendimento de reciclagem (`cachedSalvageYield`), recalculado unicamente quando o item do slot muda (`item.uid`), eliminando o recalculo infinito e números oscilantes a cada frame na render loop.
+    - **Retorno Automático de Itens ao Trocar de Aba:** Ao alternar entre as abas `REFINE`, `SALVAGE` e `TAINT`, qualquer equipamento colocado nos slots é automaticamente devolvido à mochila (`clearForgeItems()`), prevenindo perda ou retenção indevida de itens.
+  - **Spellbook & Habilidades:**
+    - **Shadow Clone:** Habilidade e minion removidos integralmente do motor e banco de habilidades (`SkillDatabase.ts`), removendo loops de IA e instâncias órfãs.
+    - **Ballista:** Limpeza de pooling no ciclo de vida de efeitos e posicionamento estático ancorado no solo onde o jogador clica, sem seguir o herói.
+    - **Whirlwind:** Corrigida a interrupção precoce da animação do sprite do guerreiro, mantendo o `attackCooldown` sincronizado com a duração total da habilidade contínua (2.0s), permitindo movimentação com animação fluida de corte contínuo.
 - [x] **Clamping de Câmera e Bloqueio de Área Escura:** Câmera agora trava nos limites das bordas da arena (`1400x1400`), impedindo a visualização do espaço preto/vazio fora do mapa, com projeção de mouse recalculada (`cameraX`, `cameraY`) e `minCameraZoom` calibrado para 1.38.
 
 ---

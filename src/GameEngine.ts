@@ -123,7 +123,7 @@ export interface DebuffDefinition {
 export const DEBUFF_DEFINITIONS: readonly DebuffDefinition[] = [
   { key: 'chill', tex: 'tex_debuff_chill', name: 'FROSTBIND (CHILL)', effect: '-35.0% MOVEMENT SPEED', color: '#38bdf8' },
   { key: 'bleed', tex: 'tex_debuff_bleed', name: 'DEEP BLEED', effect: 'PHYSICAL DAMAGE OVER TIME', color: '#f87171' },
-  { key: 'poison', tex: 'tex_debuff_poison', name: 'VILE POISON', effect: 'CHAOS DAMAGE OVER TIME', color: '#4ade80' },
+  { key: 'poison', tex: 'tex_debuff_poison', name: 'VILE POISON', effect: 'COSMIC DAMAGE OVER TIME', color: '#4ade80' },
   { key: 'burn', tex: 'tex_debuff_burn', name: 'IGNITE (BURN)', effect: 'FIRE DAMAGE OVER TIME', color: '#fb923c' },
   { key: 'shock', tex: 'tex_debuff_shock', name: 'SHOCK', effect: '+20.0% DAMAGE TAKEN', color: '#facc15' },
   { key: 'stun', tex: 'tex_debuff_stun', name: 'STUNNED', effect: 'CANNOT MOVE OR ACT', color: '#e2e8f0' },
@@ -383,7 +383,7 @@ export class GameEngine {
     { title: 'COMBATE TATICO', text: 'Inimigos de elite e mini-chefes possuem auras de dano elemental elevadas. Mantenha distancia!' },
     { title: 'POCOES ALQUIMICAS', text: 'Use as pocoes de vida e mana na hotbar para sobreviver a ondas intensas de inimigos.' },
     { title: 'ARVORE DE PASSIVAS', text: 'Gaste pontos de talento nas constelacoes estelares para desbloquear Keystones lendarias.' },
-    { title: 'ASCENDANCIA DIVINA', text: 'Ao atingir o nivel necessario, escolha sua especializacao de Ascendancia para obter poderes supremos.' },
+    { title: 'CAMINHO DO DESTINO', text: 'Derrote os chefes de cada Ato para conquistar Fragmentos Divinos e despertar especializacoes de Path.' },
     { title: 'ZONAS SEGURAS', text: 'Cidades sao areas pacificas onde ferreiros e mercadores oferecem suprimentos vitais.' },
     { title: 'BLOQUEIO DE ITENS', text: 'Favorite itens preciosos em seu inventario para evitar vendas ou destruicao acidental.' }
   ];
@@ -567,7 +567,8 @@ export class GameEngine {
   ];
 
   public selectedClassIndex: number = 0; // Default: Warrior (Defined at character creation)
-  public selectedAscendancyIds: string[] = []; // Starts with 0 active ascendancies (Select up to 2 via Ascendancy screen)
+  public selectedAscendancyIds: string[] = []; // Starts with 0 active paths (Select up to 2 via Path screen)
+  public fragmentsUnlocked: number = 0; // 0 to 3 fragments (unlocked via Act / WorldTier progression)
 
   // Subsystems
   public passiveTree: PassiveTree = new PassiveTree();
@@ -650,7 +651,6 @@ export class GameEngine {
     currentXp: 0,
     nextLevelXp: 100,
     worldTier: 1,
-    autoCombat: false,
     // Dynamic Combat & Defense stats (recalculated in real-time)
     minDamage: 25,
     maxDamage: 40,
@@ -722,6 +722,8 @@ export class GameEngine {
   public forgeTab: 'refine' | 'salvage' | 'taint' = 'refine';
   public forgeRefineItem: EquipmentItem | null = null;
   public forgeSalvageItem: EquipmentItem | null = null;
+  public cachedSalvageYield: any = null;
+  public cachedSalvageItemId: string | null = null;
   public forgeTaintTargetItem: EquipmentItem | null = null;
   public forgeTaintSacrificeItem: EquipmentItem | null = null;
   public forgeStatusMessage: string = '';
@@ -786,6 +788,13 @@ export class GameEngine {
       e.active = true;
       e.animTimer = 0;
       e.tickTimer = 0;
+      e.followPlayer = false;
+      e.renderAbovePlayer = false;
+      e.facingLeft = false;
+      e.offsetY = 0;
+      e.isOneShotAnim = false;
+      e.isClone = false;
+      e.rotation = 0;
     });
 
     // Inventory 20 slots (5x4 grid)
@@ -856,6 +865,8 @@ export class GameEngine {
       selectedClassIndex: this.selectedClassIndex,
       selectedBloodlineIndex: this.selectedBloodlineIndex,
       selectedAscendancyIds: [...this.selectedAscendancyIds],
+      fragmentsUnlocked: this.fragmentsUnlocked,
+      worldTier: this.player.worldTier,
       materials: { ...this.player.materials },
       playerMaterials: { ...this.playerMaterials },
       playerEquippedSkills: [...this.playerEquippedSkills],
@@ -879,6 +890,8 @@ export class GameEngine {
     if (typeof save.selectedClassIndex === 'number') this.selectedClassIndex = save.selectedClassIndex;
     if (typeof save.selectedBloodlineIndex === 'number') this.selectedBloodlineIndex = save.selectedBloodlineIndex;
     if (Array.isArray(save.selectedAscendancyIds)) this.selectedAscendancyIds = [...save.selectedAscendancyIds];
+    if (typeof save.fragmentsUnlocked === 'number') this.fragmentsUnlocked = save.fragmentsUnlocked;
+    if (typeof save.worldTier === 'number') this.player.worldTier = save.worldTier;
     if (save.materials) this.player.materials = { ...this.player.materials, ...save.materials };
     if (save.playerMaterials) this.playerMaterials = { ...this.playerMaterials, ...save.playerMaterials };
     if (Array.isArray(save.playerEquippedSkills) && save.playerEquippedSkills.length === 4) {
@@ -1531,7 +1544,6 @@ export class GameEngine {
       ['env_floor', '/textures/environment/floor.png'],
       ['env_wall', '/textures/environment/wall.png'],
       // Action icons
-      ['icon_auto', '/textures/icons/actions/auto_combat.png'],
       ['icon_bag', '/textures/icons/actions/bag.png'],
       ['icon_tree', '/textures/icons/actions/passive_tree.png'],
       ['icon_ascendancy', '/textures/icons/actions/ascendancy.png'],
@@ -1596,7 +1608,6 @@ export class GameEngine {
       ['skill_smoke_screen', '/assets/skills/rogue/smoke_screen.png'],
       ['skill_adrenaline', '/assets/skills/rogue/adrenaline.png'],
       ['skill_blade_flurry', '/assets/skills/rogue/blade_flurry.png'],
-      ['skill_shadow_clone', '/assets/skills/rogue/shadow_clone.png'],
       // Forge Materials
       ['mat_scrap', '/textures/items/materials/scrap.png'],
       ['mat_arcane_dust', '/textures/items/materials/arcane_dust.png'],
@@ -1826,7 +1837,6 @@ export class GameEngine {
       }
 
       this.keys.add(e.code);
-      if (e.code === 'Digit0') this.player.autoCombat = !this.player.autoCombat;
       if (e.code === 'Digit1') this.castSkill(0);
       if (e.code === 'Digit2') this.castSkill(1);
       if (e.code === 'Digit3') this.castSkill(2);
@@ -2030,21 +2040,20 @@ export class GameEngine {
         }
       }
 
-      // 3. Utility Hotbar (Bottom-Right: AUTO [0], TREE [P], ASC [K], SKILL [B], BAG [I])
+      // 3. Utility Hotbar (Bottom-Right: TREE [P], ASC [K], SKILL [B], BAG [I])
       const utilSlotSize = 40;
       const utilY = this.canvas.height - 46;
       const utilSpacing = 8;
-      const utilCount = 5;
+      const utilCount = 4;
       const utilStartX = this.canvas.width - (utilCount * utilSlotSize + (utilCount - 1) * utilSpacing) - 24;
       for (let i = 0; i < utilCount; i++) {
         const ux = utilStartX + i * (utilSlotSize + utilSpacing);
         if (this.mouseX >= ux && this.mouseX <= ux + utilSlotSize && this.mouseY >= utilY && this.mouseY <= utilY + utilSlotSize) {
           audio.play('ui_click', 0.6);
-          if (i === 0) this.player.autoCombat = !this.player.autoCombat;
-          if (i === 1) this.activeView = this.activeView === 'tree' ? 'game' : 'tree';
-          if (i === 2) this.activeView = this.activeView === 'ascendancy' ? 'game' : 'ascendancy';
-          if (i === 3) this.activeView = this.activeView === 'spellbook' ? 'game' : 'spellbook';
-          if (i === 4) this.activeView = this.activeView === 'inventory' ? 'game' : 'inventory';
+          if (i === 0) this.activeView = this.activeView === 'tree' ? 'game' : 'tree';
+          if (i === 1) this.activeView = this.activeView === 'ascendancy' ? 'game' : 'ascendancy';
+          if (i === 2) this.activeView = this.activeView === 'spellbook' ? 'game' : 'spellbook';
+          if (i === 3) this.activeView = this.activeView === 'inventory' ? 'game' : 'inventory';
           return;
         }
       }
@@ -3099,6 +3108,7 @@ export class GameEngine {
             audio.play('area_clear', 1.0);
             this.isZoneCleared = true;
             this.worldMap.markZoneCleared(this.currentZone.id);
+            this.handleZoneCleared(this.currentZone.id);
             this.victoryBannerTimer = 5.0; // Show VICTORY banner for 5 seconds
           } else {
             // Normal monster kill count increment (hidden from UI)
@@ -3144,7 +3154,9 @@ export class GameEngine {
     this.player.attackCombo = (this.player.attackCombo % maxAttacks) + 1;
     this.player.state = `Attack0${this.player.attackCombo}` as 'Attack01' | 'Attack02' | 'Attack03';
     this.player.animTimer = 0.0;
-    this.player.attackCooldown = Math.max(0.15, skill.castPoint || 0.2);
+    this.player.attackCooldown = skill.targetShape === 'continuous_self' 
+      ? (skill.duration || 2.0) 
+      : Math.max(0.15, skill.castPoint || 0.2);
 
     // Audio SFX Dispatch
     if (skill.damageType === 'FIRE') {
@@ -3542,26 +3554,6 @@ export class GameEngine {
         fx.renderAbovePlayer = false;
         break;
       }
-
-      case 'summon_minion': {
-        // Shadow Clone (Instantiates Rogue minion companion orbiting and fighting alongside player)
-        const fx = this.skillEffectPool.get();
-        fx.skillId = skill.id;
-        fx.skillDef = skill;
-        fx.x = this.player.x + 35.0;
-        fx.y = this.player.y + 10.0;
-        fx.duration = skill.duration || 10.0;
-        fx.maxDuration = fx.duration;
-        fx.isClone = true;
-        fx.cloneState = 'Idle';
-        fx.cloneOrbitAngle = Math.random() * Math.PI * 2;
-        fx.cloneAttackTimer = 0.0;
-        fx.radius = 45.0;
-        fx.damage = rawPlayerDmg * 0.75;
-        fx.isCrit = isCrit;
-        fx.renderAbovePlayer = false;
-        break;
-      }
     }
 
     return true;
@@ -3621,6 +3613,7 @@ export class GameEngine {
         audio.play('area_clear', 1.0);
         this.isZoneCleared = true;
         this.worldMap.markZoneCleared(this.currentZone.id);
+        this.handleZoneCleared(this.currentZone.id);
         this.victoryBannerTimer = 5.0;
       } else {
         this.zoneKillCount++;
@@ -3633,6 +3626,30 @@ export class GameEngine {
         m.state = 'Hurt';
         m.hurtTimer = 0.22;
         m.animTimer = 0;
+      }
+    }
+  }
+
+  private handleZoneCleared(zoneId: string) {
+    // Fragment Progression:
+    // 1st Fragment: Cleared Act 1 Stage 8 (transition to Act 2)
+    // 2nd Fragment: Cleared Act 2 Stage 8 (transition to Act 3)
+    // 3rd Fragment: Cleared Act 3 Stage 8 (transition from WT1 to WT2, unlocks skill from another class)
+    if (zoneId === 'act1_stage8') {
+      if (this.fragmentsUnlocked < 1) {
+        this.fragmentsUnlocked = 1;
+        audio.play('item_unique', 1.0);
+      }
+    } else if (zoneId === 'act2_stage8') {
+      if (this.fragmentsUnlocked < 2) {
+        this.fragmentsUnlocked = 2;
+        audio.play('item_unique', 1.0);
+      }
+    } else if (zoneId === 'act3_stage8') {
+      if (this.fragmentsUnlocked < 3) {
+        this.fragmentsUnlocked = 3;
+        this.player.worldTier = Math.max(2, this.player.worldTier + 1);
+        audio.play('item_unique', 1.0);
       }
     }
   }
@@ -3807,35 +3824,7 @@ export class GameEngine {
       this.moveIndicatorTimer -= dt;
     }
 
-    // 2. Auto-Combat: Fire available active skills or trigger basic strike
-    if (this.player.autoCombat) {
-      let nearestDist = 9999;
-      let nearestM: Monster | null = null;
-      for (let i = 0; i < this.monsterPool.count; i++) {
-        const m = this.monsterPool.getActive(i);
-        if (m.state === 'Death' || m.hp <= 0) continue;
-        const d = Math.hypot(m.x - this.player.x, m.y - this.player.y);
-        if (d < nearestDist) { nearestDist = d; nearestM = m; }
-      }
 
-      if (nearestM) {
-        targetX = nearestM.x;
-        let skillFired = false;
-        for (let s = 0; s < 4; s++) {
-          if (this.skillCooldowns[s] <= 0.0) {
-            const skillDef = ALL_SKILLS_MAP[this.playerEquippedSkills[s]];
-            if (skillDef && this.player.mana >= skillDef.manaCost) {
-              this.castSkill(s);
-              skillFired = true;
-              break;
-            }
-          }
-        }
-        if (!skillFired && nearestDist <= 90) {
-          this.triggerAttack();
-        }
-      }
-    }
 
     if (!this.player.state.startsWith('Attack') && this.player.state !== 'Hurt' && this.player.state !== 'Death') {
       this.player.state = isMoving ? 'Walk' : 'Idle';
@@ -4131,68 +4120,6 @@ export class GameEngine {
         if (fx.tickTimer >= fx.tickRate) {
           fx.tickTimer = 0.0;
           this.dealAreaDamage(fx.x, fx.y, fx.radius, fx.damage, fx.isCrit, fx.skillDef!);
-        }
-      }
-
-      // Rogue Shadow Clone Autonomous Companion Pet AI (Walks around player, attacks nearby monsters)
-      if (fx.isClone) {
-        fx.cloneAttackTimer += dt;
-        fx.cloneOrbitAngle += dt * 0.8; // Slowly orbits around player
-        
-        // Find closest monster
-        let nearestMonster: Monster | null = null;
-        let nearestDist = 220.0;
-        for (let mIdx = 0; mIdx < this.monsterPool.count; mIdx++) {
-          const m = this.monsterPool.getActive(mIdx);
-          if (m.state === 'Death' || m.hp <= 0) continue;
-          const dist = Math.hypot(m.x - fx.x, m.y - fx.y);
-          if (dist <= nearestDist) {
-            nearestDist = dist;
-            nearestMonster = m;
-          }
-        }
-
-        if (nearestMonster) {
-          // Combat Mode: move towards monster and attack
-          const mdx = nearestMonster.x - fx.x;
-          const mdy = nearestMonster.y - fx.y;
-          const mDist = Math.hypot(mdx, mdy);
-          fx.cloneFacingLeft = mdx < 0;
-
-          if (mDist > 48.0) {
-            fx.cloneState = 'Walk';
-            fx.x += (mdx / mDist) * 135.0 * dt;
-            fx.y += (mdy / mDist) * 135.0 * dt;
-          } else {
-            // In melee range: strike monster
-            if (fx.cloneAttackTimer >= 0.60) {
-              fx.cloneAttackTimer = 0.0;
-              fx.cloneState = 'Attack01';
-              fx.animTimer = 0.0;
-              this.applyMonsterDamage(nearestMonster, fx.damage, fx.isCrit, fx.skillDef!);
-              audio.play('slash', 0.65, 0.08);
-            } else if (fx.animTimer >= 5.0) {
-              fx.cloneState = 'Idle';
-            }
-          }
-        } else {
-          // Orbit Follow Mode: companion follows player in smooth circle
-          const targetOrbitX = this.player.x + Math.cos(fx.cloneOrbitAngle) * 55.0;
-          const targetOrbitY = this.player.y + Math.sin(fx.cloneOrbitAngle) * 35.0;
-          const odx = targetOrbitX - fx.x;
-          const ody = targetOrbitY - fx.y;
-          const oDist = Math.hypot(odx, ody);
-
-          if (oDist > 12.0) {
-            fx.cloneState = 'Walk';
-            fx.cloneFacingLeft = odx < 0;
-            const followSpeed = Math.min(260.0, Math.max(90.0, oDist * 3.5));
-            fx.x += (odx / oDist) * followSpeed * dt;
-            fx.y += (ody / oDist) * followSpeed * dt;
-          } else {
-            fx.cloneState = 'Idle';
-            fx.cloneFacingLeft = this.player.facingLeft;
-          }
         }
       }
 
@@ -4719,7 +4646,7 @@ export class GameEngine {
             // Title & Badges above bar
             if (m.tier !== 'common') {
               this.ctx.save();
-              this.ctx.font = this.getFont(6);
+              this.ctx.font = this.getFont(3.5);
               this.ctx.textAlign = 'center';
 
               let titleColor = '#e2e8f0';
@@ -4738,20 +4665,20 @@ export class GameEngine {
                 badgePrefix = '[CHAMPION] ';
               }
 
-              // Text outline & fill
+              // Text outline & fill (compact and crisp above HP bar)
               this.ctx.fillStyle = '#000000';
-              this.ctx.fillText(`${badgePrefix}${m.name}`.toUpperCase(), m.x + 1, barY - 4);
+              this.ctx.fillText(`${badgePrefix}${m.name}`.toUpperCase(), m.x + 0.8, barY - 2.5);
               this.ctx.fillStyle = titleColor;
-              this.ctx.fillText(`${badgePrefix}${m.name}`.toUpperCase(), m.x, barY - 5);
+              this.ctx.fillText(`${badgePrefix}${m.name}`.toUpperCase(), m.x, barY - 3.2);
 
               // Affixes list badges
               if (m.affixes.length > 0) {
                 const affixStr = m.affixes.map(a => a.toUpperCase()).join(' - ');
-                this.ctx.font = this.getFont(5);
+                this.ctx.font = this.getFont(3.2);
                 this.ctx.fillStyle = '#000000';
-                this.ctx.fillText(affixStr, m.x + 1, barY - 11);
+                this.ctx.fillText(affixStr, m.x + 0.8, barY - 7.5);
                 this.ctx.fillStyle = '#fde047';
-                this.ctx.fillText(affixStr, m.x, barY - 12);
+                this.ctx.fillText(affixStr, m.x, barY - 8.2);
               }
               this.ctx.restore();
             }
@@ -4779,27 +4706,6 @@ export class GameEngine {
           this.ctx.scale(-1, 1); // Flip horizontally ONLY for left/right
         }
         this.ctx.drawImage(tex, currentFrame * frameSize, 0, frameSize, frameSize, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
-        this.ctx.restore();
-      }
-    }
-
-    // 4c. Draw Rogue Shadow Clone Companion Pet (Humanoid companion utilizing rogue animations)
-    for (let i = 0; i < this.skillEffectPool.count; i++) {
-      const fx = this.skillEffectPool.getActive(i);
-      if (!fx.isClone) continue;
-      const stateKey = fx.cloneState === 'Attack01' ? 'rogue_attack01' : (fx.cloneState === 'Walk' ? 'rogue_walk' : 'rogue_idle');
-      const cloneTex = this.textures.get(stateKey) || this.textures.get('rogue_idle') || this.textures.get('rogue_attack01');
-      if (cloneTex) {
-        const frameSize = cloneTex.height;
-        const totalFrames = Math.max(1, Math.floor(cloneTex.width / frameSize));
-        const currentFrame = fx.cloneState === 'Attack01' 
-          ? Math.min(totalFrames - 1, Math.floor(fx.animTimer)) 
-          : Math.floor(fx.animTimer) % totalFrames;
-        this.ctx.save();
-        this.ctx.translate(fx.x, fx.y);
-        if (fx.cloneFacingLeft) this.ctx.scale(-1, 1);
-        this.ctx.globalAlpha = 0.85;
-        this.ctx.drawImage(cloneTex, currentFrame * frameSize, 0, frameSize, frameSize, -40, -48, 80, 80);
         this.ctx.restore();
       }
     }
@@ -5364,13 +5270,12 @@ export class GameEngine {
     const utilSize = 40;
     const utilY = this.canvas.height - 46;
     const utilSpacing = 8;
-    const utilCount = 5;
+    const utilCount = 4;
     const utilStartX = this.canvas.width - (utilCount * utilSize + (utilCount - 1) * utilSpacing) - 24;
 
     const utilitySlots = [
-      { key: '0', icon: 'icon_auto', label: 'AUTO', active: this.player.autoCombat },
       { key: 'P', icon: 'icon_tree', label: 'TREE', active: this.activeView === 'tree' },
-      { key: 'K', icon: 'icon_ascendancy', label: 'ASC', active: this.activeView === 'ascendancy' },
+      { key: 'K', icon: 'icon_ascendancy', label: 'PATH', active: this.activeView === 'ascendancy' },
       { key: 'B', icon: 'icon_skills', label: 'SKILL', active: this.activeView === 'spellbook' },
       { key: 'I', icon: 'icon_bag', label: 'BAG', active: this.activeView === 'inventory' }
     ];
@@ -5580,7 +5485,7 @@ export class GameEngine {
       { label: 'CLASS', val: currentClass.name }
     ];
     if (this.selectedAscendancyIds.length > 0) {
-      overviewItems.push({ label: 'ASCENDANCY', val: this.selectedAscendancyIds.join(' / ').toUpperCase() });
+      overviewItems.push({ label: 'PATH', val: this.selectedAscendancyIds.join(' / ').toUpperCase() });
     }
     overviewItems.push(
       { label: 'LEVEL', val: `${this.player.level}` },
@@ -5607,7 +5512,7 @@ export class GameEngine {
           { label: 'INC FIRE', val: `+${this.player.incFireDmg}%`, color: '#f87171' },
           { label: 'INC COLD', val: `+${this.player.incColdDmg}%`, color: '#38bdf8' },
           { label: 'INC LIGHT', val: `+${this.player.incLightningDmg}%`, color: '#facc15' },
-          { label: 'INC CHAOS', val: `+${this.player.incChaosDmg}%`, color: '#c084fc' }
+          { label: 'INC COSMIC', val: `+${this.player.incChaosDmg}%`, color: '#c084fc' }
         ]
       },
       {
@@ -5619,7 +5524,7 @@ export class GameEngine {
           { label: 'FIRE RESIST', val: `${this.player.resists.fire}%`, color: '#f87171' },
           { label: 'COLD RESIST', val: `${this.player.resists.cold}%`, color: '#38bdf8' },
           { label: 'LIGHT RESIST', val: `${this.player.resists.lightning}%`, color: '#facc15' },
-          { label: 'CHAOS RESIST', val: `${this.player.resists.chaos}%`, color: '#c084fc' }
+          { label: 'COSMIC RESIST', val: `${this.player.resists.chaos}%`, color: '#c084fc' }
         ]
       }
     ];
@@ -6176,6 +6081,8 @@ export class GameEngine {
     if (this.forgeSalvageItem) {
       this.returnItemToSatchel(this.forgeSalvageItem);
       this.forgeSalvageItem = null;
+      this.cachedSalvageYield = null;
+      this.cachedSalvageItemId = null;
     }
     if (this.forgeTaintTargetItem) {
       this.returnItemToSatchel(this.forgeTaintTargetItem);
@@ -6517,8 +6424,11 @@ export class GameEngine {
       const tx = tabStartX + t * (tabW + tabGap);
       if (this.mouseX >= tx && this.mouseX <= tx + tabW && this.mouseY >= tabY && this.mouseY <= tabY + tabH) {
         const tabs: ('refine' | 'salvage' | 'taint')[] = ['refine', 'salvage', 'taint'];
-        this.forgeTab = tabs[t];
-        audio.play('ui_click', 0.6);
+        if (this.forgeTab !== tabs[t]) {
+          this.clearForgeItems();
+          this.forgeTab = tabs[t];
+          audio.play('ui_click', 0.6);
+        }
         return true;
       }
     }
@@ -6933,6 +6843,8 @@ export class GameEngine {
 
       let sYield: any = null;
       if (!this.forgeSalvageItem) {
+        this.cachedSalvageYield = null;
+        this.cachedSalvageItemId = null;
         this.ctx.fillStyle = '#94a3b8';
         this.ctx.font = this.getFont(8);
         this.ctx.textAlign = 'center';
@@ -6941,7 +6853,11 @@ export class GameEngine {
         this.ctx.textAlign = 'left';
       } else {
         const item = this.forgeSalvageItem;
-        sYield = ItemGenerator.calculateSalvageYield(item);
+        if (!this.cachedSalvageYield || this.cachedSalvageItemId !== item.uid) {
+          this.cachedSalvageYield = ItemGenerator.calculateSalvageYield(item);
+          this.cachedSalvageItemId = item.uid;
+        }
+        sYield = this.cachedSalvageYield;
 
         let py = rightY + 30;
         this.ctx.fillStyle = '#fef08a';
@@ -7284,7 +7200,7 @@ export class GameEngine {
 
     this.ctx.fillStyle = '#f87171';
     this.ctx.font = this.getFont(13);
-    this.ctx.fillText('ASCENDANCY LABYRINTH - THE 12 SPECIALIZATIONS', 40, 98);
+    this.ctx.fillText('PATH OF DESTINY - THE 12 SPECIALIZATIONS', 40, 98);
 
     const activeSummary = this.selectedAscendancyIds
       .map(id => {
@@ -7296,9 +7212,10 @@ export class GameEngine {
       })
       .join(' + ');
 
+    const maxAllowedPaths = Math.min(2, this.fragmentsUnlocked);
     this.ctx.fillStyle = '#94a3b8';
     this.ctx.font = this.getFont(9);
-    this.ctx.fillText(`ACTIVE ASCENDANCIES (${this.selectedAscendancyIds.length}/2): ${activeSummary || 'NONE'} • SELECT UP TO 2 FROM ANY CLASS`, 40, 120);
+    this.ctx.fillText(`ACTIVE PATHS (${this.selectedAscendancyIds.length}/${maxAllowedPaths}): ${activeSummary || 'NONE'} • FRAGMENTS UNLOCKED: ${this.fragmentsUnlocked}/3`, 40, 120);
 
     // 2. GRID OF 12 ASCENDANCY CARDS (4 COLUMNS - 1 PER CLASS, 3 CARDS EACH)
     const colCount = 4;
@@ -7387,13 +7304,15 @@ export class GameEngine {
         const btnY = cardY + cardH - 44;
         const isBtnHover = this.mouseX >= btnX && this.mouseX <= btnX + btnW && this.mouseY >= btnY && this.mouseY <= btnY + btnH;
 
-        const btnFrame = isSelected ? 'buttonPressed9-Slice' : (isBtnHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice');
+        const maxAllowedPaths = Math.min(2, this.fragmentsUnlocked);
+        const isLockedByFragment = maxAllowedPaths === 0 && !isSelected;
+        const btnFrame = isSelected ? 'buttonPressed9-Slice' : (isLockedByFragment ? 'buttonPressed9-Slice' : (isBtnHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice'));
         this.draw9Slice(btnFrame, btnX, btnY, btnW, btnH);
 
-        this.ctx.fillStyle = isSelected ? '#4ade80' : (isBtnHover ? '#ffffff' : '#cbd5e1');
+        this.ctx.fillStyle = isSelected ? '#4ade80' : (isLockedByFragment ? '#64748b' : (isBtnHover ? '#ffffff' : '#cbd5e1'));
         this.ctx.font = this.getFont(9);
         this.ctx.textAlign = 'center';
-        this.ctx.fillText(isSelected ? '[ACTIVE]' : 'SELECT PATH', btnX + btnW / 2, btnY + 22);
+        this.ctx.fillText(isSelected ? '[ACTIVE]' : (isLockedByFragment ? 'LOCKED (ACT 1)' : 'SELECT PATH'), btnX + btnW / 2, btnY + 22);
         this.ctx.textAlign = 'left';
       }
     }
@@ -7416,18 +7335,32 @@ export class GameEngine {
         const cardY = startY + 44 + i * (cardH + cardGap);
 
         if (this.mouseX >= colX && this.mouseX <= colX + colW && this.mouseY >= cardY && this.mouseY <= cardY + cardH) {
-          audio.play('ui_click', 0.6);
           const idx = this.selectedAscendancyIds.indexOf(asc.id);
           if (idx !== -1) {
-            // Deselect clicked ascendancy (allows having 0 selected)
+            // Deselect clicked path
+            audio.play('ui_click', 0.6);
             this.selectedAscendancyIds.splice(idx, 1);
+            this.recalculateStats();
+            return;
+          }
+
+          // Enforce Fragment unlock limits:
+          // 0 Fragments: 0 Paths allowed
+          // 1 Fragment: 1 Path allowed
+          // 2+ Fragments: 2 Paths allowed
+          const maxAllowedPaths = Math.min(2, this.fragmentsUnlocked);
+          if (maxAllowedPaths === 0) {
+            audio.play('ui_reject', 0.8);
+            return;
+          }
+
+          audio.play('ui_click', 0.6);
+          if (this.selectedAscendancyIds.length < maxAllowedPaths) {
+            this.selectedAscendancyIds.push(asc.id);
           } else {
-            if (this.selectedAscendancyIds.length < 2) {
-              this.selectedAscendancyIds.push(asc.id);
-            } else {
-              this.selectedAscendancyIds.shift();
-              this.selectedAscendancyIds.push(asc.id);
-            }
+            // Replace the oldest path
+            this.selectedAscendancyIds.shift();
+            this.selectedAscendancyIds.push(asc.id);
           }
           this.recalculateStats();
           return;
@@ -9244,6 +9177,8 @@ export class GameEngine {
     this.player.gold = char.gold;
     this.selectedBloodlineIndex = char.selectedBloodlineIndex || 0;
     this.selectedAscendancyIds = [...(char.selectedAscendancyIds || [])];
+    this.fragmentsUnlocked = char.fragmentsUnlocked || 0;
+    this.player.worldTier = char.worldTier || 1;
 
     if (char.materials) this.player.materials = { ...this.player.materials, ...char.materials };
     if (char.playerMaterials) this.playerMaterials = { ...this.playerMaterials, ...char.playerMaterials };
@@ -9329,6 +9264,8 @@ export class GameEngine {
     char.gold = this.player.gold;
     char.selectedBloodlineIndex = this.selectedBloodlineIndex;
     char.selectedAscendancyIds = [...this.selectedAscendancyIds];
+    char.fragmentsUnlocked = this.fragmentsUnlocked;
+    char.worldTier = this.player.worldTier;
     char.currentZoneId = this.currentZone?.id || 'act1_stage1';
 
     if (this.player.materials) char.materials = { ...this.player.materials };

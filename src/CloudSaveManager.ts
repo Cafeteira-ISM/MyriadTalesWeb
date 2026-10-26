@@ -17,6 +17,8 @@ export interface PlayerSaveData {
   selectedClassIndex: number;
   selectedBloodlineIndex: number;
   selectedAscendancyIds: string[];
+  fragmentsUnlocked?: number;
+  worldTier?: number;
   materials: {
     ironScraps: number;
     arcaneDust: number;
@@ -45,6 +47,8 @@ export interface CharacterSaveData {
   gold: number;
   selectedBloodlineIndex: number;
   selectedAscendancyIds: string[];
+  fragmentsUnlocked?: number;
+  worldTier?: number;
   materials: {
     ironScraps: number;
     arcaneDust: number;
