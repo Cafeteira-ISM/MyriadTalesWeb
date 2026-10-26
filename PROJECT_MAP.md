@@ -994,6 +994,74 @@
       - State locks assíncronos (`isSaving`, `isLoading`) impedindo sobrecarga no loop de renderização a 60fps.
       - Disparo automático de salvamento em 3 momentos: transição entre zonas (`applyZoneTransfer`), ciclo periódico de 3 minutos e fechamento da aba do navegador (`beforeunload`).
       - Fallback automático e transparente em `LocalStorage` para garantir persistência offline e redundância total de dados.
+    - **Tela de Título e Autenticação Supabase Auth (`TitleScreen` & `CloudSaveManager.ts`):**
+      - Criação da visualização inicial `activeView = 'title'`, bloqueando renderização da arena e do herói até autenticação válida.
+      - Logotipo estilizado de Myriad Tales com banner rúnico superior no Canvas Full HD 1080p.
+      - Modal central de autenticação 9-slice Ornate Dark Red (`600x500` px) com abas comutáveis `SIGN IN` e `CREATE ACCOUNT`.
+      - Captura de texto interativa no Canvas para `EMAIL ADDRESS` e `PASSWORD` (com máscara `***`), navegação por tecla `Tab`, submissão por `Enter`, backspace e cursor de digitação intermitente.
+      - Métodos `CloudSaveManager.signIn()`, `signUp()` e `getCurrentSessionUser()` com tratamento completo de erros, feedback de status visual em tempo real e auto-login por sessão persistente.
+      - Botão `SETTINGS` direto na Title Screen, comutando para a tela de configurações e retornando via `Escape` ou pelo botão `MENU`/`BACK` no canto superior direito.
+      - Quarentena de HUD na tela de configurações quando o jogador não estiver autenticado (`!this.authenticatedUser`), ocultando controles superiores do jogo e impedindo acesso não autorizado à arena.
+      - Roteamento inteligente de retorno (`settingsReturnView`), garantindo que o fechamento das configurações preserve exatamente a origem da navegação (`title` ou `game`).
+      - Arquitetura de versionamento granular ativo (`src/version.ts`) iniciada em `v0.1.000 ALPHA` e avançada para `v0.1.002 ALPHA` com incremento contínuo a cada nova atualização.
+    - **Tela de Seleção e Criação de Personagens (`CharacterSelect` & `CharacterCreate`):**
+      - **Visão de Seleção (`activeView === 'character_select'`):**
+        - Grid horizontal contendo 4 slots de heróis em formato de cards (`280x480` px) com molduras 9-slice Ornate Dark Red e fundos individuais.
+        - Exibição de heróis criados com: Nome do personagem, Classe, Nível, Divisor rúnico, Sprite animado Idle 16-bit com espelhamento horizontal, Nome do Ato/Zona atual e data/hora do último salvamento.
+        - Botão `ENTER` para carregar o personagem e entrar diretamente no mundo.
+        - Botão `DELETE` com estado de confirmação seguro (`CONFIRM DELETE?`) para exclusão permanente do banco.
+        - Cards vazios exibindo indicador de slot vago, ícone rúnico `+` e botão minimalista `CREATE`.
+        - Botões inferiores de navegação: `LOGOUT` (retorno à Title Screen com encerramento de sessão) e `SETTINGS`.
+      - **Visão de Criação (`activeView === 'character_create'`):**
+        - Modal de forja de heróis (`1000x680` px) com campo de texto central para inserção do Nome do Herói (com validação e limite de caracteres).
+        - Cards de seleção para as 4 Classes Oficiais com preview animado Idle em tempo real e características exclusivas:
+          - **Warrior:** Melee, Armor, Brute Force.
+          - **Mage:** Spells, Elements, Area Damage.
+          - **Hunter:** Bows, Agility, Distance Shots.
+          - **Rogue:** Daggers, Bleed, Shadows & Pets.
+        - Botão `CREATE` para instanciar o herói com as habilidades iniciais da classe, gravar na conta em nuvem no Supabase e iniciar o jogo em Oakhaven Town (`act1_stage1`).
+        - Botão `CANCEL` e atalho de teclado `Escape` para retornar à tela de seleção de personagens.
+      - **Esquema de Salvamento Multi-Personagem (`CloudSaveManager.ts`):**
+        - Interface `CharacterSaveData` com isolamento estrito de inventário, equipamentos, passivas, waypoints desbloqueados, materiais, nível e status por herói.
+        - Interface `AccountSaveData` vinculada ao `user_id` da conta Supabase, com suporte a migração automática de saves legados de versão única.
+      - **Hiperlink Oficial do Discord na Tela de Título:**
+        - Botão interativo `DISCORD` reposicionado no canto superior direito da tela (`x: width - 174`, `y: 20`, `150x40` px) com o ícone oficial (`discord.png`) e tipografia rigorosamente centralizados, moldura 9-slice com hover em cor da marca `#5865F2` e redirecionamento seguro via `window.open('https://discord.gg/kju3TkHUhC', '_blank')`.
+        - Botão `SETTINGS` mantido centralizado na porção inferior do modal.
+      - **Sistema de Tipos de Usuário (Roles: Admin, VIP, User):**
+        - Definição do tipo estrito `UserRole = 'admin' | 'vip' | 'user'` na camada de dados (`CloudSaveManager.ts`), com valor padrão `'user'`.
+        - Badge de role integrado visualmente no cabeçalho da tela de seleção de heróis: `ADMIN` em vermelho `#ef4444`, `VIP` em dourado `#eab308` e `USER` em azul celestial `#38bdf8`.
+        - Proteção de privilégios na tela de configurações (`Settings`): a aba `DEVTOOLS` (teleporte de atos, troca instantânea de classe e depuração) é renderizada e liberada para clique exclusivamente para contas com role `admin`. Contas `vip` e `user` têm acesso estritamente a `GRAPHICS` e `AUDIO`.
+      - **Purificação da Economia e Pontos Iniciais do Herói:**
+        - Remoção de valores herdados de testes de bancada no motor: ouro inicial resetado para `0`, materiais de forja zerados (`ironScraps: 0`, `arcaneDust: 0`, `forgedIngot: 0`, `voidCore: 0`) e pontos passivos iniciais calibrados para `0` no nível 1.
+        - Mecânica de reembolso da árvore de passivas atualizada: o botão de reset reembolsa com precisão matemática a quantidade exata de nós alocados pelo jogador (`allocatedNodes.size`), em vez de injetar um valor fixo arbitrário.
+      - Versão avançada para `v0.1.007 ALPHA`.
+
+62. **Aba GENERAL in-game e Retorno à Seleção de Personagens (`v0.1.008 ALPHA`):**
+    - **Nova Aba GENERAL nas Configurações:**
+      - Adicionada a aba `GENERAL` como última aba da tela de Configurações (`GRAPHICS`, `AUDIO`, `DEVTOOLS` [se admin], `GENERAL`).
+      - Visibilidade condicional estrita: a aba só é renderizada e manipulada quando as configurações são acessadas dentro do jogo (`in-game`), permanecendo oculta nas configurações acessadas pela tela inicial (`Title Screen`).
+    - **Botão de Retorno à Seleção de Personagens (`RETURN TO CHARACTER SELECTION`):**
+      - Localizado dentro da aba `GENERAL`, possui estilo 9-slice interativo com efeito hover e título explicativo (`CHARACTER & SESSION MANAGEMENT`).
+      - Ao ser clicado, invoca o método de persistência assíncrona `saveActiveCharacterData()`:
+        - Sincroniza o estado atual do personagem (nível, XP atual e necessária, ouro, sangue, ascendências, zona atual, materiais de forja, habilidades equipadas, nós alocados na árvore de passivas, pontos passivos disponíveis, equipamentos equipados, itens do inventário e waypoints desbloqueados).
+        - Atualiza a conta ativa e envia os dados consolidados para o Supabase e LocalStorage (`CloudSaveManager.saveAccount()`).
+        - Limpa o identificador de personagem ativo (`activeCharacterId = null`) e redireciona de imediato para a tela de Seleção de Personagens (`activeView = 'character_select'`).
+    - Versão do projeto avançada para `v0.1.008 ALPHA`.
+
+63. **Transições Universais com Tela de Loading (`v0.1.009 ALPHA`):**
+    - **Método Flexível `startLoadingTransition`:**
+      - Criado o despachante central de transições com suporte a parâmetros: `{ duration, pendingZoneId, targetView, onMiddle }`.
+      - Executa o ciclo visual completo: `fade_in` -> `loading` (com barra de progresso, ícone de livro em rotação de frames e textos de lore rotativos) -> `fade_out` com cortina preta suave.
+    - **Renderização e Cobertura Global:**
+      - A tela de carregamento agora é desenhada no topo absoluto de todas as interfaces (`title`, `character_select`, `character_create`, `settings`, `tree`, `map`, `spellbook` e arena de combate `game`).
+      - Bloqueio estrito de cliques de mouse (`mousedown`) e comandos de teclado (`keydown`) durante o carregamento (`isLoadingScreen`) para prevenir ações prematuras ou duplas.
+    - **Transições Cobertas:**
+      - **Autenticação:** Login e Cadastro bem-sucedidos na tela de título entram na Seleção de Personagens via loading suave.
+      - **Entrada no Mundo:** Clicar em `ENTER` ou concluir a criação de um novo herói aciona a tela de carregamento para a zona do mundo.
+      - **Sessão Ativa:** Restauração de sessão autenticada ao abrir o navegador transiciona com loading.
+      - **Logout:** Sair da conta na Seleção de Personagens retorna com tela de loading para a Title Screen.
+      - **Retorno à Seleção de Personagens:** Botão na aba `GENERAL` das configurações salva a sessão e transiciona via loading para a Seleção de Personagens.
+    - Versão do projeto avançada para `v0.1.009 ALPHA`.
 
 
 

@@ -9,6 +9,7 @@ import {
   ALL_SKILLS_BY_ID 
 } from './SkillDatabase';
 import { CloudSaveManager, type PlayerSaveData } from './CloudSaveManager';
+import { FULL_GAME_VERSION } from './version';
 
 export type SpellbookSkill = ActiveSkillDefinition;
 export const SPELLBOOK_SKILLS: Record<string, ActiveSkillDefinition[]> = SKILL_DATABASE;
@@ -216,10 +217,31 @@ export class GameEngine {
   public ornateSheet: HTMLImageElement | null = null;
 
   // Active Screen state
-  public activeView: 'game' | 'tree' | 'inventory' | 'ascendancy' | 'map' | 'settings' | 'spellbook' = 'game';
-  public settingsTab: 'graphics' | 'audio' | 'devtools' = 'graphics';
+  public activeView: 'title' | 'character_select' | 'character_create' | 'game' | 'tree' | 'inventory' | 'ascendancy' | 'map' | 'settings' | 'spellbook' = 'title';
+  public settingsReturnView: 'title' | 'character_select' | 'game' = 'title';
+  public settingsTab: 'graphics' | 'audio' | 'devtools' | 'general' = 'graphics';
   public vitalsTab: 'overview' | 'offense' | 'defense' = 'overview';
   public spellbookTab: 'warrior' | 'mage' | 'hunter' | 'rogue' | null = null;
+
+  // Title & Authentication Screen State
+  public authMode: 'signin' | 'signup' = 'signin';
+  public authEmailInput: string = '';
+  public authPasswordInput: string = '';
+  public authActiveField: 'email' | 'password' | null = 'email';
+  public authStatusMessage: string = '';
+  public authStatusColor: string = '#f87171';
+  public authIsLoading: boolean = false;
+  public authenticatedUser: any | null = null;
+
+  // Multi-Character Management State
+  public accountSaveData: import('./CloudSaveManager').AccountSaveData | null = null;
+  public activeCharacterId: string | null = null;
+  public selectedSlotIndex: number = 0;
+  public characterDeleteConfirmId: string | null = null;
+  public newCharNameInput: string = '';
+  public newCharClassIndex: number = 0;
+  public charSelectStatusMessage: string = '';
+  public charSelectStatusColor: string = '#f87171';
 
   // Active Combat Skills (Slots 1, 2, 3, 4)
   public playerEquippedSkills: string[] = ['heavy_strike', 'cleave', 'leap_slam', 'ground_slam'];
@@ -352,6 +374,8 @@ export class GameEngine {
   public loadingState: 'fade_in' | 'loading' | 'fade_out' = 'fade_in';
   public loadingTipIndex: number = 0;
   public loadingPendingZoneId: string | null = null;
+  public loadingTargetView: 'title' | 'character_select' | 'character_create' | 'game' | 'tree' | 'inventory' | 'ascendancy' | 'map' | 'settings' | 'spellbook' | null = null;
+  public loadingCallback: (() => void) | null = null;
   public loadingIconFrame: number = 0;
   public loadingIconTimer: number = 0;
   public readonly loadingTips: { title: string; text: string }[] = [
@@ -620,7 +644,7 @@ export class GameEngine {
     attackCombo: 0,
     hurtTimer: 0,
     deathTimer: 0,
-    gold: 350,
+    gold: 0,
     level: 1, // Start at level 1
     currentXp: 0,
     nextLevelXp: 100,
@@ -649,10 +673,10 @@ export class GameEngine {
       chaos: 0
     },
     materials: {
-      ironScraps: 25,
-      arcaneDust: 12,
-      forgedIngot: 6,
-      voidCore: 1
+      ironScraps: 0,
+      arcaneDust: 0,
+      forgedIngot: 0,
+      voidCore: 0
     }
   };
 
@@ -703,11 +727,11 @@ export class GameEngine {
   public forgeStatusColor: string = '#f87171';
   public forgeStatusTimer: number = 0;
   public playerMaterials: Record<string, number> = {
-    scrap: 25,
-    arcane_dust: 12,
-    forged_steel: 6,
-    primordial_essence: 2,
-    void_core: 1
+    scrap: 0,
+    arcane_dust: 0,
+    forged_steel: 0,
+    primordial_essence: 0,
+    void_core: 0
   };
   public projectilePool: ObjectPool<Projectile>;
   public skillEffectPool: ObjectPool<ActiveSkillEffect>;
@@ -775,20 +799,31 @@ export class GameEngine {
     await this.loadOrnateUI();
     await audio.preloadAudio();
 
-    // Load saved game from cloud or local storage
-    const userId = CloudSaveManager.getOrCreateUserId();
-    const savedState = await CloudSaveManager.loadFromCloud(userId);
-    if (savedState) {
-      this.importSaveData(savedState);
+    // Check active Supabase authentication session
+    const sessionUser = await CloudSaveManager.getCurrentSessionUser();
+    if (sessionUser) {
+      this.authenticatedUser = sessionUser;
+      this.accountSaveData = await CloudSaveManager.loadAccount(sessionUser.id);
+      this.startLoadingTransition({
+        duration: 1.4,
+        targetView: 'character_select'
+      });
     } else {
-      // Start in peaceful town Oakhaven Town (Act 1)
-      this.travelToZone('act1_stage1');
+      // Not logged in: show Title Screen and Login modal
+      this.activeView = 'title';
+      this.travelToZone('act1_stage1', true);
     }
 
-    // Auto-save on page close or tab hide
-    window.addEventListener('beforeunload', () => {
-      this.saveGame();
-    });
+    // Auto-save on page close, tab hide, or unload (if actively playing a character or logged in)
+    const handleUnloadSave = () => {
+      if (this.authenticatedUser && this.activeCharacterId) {
+        this.saveActiveCharacterData().catch(() => {});
+      } else if (this.authenticatedUser && this.accountSaveData) {
+        CloudSaveManager.saveAccount(this.accountSaveData).catch(() => {});
+      }
+    };
+    window.addEventListener('beforeunload', handleUnloadSave);
+    window.addEventListener('pagehide', handleUnloadSave);
 
     this.recalculateStats();
     this.lastTime = performance.now();
@@ -884,8 +919,12 @@ export class GameEngine {
   }
 
   public saveGame(): void {
-    const data = this.exportSaveData();
-    CloudSaveManager.saveToCloud(data).catch(() => {});
+    if (this.authenticatedUser && this.accountSaveData && this.activeCharacterId) {
+      this.saveActiveCharacterData().catch(() => {});
+    } else {
+      const data = this.exportSaveData();
+      CloudSaveManager.saveToCloud(data).catch(() => {});
+    }
   }
 
   public resetCharacter() {
@@ -950,19 +989,33 @@ export class GameEngine {
     }
 
     if (!skipLoading) {
-      // Trigger smooth 2.5s loading screen transition
-      this.isLoadingScreen = true;
-      this.loadingProgress = 0;
-      this.loadingTimer = 0;
-      this.loadingDuration = 2.5;
-      this.loadingFadeAlpha = 0;
-      this.loadingState = 'fade_in';
-      this.loadingPendingZoneId = waypointId;
-      this.loadingTipIndex = Math.floor(Math.random() * this.loadingTips.length);
+      this.startLoadingTransition({
+        duration: 2.2,
+        pendingZoneId: waypointId,
+        targetView: 'game'
+      });
       return;
     }
 
     this.applyZoneTransfer(waypointId);
+  }
+
+  public startLoadingTransition(options: {
+    duration?: number;
+    pendingZoneId?: string | null;
+    targetView?: 'title' | 'character_select' | 'character_create' | 'game' | 'tree' | 'inventory' | 'ascendancy' | 'map' | 'settings' | 'spellbook' | null;
+    onMiddle?: () => void;
+  }): void {
+    this.isLoadingScreen = true;
+    this.loadingProgress = 0;
+    this.loadingTimer = 0;
+    this.loadingDuration = options.duration || 1.8;
+    this.loadingFadeAlpha = 0;
+    this.loadingState = 'fade_in';
+    this.loadingPendingZoneId = options.pendingZoneId || null;
+    this.loadingTargetView = options.targetView || null;
+    this.loadingCallback = options.onMiddle || null;
+    this.loadingTipIndex = Math.floor(Math.random() * this.loadingTips.length);
   }
 
   public applyZoneTransfer(waypointId: string) {
@@ -1444,6 +1497,7 @@ export class GameEngine {
       ['icon_ascendancy', '/textures/icons/actions/ascendancy.png'],
       ['icon_skills', '/textures/icons/actions/skills.png'],
       ['icon_settings', '/textures/icons/actions/settings.png'],
+      ['icon_discord', '/textures/icons/discord.png'],
       ['btn_accept', '/textures/icons/actions/btn_accept.png'],
       ['btn_reject', '/textures/icons/actions/btn_reject.png'],
       // Consumables & Currency
@@ -1641,6 +1695,95 @@ export class GameEngine {
 
   private setupInputs() {
     window.addEventListener('keydown', (e) => {
+      if (this.isLoadingScreen) {
+        e.preventDefault();
+        return;
+      }
+      // Handle text input during Title / Auth screen
+      if (this.activeView === 'title') {
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          this.authActiveField = this.authActiveField === 'email' ? 'password' : 'email';
+          return;
+        }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          this.handleAuthSubmit();
+          return;
+        }
+        if (e.key === 'Backspace') {
+          e.preventDefault();
+          if (this.authActiveField === 'email') {
+            this.authEmailInput = this.authEmailInput.slice(0, -1);
+          } else if (this.authActiveField === 'password') {
+            this.authPasswordInput = this.authPasswordInput.slice(0, -1);
+          }
+          return;
+        }
+        if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+          e.preventDefault();
+          if (this.authActiveField === 'email' && this.authEmailInput.length < 50) {
+            this.authEmailInput += e.key;
+          } else if (this.authActiveField === 'password' && this.authPasswordInput.length < 50) {
+            this.authPasswordInput += e.key;
+          }
+          return;
+        }
+        return;
+      }
+
+      // Handle text input during Character Creation
+      if (this.activeView === 'character_create') {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          this.handleCharacterCreateSubmit();
+          return;
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          this.activeView = 'character_select';
+          return;
+        }
+        if (e.key === 'Backspace') {
+          e.preventDefault();
+          this.newCharNameInput = this.newCharNameInput.slice(0, -1);
+          return;
+        }
+        if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+          e.preventDefault();
+          if (this.newCharNameInput.length < 16 && /^[a-zA-Z0-9 _-]$/.test(e.key)) {
+            this.newCharNameInput += e.key;
+          }
+          return;
+        }
+        return;
+      }
+
+      // Handle Escape in Character Select to logout/return to title
+      if (this.activeView === 'character_select') {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          if (this.characterDeleteConfirmId) {
+            this.characterDeleteConfirmId = null;
+          } else {
+            if (this.activeCharacterId) {
+              this.saveActiveCharacterData().catch(() => {});
+            } else if (this.accountSaveData) {
+              CloudSaveManager.saveAccount(this.accountSaveData).catch(() => {});
+            }
+            CloudSaveManager.signOut().catch(() => {});
+            this.authenticatedUser = null;
+            this.activeCharacterId = null;
+            this.startLoadingTransition({
+              duration: 1.5,
+              targetView: 'title'
+            });
+          }
+          return;
+        }
+        return;
+      }
+
       this.keys.add(e.code);
       if (e.code === 'Digit0') this.player.autoCombat = !this.player.autoCombat;
       if (e.code === 'Digit1') this.castSkill(0);
@@ -1697,7 +1840,13 @@ export class GameEngine {
       if (e.code === 'Escape') {
         this.activeNPCId = null;
         this.activeNPCBubble = null;
-        this.activeView = 'game';
+        if (this.activeView === 'settings') {
+          this.activeView = this.settingsReturnView;
+        } else if (!this.authenticatedUser) {
+          this.activeView = 'title';
+        } else {
+          this.activeView = 'game';
+        }
       }
     });
 
@@ -1730,6 +1879,7 @@ export class GameEngine {
     });
 
     this.canvas.addEventListener('mousedown', (e) => {
+      if (this.isLoadingScreen) return;
       this.isMouseDown = true;
 
       // Close context menu if clicking outside or handle option click
@@ -1742,14 +1892,17 @@ export class GameEngine {
 
       // Check Top Header Navigation Tabs and Settings Button
       if (this.mouseY >= 14 && this.mouseY <= 56) {
-        // Settings Button (at far right of top bar: canvas.width - 38 - 28)
-        const cfgSize = 38;
-        const cfgX = this.canvas.width - cfgSize - 28;
-        const cfgY = 16;
-        if (this.mouseX >= cfgX && this.mouseX <= cfgX + cfgSize && this.mouseY >= cfgY && this.mouseY <= cfgY + cfgSize) {
-          audio.play('ui_click', 0.6);
-          this.activeView = this.activeView === 'settings' ? 'game' : 'settings';
-          return;
+        // Settings Button (at far right of top bar: canvas.width - 38 - 28, only clickable outside settings)
+        if (this.activeView !== 'settings') {
+          const cfgSize = 38;
+          const cfgX = this.canvas.width - cfgSize - 28;
+          const cfgY = 16;
+          if (this.mouseX >= cfgX && this.mouseX <= cfgX + cfgSize && this.mouseY >= cfgY && this.mouseY <= cfgY + cfgSize) {
+            audio.play('ui_click', 0.6);
+            this.settingsReturnView = 'game';
+            this.activeView = 'settings';
+            return;
+          }
         }
 
         const midX = Math.floor(this.canvas.width / 2);
@@ -1855,6 +2008,27 @@ export class GameEngine {
           if (i === 4) this.activeView = this.activeView === 'inventory' ? 'game' : 'inventory';
           return;
         }
+      }
+
+      if (this.activeView === 'title') {
+        if (e.button === 0) {
+          this.handleTitleScreenClick(this.mouseX, this.mouseY);
+        }
+        return;
+      }
+
+      if (this.activeView === 'character_select') {
+        if (e.button === 0) {
+          this.handleCharacterSelectClick(this.mouseX, this.mouseY);
+        }
+        return;
+      }
+
+      if (this.activeView === 'character_create') {
+        if (e.button === 0) {
+          this.handleCharacterCreateClick(this.mouseX, this.mouseY);
+        }
+        return;
       }
 
       if (this.activeView === 'tree') {
@@ -3956,12 +4130,23 @@ export class GameEngine {
         this.loadingFadeAlpha = 1.0;
         this.loadingState = 'loading';
 
-        // Apply zone change behind the completely black screen
+        // Apply callback and view transitions behind the completely black screen
+        if (this.loadingCallback) {
+          try {
+            this.loadingCallback();
+          } catch (err) {
+            console.error('Error during loading callback:', err);
+          }
+          this.loadingCallback = null;
+        }
+
         if (this.loadingPendingZoneId) {
           this.applyZoneTransfer(this.loadingPendingZoneId);
           this.loadingPendingZoneId = null;
-          // Switch view back to game arena
           this.activeView = 'game';
+        } else if (this.loadingTargetView) {
+          this.activeView = this.loadingTargetView;
+          this.loadingTargetView = null;
         }
       }
     } else if (this.loadingState === 'loading') {
@@ -4093,6 +4278,24 @@ export class GameEngine {
   private draw() {
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
+    if (this.activeView === 'title') {
+      this.drawTitleScreen();
+      if (this.isLoadingScreen) this.drawLoadingScreen();
+      return;
+    }
+
+    if (this.activeView === 'character_select') {
+      this.drawCharacterSelectScreen();
+      if (this.isLoadingScreen) this.drawLoadingScreen();
+      return;
+    }
+
+    if (this.activeView === 'character_create') {
+      this.drawCharacterCreateScreen();
+      if (this.isLoadingScreen) this.drawLoadingScreen();
+      return;
+    }
+
     if (this.activeView === 'tree') {
       const node = this.passiveTree.getNodeAt(this.mouseX, this.mouseY, this.canvas.width, this.canvas.height);
       this.passiveTree.draw(this.ctx, this.canvas.width, this.canvas.height, node?.id, this.mouseX, this.mouseY, this.isMouseDown);
@@ -4119,7 +4322,9 @@ export class GameEngine {
 
     if (this.activeView === 'settings') {
       this.drawSettingsScreen();
-      this.drawHUD();
+      if (this.authenticatedUser) {
+        this.drawHUD();
+      }
       if (this.isLoadingScreen) this.drawLoadingScreen();
       return;
     }
@@ -4655,31 +4860,32 @@ export class GameEngine {
       this.ctx.textAlign = 'left';
     });
 
-    // Settings Button (at the end of top bar, styled like skill slots, visible in all views)
-    const cfgSize = 38;
-    const cfgX = this.canvas.width - cfgSize - 28;
-    const cfgY = 16;
-    const isCfgHover = this.mouseX >= cfgX && this.mouseX <= cfgX + cfgSize && this.mouseY >= cfgY && this.mouseY <= cfgY + cfgSize;
-    const isCfgPress = isCfgHover && this.isMouseDown;
+    // Settings Button (at the end of top bar, styled like skill slots, visible in game/inventory/tree/etc., hidden inside settings)
+    if (this.activeView !== 'settings') {
+      const cfgSize = 38;
+      const cfgX = this.canvas.width - cfgSize - 28;
+      const cfgY = 16;
+      const isCfgHover = this.mouseX >= cfgX && this.mouseX <= cfgX + cfgSize && this.mouseY >= cfgY && this.mouseY <= cfgY + cfgSize;
+      const isCfgPress = isCfgHover && this.isMouseDown;
 
-    const isCfgSelected = this.activeView === 'settings';
-    this.draw9Slice(isCfgPress ? 'buttonPressed9-Slice' : (isCfgHover || isCfgSelected ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice'), cfgX, cfgY, cfgSize, cfgSize);
+      this.draw9Slice(isCfgPress ? 'buttonPressed9-Slice' : (isCfgHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice'), cfgX, cfgY, cfgSize, cfgSize);
 
-    // Inner socket aesthetic (matching skill slots)
-    this.ctx.fillStyle = isCfgSelected ? 'rgba(56, 189, 248, 0.25)' : 'rgba(15, 23, 42, 0.6)';
-    this.ctx.fillRect(cfgX + 4, cfgY + 4, cfgSize - 8, cfgSize - 8);
+      // Inner socket aesthetic (matching skill slots)
+      this.ctx.fillStyle = 'rgba(15, 23, 42, 0.6)';
+      this.ctx.fillRect(cfgX + 4, cfgY + 4, cfgSize - 8, cfgSize - 8);
 
-    // Settings Icon (Sprite sheet: 32x64 with 32x32 frames - top: normal, bottom: hover)
-    const cfgTex = this.textures.get('icon_settings');
-    if (cfgTex) {
-      const srcY = (isCfgHover || isCfgSelected) ? 32 : 0;
-      this.ctx.drawImage(cfgTex, 0, srcY, 32, 32, cfgX + 7, cfgY + 7, cfgSize - 14, cfgSize - 14);
-    } else {
-      this.ctx.fillStyle = isCfgSelected ? '#38bdf8' : '#fef08a';
-      this.ctx.font = this.getFont(7);
-      this.ctx.textAlign = 'center';
-      this.ctx.fillText('CFG', cfgX + cfgSize / 2, cfgY + cfgSize / 2 + 3);
-      this.ctx.textAlign = 'left';
+      // Settings Icon (Sprite sheet: 32x64 with 32x32 frames - top: normal, bottom: hover)
+      const cfgTex = this.textures.get('icon_settings');
+      if (cfgTex) {
+        const srcY = isCfgHover ? 32 : 0;
+        this.ctx.drawImage(cfgTex, 0, srcY, 32, 32, cfgX + 7, cfgY + 7, cfgSize - 14, cfgSize - 14);
+      } else {
+        this.ctx.fillStyle = isCfgHover ? '#ffffff' : '#fef08a';
+        this.ctx.font = this.getFont(7);
+        this.ctx.textAlign = 'center';
+        this.ctx.fillText('CFG', cfgX + cfgSize / 2, cfgY + cfgSize / 2 + 3);
+        this.ctx.textAlign = 'left';
+      }
     }
 
     // 2. Character Vitals Mini-Bar (Top-Left underneath header during combat)
@@ -7113,12 +7319,19 @@ export class GameEngine {
     const rightColW = Math.min(360, Math.floor(contentW * 0.35));
     const rightColX = modalX + modalW - padX - rightColW;
 
-    // --- TAB BUTTON CLICKS (GRAPHICS / AUDIO / DEVTOOLS) ---
-    const tabs: { id: 'graphics' | 'audio' | 'devtools'; label: string }[] = [
+    // --- TAB BUTTON CLICKS (GRAPHICS / AUDIO / DEVTOOLS / GENERAL) ---
+    const isAdmin = this.accountSaveData?.role === 'admin';
+    const isInGame = (this.settingsReturnView === 'game') || (!this.settingsReturnView && this.activeCharacterId !== null);
+    const tabs: { id: 'graphics' | 'audio' | 'devtools' | 'general'; label: string }[] = [
       { id: 'graphics', label: 'GRAPHICS' },
-      { id: 'audio', label: 'AUDIO' },
-      { id: 'devtools', label: 'DEVTOOLS' }
+      { id: 'audio', label: 'AUDIO' }
     ];
+    if (isAdmin) {
+      tabs.push({ id: 'devtools', label: 'DEVTOOLS' });
+    }
+    if (isInGame) {
+      tabs.push({ id: 'general', label: 'GENERAL' });
+    }
     const tabW = 160;
     const tabH = 36;
     const tabGap = 16;
@@ -7133,6 +7346,17 @@ export class GameEngine {
         this.settingsTab = tabs[i].id;
         return true;
       }
+    }
+
+    // Top-Right Close Button [BACK / MENU]
+    const closeBtnW = 100;
+    const closeBtnH = 34;
+    const closeBtnX = modalX + modalW - closeBtnW - 20;
+    const closeBtnY = startY + 20;
+    if (x >= closeBtnX && x <= closeBtnX + closeBtnW && y >= closeBtnY && y <= closeBtnY + closeBtnH) {
+      audio.play('ui_click', 0.6);
+      this.activeView = this.settingsReturnView || (this.authenticatedUser ? 'game' : 'title');
+      return true;
     }
 
     let curY = startY + 84;
@@ -7280,6 +7504,25 @@ export class GameEngine {
       }
     }
 
+    // --- GENERAL TAB CONTENT (IN-GAME ONLY) ---
+    if (this.settingsTab === 'general') {
+      const btnW = 380;
+      const btnH = 50;
+      const btnX = modalX + Math.floor((modalW - btnW) / 2);
+      const btnY = startY + modalH - btnH - 24;
+
+      if (x >= btnX && x <= btnX + btnW && y >= btnY && y <= btnY + btnH) {
+        audio.play('ui_click', 0.6);
+        this.saveActiveCharacterData();
+        this.activeCharacterId = null;
+        this.startLoadingTransition({
+          duration: 1.5,
+          targetView: 'character_select'
+        });
+        return true;
+      }
+    }
+
     return true;
   }
 
@@ -7297,13 +7540,20 @@ export class GameEngine {
     this.draw9Slice('mainPanel9-Slice', modalX, startY, modalW, modalH);
 
     // ==========================================
-    // TOP NAVIGATION TABS: GRAPHICS / AUDIO / DEVTOOLS
+    // TOP NAVIGATION TABS: GRAPHICS / AUDIO / DEVTOOLS / GENERAL
     // ==========================================
-    const tabs: { id: 'graphics' | 'audio' | 'devtools'; label: string }[] = [
+    const isAdmin = this.accountSaveData?.role === 'admin';
+    const isInGame = (this.settingsReturnView === 'game') || (!this.settingsReturnView && this.activeCharacterId !== null);
+    const tabs: { id: 'graphics' | 'audio' | 'devtools' | 'general'; label: string }[] = [
       { id: 'graphics', label: 'GRAPHICS' },
-      { id: 'audio', label: 'AUDIO' },
-      { id: 'devtools', label: 'DEVTOOLS' }
+      { id: 'audio', label: 'AUDIO' }
     ];
+    if (isAdmin) {
+      tabs.push({ id: 'devtools', label: 'DEVTOOLS' });
+    }
+    if (isInGame) {
+      tabs.push({ id: 'general', label: 'GENERAL' });
+    }
     const tabW = 160;
     const tabH = 36;
     const tabGap = 16;
@@ -7325,6 +7575,19 @@ export class GameEngine {
       this.ctx.fillStyle = isSelected ? '#fef08a' : (isHover ? '#ffffff' : '#cbd5e1');
       this.ctx.fillText(tab.label, tx + tabW / 2, tabsY + 23);
     }
+
+    // Top-Right Close Button [X / BACK]
+    const closeBtnW = 100;
+    const closeBtnH = 34;
+    const closeBtnX = modalX + modalW - closeBtnW - 20;
+    const closeBtnY = startY + 20;
+    const isCloseHover = this.mouseX >= closeBtnX && this.mouseX <= closeBtnX + closeBtnW && this.mouseY >= closeBtnY && this.mouseY <= closeBtnY + closeBtnH;
+    this.draw9Slice(isCloseHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', closeBtnX, closeBtnY, closeBtnW, closeBtnH);
+    this.ctx.textAlign = 'center';
+    this.ctx.font = this.getFont(9);
+    this.ctx.fillStyle = isCloseHover ? '#f87171' : '#cbd5e1';
+    this.ctx.fillText(this.authenticatedUser ? 'BACK' : 'MENU', closeBtnX + closeBtnW / 2, closeBtnY + 22);
+    this.ctx.textAlign = 'left';
 
     // Top divider below tabs
     this.drawOrnateSprite('dividerMiddle', modalX + 32, startY + 68, modalW - 64, 10);
@@ -7572,6 +7835,26 @@ export class GameEngine {
       }
     }
 
+    // ==========================================
+    // 4. GENERAL TAB (IN-GAME ONLY)
+    // ==========================================
+    if (this.settingsTab === 'general') {
+      // Return to Character Selection Button (Centered at bottom)
+      const btnW = 380;
+      const btnH = 50;
+      const btnX = modalX + Math.floor((modalW - btnW) / 2);
+      const btnY = startY + modalH - btnH - 24;
+      const isHover = this.mouseX >= btnX && this.mouseX <= btnX + btnW && this.mouseY >= btnY && this.mouseY <= btnY + btnH;
+
+      const slice = isHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice';
+      this.draw9Slice(slice, btnX, btnY, btnW, btnH);
+
+      this.ctx.textAlign = 'center';
+      this.ctx.font = this.getFont(9);
+      this.ctx.fillStyle = isHover ? '#fef08a' : '#ffffff';
+      this.ctx.fillText('RETURN TO CHARACTER SELECTION', btnX + btnW / 2, btnY + 31);
+    }
+
     this.ctx.textAlign = 'left';
   }
 
@@ -7816,5 +8099,1121 @@ export class GameEngine {
       }
     }
   }
+
+  // -------------------------------------------------------------
+  // TITLE SCREEN & AUTHENTICATION (Supabase Auth Modal)
+  // -------------------------------------------------------------
+  public drawTitleScreen() {
+    // 1. Deep Atmospheric Dark Background with Subtle Grid & Stars
+    this.ctx.fillStyle = '#050305';
+    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+    // Subtle runic parchment / background texture if available
+    const bgTex = this.textures.get('loading_bg_act1');
+    if (bgTex) {
+      this.ctx.save();
+      this.ctx.globalAlpha = 0.22;
+      this.ctx.drawImage(bgTex, 0, 0, this.canvas.width, this.canvas.height);
+      this.ctx.restore();
+    }
+
+    // 2. Main Game Title Banner (Top Center)
+    const midX = Math.floor(this.canvas.width / 2);
+    this.ctx.textAlign = 'center';
+
+    this.ctx.font = this.getFont(24);
+    this.ctx.fillStyle = '#1c0404';
+    this.ctx.fillText('MYRIAD TALES', midX + 3, 192);
+    this.ctx.fillStyle = '#fef08a';
+    this.ctx.fillText('MYRIAD TALES', midX, 190);
+
+    this.ctx.font = this.getFont(9);
+    this.ctx.fillStyle = '#94a3b8';
+    this.ctx.fillText('~ ECHOES OF THE SHATTERED REALMS ~', midX, 225);
+
+    // 3. Central Authentication Modal Frame (600px wide, 500px high - Centered vertically)
+    const modalW = 600;
+    const modalH = 500;
+    const modalX = midX - Math.floor(modalW / 2);
+    const modalY = 270;
+
+    // Dark backdrop fill with rounded border
+    this.ctx.fillStyle = '#0c0a09';
+    this.ctx.fillRect(modalX + 6, modalY + 6, modalW - 12, modalH - 12);
+    this.draw9Slice('mainPanel9-Slice', modalX, modalY, modalW, modalH);
+
+    // Corner Ornaments (Both corners using the elegant ornateDesign4, with left corner flipped horizontally)
+    this.ctx.save();
+    this.ctx.translate(modalX + 16 + 40, modalY + 16);
+    this.ctx.scale(-1, 1);
+    this.drawOrnateSprite('ornateDesign4', 0, 0, 40, 20);
+    this.ctx.restore();
+
+    this.drawOrnateSprite('ornateDesign4', modalX + modalW - 56, modalY + 16, 40, 20);
+
+    // 4. Mode Switch Tabs (SIGN IN / CREATE ACCOUNT)
+    const tabW = Math.floor((modalW - 64) / 2);
+    const tabH = 38;
+    const tabY = modalY + 48;
+    const tab1X = modalX + 28;
+    const tab2X = tab1X + tabW + 8;
+
+    const isHoverTab1 = this.mouseX >= tab1X && this.mouseX <= tab1X + tabW && this.mouseY >= tabY && this.mouseY <= tabY + tabH;
+    const isHoverTab2 = this.mouseX >= tab2X && this.mouseX <= tab2X + tabW && this.mouseY >= tabY && this.mouseY <= tabY + tabH;
+
+    // Sign In Tab
+    const tab1Active = this.authMode === 'signin';
+    this.draw9Slice(tab1Active ? 'buttonPressed9-Slice' : (isHoverTab1 ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice'), tab1X, tabY, tabW, tabH);
+    this.ctx.font = this.getFont(8);
+    this.ctx.fillStyle = tab1Active ? '#fef08a' : (isHoverTab1 ? '#ffffff' : '#94a3b8');
+    this.ctx.fillText('SIGN IN', tab1X + tabW / 2, tabY + 24);
+
+    // Create Account Tab
+    const tab2Active = this.authMode === 'signup';
+    this.draw9Slice(tab2Active ? 'buttonPressed9-Slice' : (isHoverTab2 ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice'), tab2X, tabY, tabW, tabH);
+    this.ctx.fillStyle = tab2Active ? '#fef08a' : (isHoverTab2 ? '#ffffff' : '#94a3b8');
+    this.ctx.fillText('CREATE ACCOUNT', tab2X + tabW / 2, tabY + 24);
+
+    // 5. Input Fields
+    const fieldW = modalW - 56;
+    const fieldH = 42;
+    const inputX = modalX + 28;
+
+    // Email Label & Input Box
+    const emailLabelY = tabY + 62;
+    this.ctx.textAlign = 'left';
+    this.ctx.font = this.getFont(7);
+    this.ctx.fillStyle = '#cbd5e1';
+    this.ctx.fillText('EMAIL ADDRESS:', inputX, emailLabelY);
+
+    const emailBoxY = emailLabelY + 12;
+    const isEmailActive = this.authActiveField === 'email';
+    this.draw9Slice(isEmailActive ? 'buttonPressed9-Slice' : 'panelFrame9-Slice', inputX, emailBoxY, fieldW, fieldH);
+    this.ctx.fillStyle = '#0a0a0a';
+    this.ctx.fillRect(inputX + 4, emailBoxY + 4, fieldW - 8, fieldH - 8);
+
+    this.ctx.font = this.getFont(8);
+    this.ctx.fillStyle = this.authEmailInput ? '#ffffff' : '#64748b';
+    const emailDisplayText = this.authEmailInput || 'Enter your email...';
+    const emailCursor = (isEmailActive && Math.floor(Date.now() / 500) % 2 === 0) ? '|' : '';
+    this.ctx.fillText(emailDisplayText + (this.authEmailInput ? emailCursor : ''), inputX + 16, emailBoxY + 26);
+
+    // Password Label & Input Box
+    const passLabelY = emailBoxY + 56;
+    this.ctx.font = this.getFont(7);
+    this.ctx.fillStyle = '#cbd5e1';
+    this.ctx.fillText('PASSWORD:', inputX, passLabelY);
+
+    const passBoxY = passLabelY + 12;
+    const isPassActive = this.authActiveField === 'password';
+    this.draw9Slice(isPassActive ? 'buttonPressed9-Slice' : 'panelFrame9-Slice', inputX, passBoxY, fieldW, fieldH);
+    this.ctx.fillStyle = '#0a0a0a';
+    this.ctx.fillRect(inputX + 4, passBoxY + 4, fieldW - 8, fieldH - 8);
+
+    this.ctx.font = this.getFont(8);
+    this.ctx.fillStyle = this.authPasswordInput ? '#ffffff' : '#64748b';
+    const maskedPass = '*'.repeat(this.authPasswordInput.length);
+    const passDisplayText = this.authPasswordInput ? maskedPass : 'Enter password...';
+    const passCursor = (isPassActive && Math.floor(Date.now() / 500) % 2 === 0) ? '|' : '';
+    this.ctx.fillText(passDisplayText + (this.authPasswordInput ? passCursor : ''), inputX + 16, passBoxY + 26);
+
+    // 6. Action Submit Button (LOGIN / REGISTER) - Centered at the bottom area of modal
+    const btnW = 180;
+    const btnH = 42;
+    const btnX = midX - Math.floor(btnW / 2);
+    const btnY = modalY + modalH - btnH - 36;
+    const isHoverBtn = this.mouseX >= btnX && this.mouseX <= btnX + btnW && this.mouseY >= btnY && this.mouseY <= btnY + btnH;
+
+    this.draw9Slice(isHoverBtn ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', btnX, btnY, btnW, btnH);
+    this.ctx.textAlign = 'center';
+    this.ctx.font = this.getFont(8);
+    this.ctx.fillStyle = isHoverBtn ? '#fef08a' : '#ffffff';
+    const btnText = this.authIsLoading 
+      ? 'CONNECTING...' 
+      : (this.authMode === 'signin' ? 'LOGIN' : 'REGISTER');
+    this.ctx.fillText(btnText, btnX + btnW / 2, btnY + 26);
+
+    // Status / Feedback message centered directly above the submit button
+    if (this.authStatusMessage) {
+      this.ctx.textAlign = 'center';
+      this.ctx.font = this.getFont(6);
+      this.ctx.fillStyle = this.authStatusColor;
+      this.ctx.fillText(this.authStatusMessage, midX, btnY - 14);
+      this.ctx.textAlign = 'left';
+    }
+
+    // 7. Settings / Configuration Button (Below modal - centered)
+    const setBtnW = 200;
+    const setBtnH = 38;
+    const setBtnX = midX - Math.floor(setBtnW / 2);
+    const setBtnY = modalY + modalH + 24;
+    const isHoverSettings = this.mouseX >= setBtnX && this.mouseX <= setBtnX + setBtnW && this.mouseY >= setBtnY && this.mouseY <= setBtnY + setBtnH;
+
+    this.draw9Slice(isHoverSettings ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', setBtnX, setBtnY, setBtnW, setBtnH);
+    this.ctx.textAlign = 'center';
+    this.ctx.font = this.getFont(8);
+    this.ctx.fillStyle = isHoverSettings ? '#fef08a' : '#cbd5e1';
+    this.ctx.fillText('SETTINGS', setBtnX + setBtnW / 2, setBtnY + 24);
+
+    // 8. Discord Button (Top-Right Corner)
+    const discBtnW = 150;
+    const discBtnH = 40;
+    const discBtnX = this.canvas.width - discBtnW - 24;
+    const discBtnY = 20;
+    const isHoverDiscord = this.mouseX >= discBtnX && this.mouseX <= discBtnX + discBtnW && this.mouseY >= discBtnY && this.mouseY <= discBtnY + discBtnH;
+
+    this.draw9Slice(isHoverDiscord ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', discBtnX, discBtnY, discBtnW, discBtnH);
+
+    const discTex = this.textures.get('icon_discord');
+    const discLabel = 'DISCORD';
+    this.ctx.font = this.getFont(8);
+    const labelW = this.ctx.measureText(discLabel).width;
+    const iconSize = 20;
+    const iconGap = 10;
+    const contentW = iconSize + iconGap + labelW;
+    const contentStartX = discBtnX + Math.floor((discBtnW - contentW) / 2);
+
+    if (discTex && discTex.complete && discTex.naturalWidth > 0) {
+      const iconY = discBtnY + Math.floor((discBtnH - iconSize) / 2);
+      this.ctx.drawImage(discTex, contentStartX, iconY, iconSize, iconSize);
+
+      this.ctx.textAlign = 'left';
+      this.ctx.fillStyle = isHoverDiscord ? '#5865F2' : '#cbd5e1';
+      this.ctx.fillText(discLabel, contentStartX + iconSize + iconGap, discBtnY + 25);
+    } else {
+      this.ctx.textAlign = 'center';
+      this.ctx.fillStyle = isHoverDiscord ? '#5865F2' : '#cbd5e1';
+      this.ctx.fillText(discLabel, discBtnX + discBtnW / 2, discBtnY + 25);
+    }
+
+    // 9. Footer Info Banner
+    this.ctx.font = this.getFont(6);
+    this.ctx.fillStyle = '#64748b';
+    this.ctx.textAlign = 'left';
+    this.ctx.fillText(FULL_GAME_VERSION, 30, this.canvas.height - 24);
+    this.ctx.textAlign = 'right';
+    this.ctx.fillText('SERVER: SA-EAST (SÃO PAULO)', this.canvas.width - 30, this.canvas.height - 24);
+    this.ctx.textAlign = 'left';
+  }
+
+  public handleTitleScreenClick(mx: number, my: number): void {
+    const midX = Math.floor(this.canvas.width / 2);
+    const modalW = 600;
+    const modalH = 500;
+    const modalX = midX - Math.floor(modalW / 2);
+    const modalY = 270;
+
+    const tabW = Math.floor((modalW - 64) / 2);
+    const tabH = 38;
+    const tabY = modalY + 48;
+    const tab1X = modalX + 28;
+    const tab2X = tab1X + tabW + 8;
+
+    // 1. Tab switches
+    if (mx >= tab1X && mx <= tab1X + tabW && my >= tabY && my <= tabY + tabH) {
+      audio.play('ui_click', 0.6);
+      this.authMode = 'signin';
+      this.authStatusMessage = '';
+      return;
+    }
+    if (mx >= tab2X && mx <= tab2X + tabW && my >= tabY && my <= tabY + tabH) {
+      audio.play('ui_click', 0.6);
+      this.authMode = 'signup';
+      this.authStatusMessage = '';
+      return;
+    }
+
+    // 2. Input Field Focus
+    const fieldW = modalW - 56;
+    const fieldH = 42;
+    const inputX = modalX + 28;
+    const emailBoxY = tabY + 74;
+    const passBoxY = emailBoxY + 68;
+
+    if (mx >= inputX && mx <= inputX + fieldW && my >= emailBoxY && my <= emailBoxY + fieldH) {
+      audio.play('ui_click', 0.6);
+      this.authActiveField = 'email';
+      return;
+    }
+    if (mx >= inputX && mx <= inputX + fieldW && my >= passBoxY && my <= passBoxY + fieldH) {
+      audio.play('ui_click', 0.6);
+      this.authActiveField = 'password';
+      return;
+    }
+
+    // 3. Submit Button (Centered at bottom area of modal)
+    const btnW = 180;
+    const btnH = 42;
+    const btnX = midX - Math.floor(btnW / 2);
+    const btnY = modalY + modalH - btnH - 36;
+    if (mx >= btnX && mx <= btnX + btnW && my >= btnY && my <= btnY + btnH) {
+      audio.play('ui_click', 0.6);
+      this.handleAuthSubmit();
+      return;
+    }
+
+    // 4. Settings Button (Centered below modal)
+    const setBtnW = 200;
+    const setBtnH = 38;
+    const setBtnX = midX - Math.floor(setBtnW / 2);
+    const setBtnY = modalY + modalH + 24;
+    if (mx >= setBtnX && mx <= setBtnX + setBtnW && my >= setBtnY && my <= setBtnY + setBtnH) {
+      audio.play('ui_click', 0.6);
+      this.settingsReturnView = 'title';
+      this.activeView = 'settings';
+      return;
+    }
+
+    // 5. Discord Hyperlink (Top-Right Corner)
+    const discBtnW = 150;
+    const discBtnH = 40;
+    const discBtnX = this.canvas.width - discBtnW - 24;
+    const discBtnY = 20;
+    if (mx >= discBtnX && mx <= discBtnX + discBtnW && my >= discBtnY && my <= discBtnY + discBtnH) {
+      audio.play('ui_click', 0.6);
+      window.open('https://discord.gg/kju3TkHUhC', '_blank', 'noopener,noreferrer');
+      return;
+    }
+  }
+
+  public async handleAuthSubmit(): Promise<void> {
+    if (this.authIsLoading) return;
+
+    const email = this.authEmailInput.trim();
+    const password = this.authPasswordInput.trim();
+
+    if (!email || !email.includes('@')) {
+      this.authStatusMessage = 'Please enter a valid email address.';
+      this.authStatusColor = '#f87171';
+      return;
+    }
+    if (!password || password.length < 6) {
+      this.authStatusMessage = 'Password must be at least 6 characters.';
+      this.authStatusColor = '#f87171';
+      return;
+    }
+
+    this.authIsLoading = true;
+    this.authStatusMessage = 'Authenticating with realm...';
+    this.authStatusColor = '#fef08a';
+
+    if (this.authMode === 'signup') {
+      const res = await CloudSaveManager.signUp(email, password);
+      this.authIsLoading = false;
+      if (res.success) {
+        if (res.user && res.user.identities && res.user.identities.length === 0) {
+          this.authStatusMessage = 'User already exists. Please Sign In.';
+          this.authStatusColor = '#f87171';
+          return;
+        }
+        this.authStatusMessage = 'Account created successfully! Signing in...';
+        this.authStatusColor = '#4ade80';
+        // Auto sign-in after registration
+        const loginRes = await CloudSaveManager.signIn(email, password);
+        if (loginRes.success && loginRes.user) {
+          this.authenticatedUser = loginRes.user;
+          this.accountSaveData = await CloudSaveManager.loadAccount(loginRes.user.id);
+          this.startLoadingTransition({
+            duration: 1.6,
+            targetView: 'character_select'
+          });
+        }
+      } else {
+        this.authStatusMessage = res.message || 'Registration failed.';
+        this.authStatusColor = '#f87171';
+      }
+    } else {
+      const res = await CloudSaveManager.signIn(email, password);
+      this.authIsLoading = false;
+      if (res.success && res.user) {
+        this.authenticatedUser = res.user;
+        this.authStatusMessage = 'Login successful! Entering realm...';
+        this.authStatusColor = '#4ade80';
+
+        // Load user's multi-character account save state
+        this.accountSaveData = await CloudSaveManager.loadAccount(res.user.id);
+        this.startLoadingTransition({
+          duration: 1.6,
+          targetView: 'character_select'
+        });
+      } else {
+        this.authStatusMessage = res.message || 'Invalid email or password.';
+        this.authStatusColor = '#f87171';
+      }
+    }
+  }
+
+  // -------------------------------------------------------------
+  // CHARACTER SELECTION SCREEN (GRID OF 4 CARDS)
+  // -------------------------------------------------------------
+  public drawCharacterSelectScreen(): void {
+    // 1. Dark Void Backdrop
+    this.ctx.fillStyle = '#0a0a0f';
+    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+    const bgTex = this.textures.get('loading_bg_act1');
+    if (bgTex) {
+      this.ctx.save();
+      this.ctx.globalAlpha = 0.20;
+      this.ctx.drawImage(bgTex, 0, 0, this.canvas.width, this.canvas.height);
+      this.ctx.restore();
+    }
+
+    const midX = Math.floor(this.canvas.width / 2);
+
+    // 2. Title Banner
+    this.ctx.textAlign = 'center';
+    this.ctx.font = this.getFont(20);
+    this.ctx.fillStyle = '#1c0404';
+    this.ctx.fillText('CHARACTER SELECTION', midX + 2, 82);
+    this.ctx.fillStyle = '#fef08a';
+    this.ctx.fillText('CHARACTER SELECTION', midX, 80);
+
+    this.ctx.font = this.getFont(8);
+    this.ctx.fillStyle = '#94a3b8';
+    const emailDisplay = this.authenticatedUser?.email || 'Authenticated Realm Hero';
+    this.ctx.fillText(`SELECT YOUR HERO TO ENTER THE REALM • [ ${emailDisplay.toUpperCase()} ]`, midX, 108);
+
+    // Role badge positioned in the bottom-right corner
+    const userRole: import('./CloudSaveManager').UserRole = this.accountSaveData?.role || 'user';
+    const roleColors: Record<import('./CloudSaveManager').UserRole, string> = {
+      admin: '#ef4444',
+      vip: '#eab308',
+      user: '#38bdf8'
+    };
+    const roleColor = roleColors[userRole] || '#38bdf8';
+    this.ctx.textAlign = 'right';
+    this.ctx.font = this.getFont(8);
+    this.ctx.fillStyle = roleColor;
+    this.ctx.fillText(`ROLE: ${userRole.toUpperCase()}`, this.canvas.width - 24, this.canvas.height - 24);
+    this.ctx.textAlign = 'center';
+
+    // 3. Grid of Character Slots (4 Slots)
+    const slotCount = 4;
+    const cardW = 280;
+    const cardH = 480;
+    const gap = 24;
+    const totalW = slotCount * cardW + (slotCount - 1) * gap;
+    const startX = midX - Math.floor(totalW / 2);
+    const startY = 150;
+
+    const chars = this.accountSaveData?.characters || [];
+
+    for (let i = 0; i < slotCount; i++) {
+      const cardX = startX + i * (cardW + gap);
+      const cardY = startY;
+      const char = chars[i];
+      const isSelected = this.selectedSlotIndex === i && !!char;
+      const isHover = this.mouseX >= cardX && this.mouseX <= cardX + cardW && this.mouseY >= cardY && this.mouseY <= cardY + cardH;
+
+      // Dark card backdrop
+      this.ctx.fillStyle = isSelected ? 'rgba(30, 41, 59, 0.6)' : '#0c0a09';
+      this.ctx.fillRect(cardX + 4, cardY + 4, cardW - 8, cardH - 8);
+
+      // Card frame: maintain the clean, ornate mainPanel9-Slice permanently
+      this.draw9Slice('mainPanel9-Slice', cardX, cardY, cardW, cardH);
+
+      if (char) {
+        // --- POPULATED CHARACTER CARD ---
+        const charClass = this.characterClasses[char.characterClassIndex] || this.characterClasses[0];
+        const classId = (charClass.id || 'warrior').toLowerCase();
+
+        // Top Accent Ornaments
+        this.ctx.save();
+        this.ctx.translate(cardX + 16 + 24, cardY + 12);
+        this.ctx.scale(-1, 1);
+        this.drawOrnateSprite('ornateDesign4', 0, 0, 24, 12);
+        this.ctx.restore();
+        this.drawOrnateSprite('ornateDesign4', cardX + cardW - 40, cardY + 12, 24, 12);
+
+        // Character Name
+        this.ctx.textAlign = 'center';
+        this.ctx.font = this.getFont(12);
+        this.ctx.fillStyle = '#ffffff';
+        this.ctx.fillText(char.name.toUpperCase(), cardX + cardW / 2, cardY + 48);
+
+        // Class & Level
+        this.ctx.font = this.getFont(8);
+        this.ctx.fillStyle = '#ffd60a';
+        this.ctx.fillText(`LVL ${char.level} • ${charClass.name.toUpperCase()}`, cardX + cardW / 2, cardY + 70);
+
+        this.drawOrnateSprite('dividerMiddle', cardX + 24, cardY + 84, cardW - 48, 8);
+
+        // Animated Character Sprite Preview
+        const idleTex = this.textures.get(`${classId}_idle`) || this.textures.get('hero_idle');
+        if (idleTex && idleTex.complete && idleTex.naturalWidth > 0) {
+          const frameSize = idleTex.height;
+          const totalFrames = Math.max(1, Math.floor(idleTex.width / frameSize));
+          const animTimer = performance.now() / 150;
+          const frame = Math.floor(animTimer) % totalFrames;
+          const spriteDisplaySize = 120;
+          const sprX = cardX + Math.floor((cardW - spriteDisplaySize) / 2);
+          const sprY = cardY + 110;
+
+          this.ctx.drawImage(
+            idleTex,
+            frame * frameSize,
+            0,
+            frameSize,
+            frameSize,
+            sprX,
+            sprY,
+            spriteDisplaySize,
+            spriteDisplaySize
+          );
+        }
+
+        // Zone Info & Last Saved Date
+        const zoneName = this.getZoneName(char.currentZoneId);
+        this.ctx.font = this.getFont(7);
+        this.ctx.fillStyle = '#94a3b8';
+        this.ctx.fillText(zoneName.toUpperCase(), cardX + cardW / 2, cardY + 260);
+
+        const dateStr = this.formatDate(char.lastPlayedAt || char.createdAt);
+        this.ctx.font = this.getFont(6);
+        this.ctx.fillStyle = '#64748b';
+        this.ctx.fillText(`SAVED: ${dateStr}`, cardX + cardW / 2, cardY + 282);
+
+        this.drawOrnateSprite('dividerMiddle', cardX + 24, cardY + 304, cardW - 48, 8);
+
+        // ENTER Button
+        const enterBtnW = 200;
+        const enterBtnH = 42;
+        const enterBtnX = cardX + Math.floor((cardW - enterBtnW) / 2);
+        const enterBtnY = cardY + 330;
+        const isEnterHover = this.mouseX >= enterBtnX && this.mouseX <= enterBtnX + enterBtnW && this.mouseY >= enterBtnY && this.mouseY <= enterBtnY + enterBtnH;
+
+        this.draw9Slice(isEnterHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', enterBtnX, enterBtnY, enterBtnW, enterBtnH);
+        this.ctx.font = this.getFont(9);
+        this.ctx.fillStyle = isEnterHover ? '#fef08a' : '#ffffff';
+        this.ctx.fillText('ENTER', enterBtnX + enterBtnW / 2, enterBtnY + 27);
+
+        // DELETE Button (positioned lower down near the bottom edge of the card)
+        const isConfirmingDelete = this.characterDeleteConfirmId === char.id;
+        const delBtnW = isConfirmingDelete ? 220 : 120;
+        const delBtnH = 32;
+        const delBtnX = cardX + Math.floor((cardW - delBtnW) / 2);
+        const delBtnY = cardY + 424;
+        const isDelHover = this.mouseX >= delBtnX && this.mouseX <= delBtnX + delBtnW && this.mouseY >= delBtnY && this.mouseY <= delBtnY + delBtnH;
+
+        this.draw9Slice(isDelHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', delBtnX, delBtnY, delBtnW, delBtnH);
+        this.ctx.font = this.getFont(7);
+        this.ctx.fillStyle = isDelHover ? '#f87171' : (isConfirmingDelete ? '#f87171' : '#94a3b8');
+        this.ctx.fillText(isConfirmingDelete ? 'CONFIRM DELETE?' : 'DELETE', delBtnX + delBtnW / 2, delBtnY + 21);
+      } else {
+        // --- EMPTY SLOT (CREATE) ---
+        this.ctx.textAlign = 'center';
+        this.ctx.font = this.getFont(10);
+        this.ctx.fillStyle = '#64748b';
+        this.ctx.fillText(`EMPTY SLOT ${i + 1}`, cardX + cardW / 2, cardY + 160);
+
+        // Plus Icon / Visual Ornament
+        this.ctx.font = this.getFont(24);
+        this.ctx.fillStyle = isHover ? '#fef08a' : '#475569';
+        this.ctx.fillText('+', cardX + cardW / 2, cardY + 230);
+
+        // CREATE Button
+        const createBtnW = 160;
+        const createBtnH = 42;
+        const createBtnX = cardX + Math.floor((cardW - createBtnW) / 2);
+        const createBtnY = cardY + 330;
+        const isCreateHover = this.mouseX >= createBtnX && this.mouseX <= createBtnX + createBtnW && this.mouseY >= createBtnY && this.mouseY <= createBtnY + createBtnH;
+
+        this.draw9Slice(isCreateHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', createBtnX, createBtnY, createBtnW, createBtnH);
+        this.ctx.font = this.getFont(9);
+        this.ctx.fillStyle = isCreateHover ? '#fef08a' : '#ffffff';
+        this.ctx.fillText('CREATE', createBtnX + createBtnW / 2, createBtnY + 27);
+      }
+    }
+
+    // 4. Status Message
+    if (this.charSelectStatusMessage) {
+      this.ctx.textAlign = 'center';
+      this.ctx.font = this.getFont(7);
+      this.ctx.fillStyle = this.charSelectStatusColor;
+      this.ctx.fillText(this.charSelectStatusMessage, midX, startY + cardH + 34);
+    }
+
+    // 5. Bottom Navigation Buttons: LOGOUT / BACK TO TITLE & SETTINGS
+    const navBtnW = 160;
+    const navBtnH = 38;
+    const navY = startY + cardH + 54;
+
+    // Logout Button
+    const logoutBtnX = midX - navBtnW - 12;
+    const isLogoutHover = this.mouseX >= logoutBtnX && this.mouseX <= logoutBtnX + navBtnW && this.mouseY >= navY && this.mouseY <= navY + navBtnH;
+    this.draw9Slice(isLogoutHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', logoutBtnX, navY, navBtnW, navBtnH);
+    this.ctx.textAlign = 'center';
+    this.ctx.font = this.getFont(8);
+    this.ctx.fillStyle = isLogoutHover ? '#f87171' : '#cbd5e1';
+    this.ctx.fillText('LOGOUT', logoutBtnX + navBtnW / 2, navY + 24);
+
+    // Settings Button
+    const setBtnX = midX + 12;
+    const isSetHover = this.mouseX >= setBtnX && this.mouseX <= setBtnX + navBtnW && this.mouseY >= navY && this.mouseY <= navY + navBtnH;
+    this.draw9Slice(isSetHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', setBtnX, navY, navBtnW, navBtnH);
+    this.ctx.fillStyle = isSetHover ? '#fef08a' : '#cbd5e1';
+    this.ctx.fillText('SETTINGS', setBtnX + navBtnW / 2, navY + 24);
+    this.ctx.textAlign = 'left';
+  }
+
+  // -------------------------------------------------------------
+  // CHARACTER CREATION SCREEN
+  // -------------------------------------------------------------
+  public drawCharacterCreateScreen(): void {
+    // 1. Dark Void Backdrop
+    this.ctx.fillStyle = '#0a0a0f';
+    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+    const bgTex = this.textures.get('loading_bg_act1');
+    if (bgTex) {
+      this.ctx.save();
+      this.ctx.globalAlpha = 0.20;
+      this.ctx.drawImage(bgTex, 0, 0, this.canvas.width, this.canvas.height);
+      this.ctx.restore();
+    }
+
+    const midX = Math.floor(this.canvas.width / 2);
+
+    // 2. Title Banner
+    this.ctx.textAlign = 'center';
+    this.ctx.font = this.getFont(20);
+    this.ctx.fillStyle = '#1c0404';
+    this.ctx.fillText('FORGE YOUR HERO', midX + 2, 72);
+    this.ctx.fillStyle = '#fef08a';
+    this.ctx.fillText('FORGE YOUR HERO', midX, 70);
+
+    this.ctx.font = this.getFont(8);
+    this.ctx.fillStyle = '#94a3b8';
+    this.ctx.fillText('NAME YOUR HERO AND CHOOSE YOUR DESTINY', midX, 98);
+
+    // 3. Class Selection Cards (4 Classes, full-width screen layout matching Character Selection)
+    const classCount = 4;
+    const cardW = 280;
+    const cardH = 460;
+    const cardGap = 24;
+    const totalCardsW = classCount * cardW + (classCount - 1) * cardGap;
+    const cardStartX = midX - Math.floor(totalCardsW / 2);
+    const cardStartY = 136;
+
+    const classSummaries = [
+      'Melee, Armor, Brute Force.',
+      'Spells, Elements, Area Damage.',
+      'Bows, Agility, Distance Shots.',
+      'Daggers, Bleed, Shadows & Pets.'
+    ];
+
+    for (let c = 0; c < classCount; c++) {
+      const cx = cardStartX + c * (cardW + cardGap);
+      const cy = cardStartY;
+      const isSelected = this.newCharClassIndex === c;
+      const isHover = this.mouseX >= cx && this.mouseX <= cx + cardW && this.mouseY >= cy && this.mouseY <= cy + cardH;
+
+      const charClass = this.characterClasses[c];
+      const classId = (charClass.id || 'warrior').toLowerCase();
+
+      // Dark card backdrop with subtle highlight when selected
+      this.ctx.fillStyle = isSelected ? 'rgba(30, 41, 59, 0.6)' : '#0c0a09';
+      this.ctx.fillRect(cx + 4, cy + 4, cardW - 8, cardH - 8);
+
+      // Card frame: maintain the clean, ornate mainPanel9-Slice permanently
+      this.draw9Slice('mainPanel9-Slice', cx, cy, cardW, cardH);
+
+      // Top Accent Ornaments
+      this.ctx.save();
+      this.ctx.translate(cx + 16 + 24, cy + 12);
+      this.ctx.scale(-1, 1);
+      this.drawOrnateSprite('ornateDesign4', 0, 0, 24, 12);
+      this.ctx.restore();
+      this.drawOrnateSprite('ornateDesign4', cx + cardW - 40, cy + 12, 24, 12);
+
+      // Class Name
+      this.ctx.textAlign = 'center';
+      this.ctx.font = this.getFont(12);
+      this.ctx.fillStyle = isSelected ? '#fef08a' : (isHover ? '#ffffff' : '#cbd5e1');
+      this.ctx.fillText(charClass.name.toUpperCase(), cx + cardW / 2, cy + 46);
+
+      this.drawOrnateSprite('dividerMiddle', cx + 24, cy + 62, cardW - 48, 8);
+
+      // Animated Sprite Preview
+      const idleTex = this.textures.get(`${classId}_idle`) || this.textures.get('hero_idle');
+      if (idleTex && idleTex.complete && idleTex.naturalWidth > 0) {
+        const frameSize = idleTex.height;
+        const totalFrames = Math.max(1, Math.floor(idleTex.width / frameSize));
+        const animTimer = performance.now() / 150;
+        const frame = Math.floor(animTimer) % totalFrames;
+        const spriteDisplaySize = 120;
+        const sprX = cx + Math.floor((cardW - spriteDisplaySize) / 2);
+        const sprY = cy + 84;
+
+        this.ctx.drawImage(
+          idleTex,
+          frame * frameSize,
+          0,
+          frameSize,
+          frameSize,
+          sprX,
+          sprY,
+          spriteDisplaySize,
+          spriteDisplaySize
+        );
+      }
+
+      this.drawOrnateSprite('dividerMiddle', cx + 24, cy + 220, cardW - 48, 8);
+
+      // Characteristics & Playstyle
+      this.ctx.font = this.getFont(8);
+      this.ctx.fillStyle = isSelected ? '#fef08a' : '#e2e8f0';
+      this.ctx.fillText('CHARACTERISTICS:', cx + cardW / 2, cy + 248);
+
+      this.ctx.font = this.getFont(7.5);
+      this.ctx.fillStyle = '#94a3b8';
+      const summary = classSummaries[c] || '';
+      const words = summary.split(' ');
+      const line1 = words.slice(0, 2).join(' ');
+      const line2 = words.slice(2).join(' ');
+      this.ctx.fillText(line1, cx + cardW / 2, cy + 274);
+      this.ctx.fillText(line2, cx + cardW / 2, cy + 294);
+
+      // Base Attributes
+      this.ctx.font = this.getFont(7);
+      this.ctx.fillStyle = '#64748b';
+      this.ctx.fillText(`HP: ${charClass.baseLife} • MP: ${charClass.baseMana}`, cx + cardW / 2, cy + 336);
+      this.ctx.fillText(`ARMOR: ${charClass.baseArmor}`, cx + cardW / 2, cy + 358);
+
+      // Select / Active Button inside Card
+      const selBtnW = 180;
+      const selBtnH = 38;
+      const selBtnX = cx + Math.floor((cardW - selBtnW) / 2);
+      const selBtnY = cy + 396;
+      const isSelBtnHover = this.mouseX >= selBtnX && this.mouseX <= selBtnX + selBtnW && this.mouseY >= selBtnY && this.mouseY <= selBtnY + selBtnH;
+
+      this.draw9Slice(isSelected ? 'buttonPressed9-Slice' : (isSelBtnHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice'), selBtnX, selBtnY, selBtnW, selBtnH);
+      this.ctx.font = this.getFont(8);
+      this.ctx.fillStyle = isSelected ? '#4ade80' : (isSelBtnHover ? '#fef08a' : '#cbd5e1');
+      this.ctx.fillText(isSelected ? 'SELECTED' : 'CHOOSE', selBtnX + selBtnW / 2, selBtnY + 24);
+    }
+
+    // 4. Character Name Input Box (Positioned directly below the cards)
+    const nameBoxW = 440;
+    const nameBoxH = 42;
+    const nameBoxX = midX - Math.floor(nameBoxW / 2);
+    const nameLabelY = cardStartY + cardH + 28;
+
+    this.ctx.textAlign = 'center';
+    this.ctx.font = this.getFont(8);
+    this.ctx.fillStyle = '#cbd5e1';
+    this.ctx.fillText('CHARACTER NAME:', midX, nameLabelY);
+
+    const nameBoxY = nameLabelY + 10;
+    this.draw9Slice('buttonPressed9-Slice', nameBoxX, nameBoxY, nameBoxW, nameBoxH);
+    this.ctx.fillStyle = '#0a0a0a';
+    this.ctx.fillRect(nameBoxX + 4, nameBoxY + 4, nameBoxW - 8, nameBoxH - 8);
+
+    this.ctx.font = this.getFont(9);
+    this.ctx.fillStyle = this.newCharNameInput ? '#ffffff' : '#64748b';
+    const cursor = (Math.floor(Date.now() / 500) % 2 === 0) ? '|' : '';
+    const displayText = this.newCharNameInput || 'Enter character name...';
+    this.ctx.fillText(displayText + (this.newCharNameInput ? cursor : ''), midX, nameBoxY + 27);
+
+    // 5. Bottom Navigation Buttons: CANCEL & CREATE
+    const actionBtnW = 160;
+    const actionBtnH = 42;
+    const actionY = nameBoxY + nameBoxH + 24;
+
+    // CANCEL Button
+    const cancelX = midX - actionBtnW - 16;
+    const isCancelHover = this.mouseX >= cancelX && this.mouseX <= cancelX + actionBtnW && this.mouseY >= actionY && this.mouseY <= actionY + actionBtnH;
+    this.draw9Slice(isCancelHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', cancelX, actionY, actionBtnW, actionBtnH);
+    this.ctx.textAlign = 'center';
+    this.ctx.font = this.getFont(8);
+    this.ctx.fillStyle = isCancelHover ? '#f87171' : '#cbd5e1';
+    this.ctx.fillText('CANCEL', cancelX + actionBtnW / 2, actionY + 26);
+
+    // CREATE Button
+    const createX = midX + 16;
+    const isCreateHover = this.mouseX >= createX && this.mouseX <= createX + actionBtnW && this.mouseY >= actionY && this.mouseY <= actionY + actionBtnH;
+    this.draw9Slice(isCreateHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', createX, actionY, actionBtnW, actionBtnH);
+    this.ctx.font = this.getFont(8);
+    this.ctx.fillStyle = isCreateHover ? '#fef08a' : '#ffffff';
+    this.ctx.fillText('CREATE', createX + actionBtnW / 2, actionY + 26);
+
+    // Status / Validation message
+    if (this.charSelectStatusMessage) {
+      this.ctx.font = this.getFont(7);
+      this.ctx.fillStyle = this.charSelectStatusColor;
+      this.ctx.fillText(this.charSelectStatusMessage, midX, actionY - 12);
+    }
+    this.ctx.textAlign = 'left';
+  }
+
+  // -------------------------------------------------------------
+  // CHARACTER SELECT CLICK HANDLER
+  // -------------------------------------------------------------
+  public async handleCharacterSelectClick(mx: number, my: number): Promise<void> {
+    const midX = Math.floor(this.canvas.width / 2);
+    const slotCount = 4;
+    const cardW = 280;
+    const cardH = 480;
+    const gap = 24;
+    const totalW = slotCount * cardW + (slotCount - 1) * gap;
+    const startX = midX - Math.floor(totalW / 2);
+    const startY = 150;
+
+    const chars = this.accountSaveData?.characters || [];
+
+    for (let i = 0; i < slotCount; i++) {
+      const cardX = startX + i * (cardW + gap);
+      const cardY = startY;
+      const char = chars[i];
+
+      if (char) {
+        // 1. Check ENTER Button
+        const enterBtnW = 200;
+        const enterBtnH = 42;
+        const enterBtnX = cardX + Math.floor((cardW - enterBtnW) / 2);
+        const enterBtnY = cardY + 330;
+        if (mx >= enterBtnX && mx <= enterBtnX + enterBtnW && my >= enterBtnY && my <= enterBtnY + enterBtnH) {
+          audio.play('ui_click', 0.6);
+          this.enterGameWithCharacter(char);
+          return;
+        }
+
+        // 2. Check DELETE Button
+        const isConfirmingDelete = this.characterDeleteConfirmId === char.id;
+        const delBtnW = isConfirmingDelete ? 220 : 120;
+        const delBtnH = 32;
+        const delBtnX = cardX + Math.floor((cardW - delBtnW) / 2);
+        const delBtnY = cardY + 424;
+        if (mx >= delBtnX && mx <= delBtnX + delBtnW && my >= delBtnY && my <= delBtnY + delBtnH) {
+          audio.play('ui_click', 0.6);
+          if (isConfirmingDelete) {
+            await this.deleteCharacter(char.id);
+            this.characterDeleteConfirmId = null;
+          } else {
+            this.characterDeleteConfirmId = char.id;
+          }
+          return;
+        }
+
+        // Click anywhere on card selects it
+        if (mx >= cardX && mx <= cardX + cardW && my >= cardY && my <= cardY + cardH) {
+          this.selectedSlotIndex = i;
+          if (this.characterDeleteConfirmId && this.characterDeleteConfirmId !== char.id) {
+            this.characterDeleteConfirmId = null;
+          }
+          return;
+        }
+      } else {
+        // Empty slot - check CREATE Button or Card Click
+        const createBtnW = 160;
+        const createBtnH = 42;
+        const createBtnX = cardX + Math.floor((cardW - createBtnW) / 2);
+        const createBtnY = cardY + 330;
+        if (mx >= createBtnX && mx <= createBtnX + createBtnW && my >= createBtnY && my <= createBtnY + createBtnH) {
+          audio.play('ui_click', 0.6);
+          this.selectedSlotIndex = i;
+          this.newCharNameInput = '';
+          this.newCharClassIndex = 0;
+          this.charSelectStatusMessage = '';
+          this.activeView = 'character_create';
+          return;
+        }
+        if (mx >= cardX && mx <= cardX + cardW && my >= cardY && my <= cardY + cardH) {
+          audio.play('ui_click', 0.6);
+          this.selectedSlotIndex = i;
+          this.newCharNameInput = '';
+          this.newCharClassIndex = 0;
+          this.charSelectStatusMessage = '';
+          this.activeView = 'character_create';
+          return;
+        }
+      }
+    }
+
+    // Bottom Navigation Buttons
+    const navBtnW = 160;
+    const navBtnH = 38;
+    const navY = startY + cardH + 54;
+
+    // Logout Button
+    const logoutBtnX = midX - navBtnW - 12;
+    if (mx >= logoutBtnX && mx <= logoutBtnX + navBtnW && my >= navY && my <= navY + navBtnH) {
+      audio.play('ui_click', 0.6);
+      if (this.activeCharacterId) {
+        await this.saveActiveCharacterData().catch(() => {});
+      } else if (this.accountSaveData) {
+        await CloudSaveManager.saveAccount(this.accountSaveData).catch(() => {});
+      }
+      await CloudSaveManager.signOut();
+      this.authenticatedUser = null;
+      this.activeCharacterId = null;
+      this.startLoadingTransition({
+        duration: 1.5,
+        targetView: 'title'
+      });
+      return;
+    }
+
+    // Settings Button
+    const setBtnX = midX + 12;
+    if (mx >= setBtnX && mx <= setBtnX + navBtnW && my >= navY && my <= navY + navBtnH) {
+      audio.play('ui_click', 0.6);
+      this.settingsReturnView = 'character_select';
+      this.activeView = 'settings';
+      return;
+    }
+  }
+
+  // -------------------------------------------------------------
+  // CHARACTER CREATE CLICK HANDLER
+  // -------------------------------------------------------------
+  public handleCharacterCreateClick(mx: number, my: number): void {
+    const midX = Math.floor(this.canvas.width / 2);
+
+    // 1. Class Selection Cards
+    const classCount = 4;
+    const cardW = 280;
+    const cardH = 460;
+    const cardGap = 24;
+    const totalCardsW = classCount * cardW + (classCount - 1) * cardGap;
+    const cardStartX = midX - Math.floor(totalCardsW / 2);
+    const cardStartY = 136;
+
+    for (let c = 0; c < classCount; c++) {
+      const cx = cardStartX + c * (cardW + cardGap);
+      const cy = cardStartY;
+      if (mx >= cx && mx <= cx + cardW && my >= cy && my <= cy + cardH) {
+        audio.play('ui_click', 0.6);
+        this.newCharClassIndex = c;
+        return;
+      }
+    }
+
+    // 2. Action Buttons: CANCEL & CREATE
+    const nameBoxH = 42;
+    const nameLabelY = cardStartY + cardH + 28;
+    const nameBoxY = nameLabelY + 10;
+    const actionBtnW = 160;
+    const actionBtnH = 42;
+    const actionY = nameBoxY + nameBoxH + 24;
+
+    // CANCEL
+    const cancelX = midX - actionBtnW - 16;
+    if (mx >= cancelX && mx <= cancelX + actionBtnW && my >= actionY && my <= actionY + actionBtnH) {
+      audio.play('ui_click', 0.6);
+      this.activeView = 'character_select';
+      this.charSelectStatusMessage = '';
+      return;
+    }
+
+    // CREATE
+    const createX = midX + 16;
+    if (mx >= createX && mx <= createX + actionBtnW && my >= actionY && my <= actionY + actionBtnH) {
+      audio.play('ui_click', 0.6);
+      this.handleCharacterCreateSubmit();
+      return;
+    }
+  }
+
+  // -------------------------------------------------------------
+  // CHARACTER CREATION SUBMIT ACTION
+  // -------------------------------------------------------------
+  public async handleCharacterCreateSubmit(): Promise<void> {
+    const name = this.newCharNameInput.trim();
+    if (!name || name.length < 2) {
+      this.charSelectStatusMessage = 'Name must be at least 2 characters.';
+      this.charSelectStatusColor = '#f87171';
+      return;
+    }
+
+    const userId = this.authenticatedUser?.id || CloudSaveManager.getOrCreateUserId();
+    if (!this.accountSaveData) {
+      this.accountSaveData = {
+        userId,
+        characters: [],
+        updatedAt: Date.now()
+      };
+    }
+
+    const classIdx = this.newCharClassIndex;
+    const charClass = this.characterClasses[classIdx] || this.characterClasses[0];
+    const defaultSkills = this.getDefaultSkillsForClass(charClass.id);
+
+    const newChar: import('./CloudSaveManager').CharacterSaveData = {
+      id: 'char_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 7),
+      name,
+      characterClassIndex: classIdx,
+      level: 1,
+      currentZoneId: 'act1_stage1',
+      currentXp: 0,
+      nextLevelXp: 100,
+      gold: 0,
+      selectedBloodlineIndex: 0,
+      selectedAscendancyIds: [],
+      materials: { ironScraps: 0, arcaneDust: 0, forgedIngot: 0, voidCore: 0 },
+      playerMaterials: { scrap: 0, arcane_dust: 0, forged_steel: 0, primordial_essence: 0, void_core: 0 },
+      playerEquippedSkills: defaultSkills,
+      allocatedPassiveNodes: [],
+      passivePointsAvailable: 0,
+      equipment: {},
+      inventory: Array(20).fill(null),
+      unlockedWaypoints: ['act1_stage1'],
+      createdAt: Date.now(),
+      lastPlayedAt: Date.now()
+    };
+
+    this.accountSaveData.characters.push(newChar);
+    this.accountSaveData.activeCharacterId = newChar.id;
+
+    await CloudSaveManager.saveAccount(this.accountSaveData);
+    this.enterGameWithCharacter(newChar);
+  }
+
+  // -------------------------------------------------------------
+  // ENTER REALM WITH CHOSEN CHARACTER
+  // -------------------------------------------------------------
+  public enterGameWithCharacter(char: import('./CloudSaveManager').CharacterSaveData): void {
+    this.activeCharacterId = char.id;
+    this.selectedClassIndex = char.characterClassIndex;
+    this.player.level = char.level;
+    this.player.currentXp = char.currentXp;
+    this.player.nextLevelXp = char.nextLevelXp;
+    this.player.gold = char.gold;
+    this.selectedBloodlineIndex = char.selectedBloodlineIndex || 0;
+    this.selectedAscendancyIds = [...(char.selectedAscendancyIds || [])];
+
+    if (char.materials) this.player.materials = { ...this.player.materials, ...char.materials };
+    if (char.playerMaterials) this.playerMaterials = { ...this.playerMaterials, ...char.playerMaterials };
+    if (Array.isArray(char.playerEquippedSkills) && char.playerEquippedSkills.length === 4) {
+      this.playerEquippedSkills = [...char.playerEquippedSkills];
+    } else {
+      const curClass = this.characterClasses[this.selectedClassIndex] || this.characterClasses[0];
+      this.playerEquippedSkills = this.getDefaultSkillsForClass(curClass.id);
+    }
+
+    // Passive Tree
+    this.passiveTree.allocatedNodes.clear();
+    if (Array.isArray(char.allocatedPassiveNodes)) {
+      for (const n of char.allocatedPassiveNodes) {
+        const numId = Number(n);
+        if (!isNaN(numId)) {
+          this.passiveTree.allocatedNodes.add(numId);
+          const node = this.passiveTree.nodes.get(numId);
+          if (node) node.allocated = true;
+        }
+      }
+    }
+    this.passiveTree.availablePoints = char.passivePointsAvailable ?? 0;
+
+    // Equipment & Inventory
+    this.equipment = {
+      helm: null, amulet: null, weapon: null, chest: null,
+      shield: null, gloves: null, ring1: null, ring2: null,
+      belt: null, legs: null, boots: null
+    };
+    if (char.equipment) {
+      this.equipment = { ...this.equipment, ...char.equipment };
+    }
+    for (let i = 0; i < 20; i++) {
+      this.inventory[i] = (char.inventory && char.inventory[i]) || null;
+    }
+
+    // Waypoints
+    if (Array.isArray(char.unlockedWaypoints)) {
+      for (const wpId of char.unlockedWaypoints) {
+        const wp = this.worldMap.waypoints.get(wpId);
+        if (wp && wp.status === 'locked') {
+          wp.status = 'unlocked';
+        }
+      }
+    }
+
+    this.recalculateStats();
+    this.player.hp = this.player.maxHp;
+    this.player.mana = this.player.maxMana;
+
+    const startZone = char.currentZoneId || 'act1_stage1';
+    this.travelToZone(startZone, false);
+  }
+
+  // -------------------------------------------------------------
+  // DELETE CHARACTER ACTION
+  // -------------------------------------------------------------
+  public async deleteCharacter(charId: string): Promise<void> {
+    if (!this.accountSaveData) return;
+    this.accountSaveData.characters = this.accountSaveData.characters.filter(c => c.id !== charId);
+    if (this.activeCharacterId === charId) {
+      this.activeCharacterId = null;
+    }
+    await CloudSaveManager.saveAccount(this.accountSaveData);
+    this.charSelectStatusMessage = 'Character removed from realm.';
+    this.charSelectStatusColor = '#94a3b8';
+  }
+
+  // -------------------------------------------------------------
+  // SAVE ACTIVE CHARACTER DATA TO ACCOUNT
+  // -------------------------------------------------------------
+  public async saveActiveCharacterData(): Promise<void> {
+    if (!this.accountSaveData || !this.activeCharacterId) return;
+
+    const char = this.accountSaveData.characters.find(c => c.id === this.activeCharacterId);
+    if (!char) return;
+
+    char.characterClassIndex = this.selectedClassIndex;
+    char.level = this.player.level;
+    char.currentXp = this.player.currentXp;
+    char.nextLevelXp = this.player.nextLevelXp;
+    char.gold = this.player.gold;
+    char.selectedBloodlineIndex = this.selectedBloodlineIndex;
+    char.selectedAscendancyIds = [...this.selectedAscendancyIds];
+    char.currentZoneId = this.currentZone?.id || 'act1_stage1';
+
+    if (this.player.materials) char.materials = { ...this.player.materials };
+    if (this.playerMaterials) char.playerMaterials = { ...this.playerMaterials };
+    char.playerEquippedSkills = [...this.playerEquippedSkills];
+
+    char.allocatedPassiveNodes = Array.from(this.passiveTree.allocatedNodes).map(n => n.toString());
+    char.passivePointsAvailable = this.passiveTree.availablePoints;
+
+    char.equipment = { ...this.equipment };
+    char.inventory = this.inventory.map(item => item ? { ...item } : null);
+
+    const unlockedWps: string[] = [];
+    this.worldMap.waypoints.forEach((wp, id) => {
+      if (wp.status === 'unlocked') {
+        unlockedWps.push(id);
+      }
+    });
+    char.unlockedWaypoints = unlockedWps;
+    char.lastPlayedAt = Date.now();
+
+    this.accountSaveData.activeCharacterId = this.activeCharacterId;
+    this.accountSaveData.updatedAt = Date.now();
+
+    await CloudSaveManager.saveAccount(this.accountSaveData);
+  }
+
+  // Helper method: get clean display zone name
+  private getZoneName(zoneId: string): string {
+    const wp = this.worldMap.waypoints.get(zoneId);
+    if (wp) return wp.name;
+    if (zoneId === 'act1_stage1') return 'Oakhaven Town (Act 1)';
+    if (zoneId === 'act2_stage1') return 'Port of Shadows (Act 2)';
+    if (zoneId === 'act3_stage1') return 'Iron Bastion (Act 3)';
+    return zoneId;
+  }
+
+  // Helper method: format timestamp to readable date
+  private formatDate(timestamp: number): string {
+    if (!timestamp) return 'Recent';
+    const d = new Date(timestamp);
+    const day = String(d.getDate()).padStart(2, '0');
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const hours = String(d.getHours()).padStart(2, '0');
+    const mins = String(d.getMinutes()).padStart(2, '0');
+    return `${day}/${month} ${hours}:${mins}`;
+  }
 }
+
 

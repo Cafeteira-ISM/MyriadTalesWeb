@@ -19,6 +19,35 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
     - **Coluna Esquerda:** 3 botões de teleporte rápido direto por Ato (`ACT 1: OAKHAVEN TOWN` -> `act1_stage1`, `ACT 2: PORT OF SHADOWS` -> `act2_stage1`, `ACT 3: IRON BASTION` -> `act3_stage1`) com altura de 38px, moldura 9-slice interativa com hover, indicador/badge `CURRENT` no ato ativo e carregamento suave com `travelToZone()`.
     - **Coluna Direita:** Botões compactos de troca de classe (`WARRIOR`, `MAGE`, `HUNTER`, `ROGUE`) com indicador `ACTIVE`.
 - [x] Ocultar os botões de abas centrais do topo (`MAP` e `TOWN` / `COMBAT`) durante a exibição da tela `Settings`, mantendo o topo limpo e reservado apenas para o botão `CFG`.
+- [x] **Aba GENERAL in-game e Retorno à Seleção de Personagens:**
+  - Adicionada a aba `GENERAL` como a última aba das Configurações (`GRAPHICS`, `AUDIO`, `DEVTOOLS` [se admin], `GENERAL`).
+  - A aba `GENERAL` é renderizada e manipulada exclusivamente quando as configurações são acessadas in-game (oculta na tela inicial / Title Screen).
+  - Inclui o botão `RETURN TO CHARACTER SELECTION`, posicionado na parte inferior central, que aciona o método `saveActiveCharacterData()` para persistir com segurança o progresso do personagem ativo no Supabase/LocalStorage e redireciona para a tela de Seleção de Personagens (`character_select`).
+- [x] **Transições Universais com Tela de Loading:**
+  - Implementado o método flexível `startLoadingTransition({ duration, pendingZoneId, targetView, onMiddle })` no `GameEngine.ts`.
+  - A tela de carregamento oficial com arte de fundo, barra de progresso, ícone de livro animado e dicas de lore agora cobre e é renderizada sobre todas as visões (`title`, `character_select`, `character_create`, `settings`, `game`, `tree`, `map`, etc.).
+  - Integrada nas seguintes transições:
+    - **Login / Cadastro:** Ao autenticar na Title Screen, carrega suavemente para a Seleção de Personagens.
+    - **Restauração de Sessão:** Ao iniciar o jogo já logado, transiciona para a Seleção de Personagens.
+    - **Entrada no Jogo:** Ao clicar em `ENTER` ou criar um herói, aciona o carregamento completo para o mundo ativo.
+    - **Logout:** Ao sair da Seleção de Personagens, transiciona suavemente de volta para a Title Screen.
+    - **Retorno via Settings (General):** Ao clicar em `RETURN TO CHARACTER SELECTION`, salva os dados e transiciona com loading para a Seleção de Personagens.
+  - Bloqueio estrito de inputs de teclado e cliques de mouse enquanto a tela de loading estiver ativa (`isLoadingScreen`).
+- [x] **Persistência Forçada em Logout, Fechamento de Aba e Transições (v0.1.010 ALPHA):**
+  - O botão `LOGOUT` da Seleção de Personagens agora força a sincronização completa e assíncrona (`saveActiveCharacterData()` ou `saveAccount()`) no Supabase antes de desautenticar a sessão e descarregar para a Title Screen.
+  - O atalho `Escape` na tela de Seleção de Personagens agora também aciona o salvamento forçado antes de sair da conta.
+  - Eventos de fechamento de janela (`beforeunload` e `pagehide`) agora capturam e salvam o estado de forma segura tanto para heróis ativos quanto para a conta em nuvem.
+- [x] **Preservação Visual de Cards e Forge Your Hero Full-Screen (v0.1.011 / v0.1.012 ALPHA):**
+  - **Character Selection:** Removido o efeito vermelho (`buttonHovered9-Slice` / `buttonPressed9-Slice`) que alterava a moldura dos cards ao passar o mouse ou selecionar um personagem. Agora todos os cards mantêm permanentemente a arte limpa e detalhada de `mainPanel9-Slice`, utilizando um sutil preenchimento azul escuro translúcido no fundo apenas para sinalizar a seleção sem descaracterizar a arte original.
+  - **Forge Your Hero:** A tela de criação agora ocupa a tela inteira (ao invés de um modal compacto no meio), harmonizando com o padrão de layout de tela cheia da Seleção de Personagens.
+  - **Polimento Forge Your Hero:**
+    - Reposicionada a caixa de entrada do Nickname do herói (`CHARACTER NAME:`) para ficar centralizada logo abaixo da grade de cards de classe.
+    - Removido o subtítulo em amarelo redundante abaixo do nome da classe, mantendo o topo limpo e reservado para a seção oficial `CHARACTERISTICS:`.
+    - Os 4 cards de classe foram calibrados para `280x460` iniciando logo abaixo do título, com sprites de 120px e botões internos de `CHOOSE` / `SELECTED`.
+    - Botões de navegação `CANCEL` e `CREATE` agora ficam posicionados logo abaixo do campo de nome, com hitboxes rigorosamente sincronizadas.
+- [x] **Remoção de Redundância do Botão CFG em Settings (v0.1.013 ALPHA):**
+  - O botão de configurações (`CFG`) localizado no canto superior direito da barra de topo agora é ocultado e tem seus cliques desativados enquanto o jogador estiver dentro da tela de Configurações (`activeView === 'settings'`).
+  - O retorno é feito de forma limpa exclusivamente pelo botão `BACK` na aba da janela ou pressionando `Escape`.
 - [x] **Clamping de Câmera e Bloqueio de Área Escura:** Câmera agora trava nos limites das bordas da arena (`1400x1400`), impedindo a visualização do espaço preto/vazio fora do mapa, com projeção de mouse recalculada (`cameraX`, `cameraY`) e `minCameraZoom` calibrado para 1.38.
 
 ---
@@ -601,9 +630,40 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
 - [x] **Isolamento de Cliques de Mouse nas Telas e Menus de UI (Click-Leak Quarantine):**
   - Corrigido vazamento de eventos de `mousedown` através de janelas e sobreposições (`activeView === 'map'`, `'tree'`, `'ascendancy'`, `'spellbook'`, `'inventory'`, `'settings'`).
   - Bloqueio estrito no ouvinte de eventos do canvas com retornos imediatos (`return;`), garantindo que interações, cliques em áreas vazias ou arraste de itens dentro de modais nunca acionem disparos de ataques (`triggerAttack`) ou movimentação do personagem na arena de jogo (`targetMovePos` e `isGroundClickStarted`).
-- [x] **[TASK-12] Persistência em Nuvem com Supabase e Fallback Local (`CloudSaveManager`):**
-  - Banco de dados PostgreSQL serverless provisionado no Supabase via Vercel Storage (região São Paulo `gru1`).
-  - Tabela `player_saves` criada com proteção RLS (Row Level Security) e coluna `save_data jsonb` contendo snapshot completo: nível, XP, ouro, classe, sangue, ascendências, materiais da forja, habilidades equipadas, nós alocados da árvore de passivas, equipamentos vestidos, satchel de 20 slots e waypoints desbloqueados.
-  - Sincronização inteligente com state locks assíncronos (`isSaving`, `isLoading`), auto-save na troca de zonas (`applyZoneTransfer`), auto-save periódico a cada 3 minutos e salvamento emergencial no encerramento de aba (`beforeunload`).
-  - Fallback transparente e resiliente em `LocalStorage` para funcionamento offline e sem interrupções.
-
+- [x] **[TASK-13] Tela de Título e Autenticação Supabase Auth (`TitleScreen`):**
+  - Implementada a visualização inicial `activeView = 'title'` com logotipo estilizado de Myriad Tales e atmosfera retrô Full HD.
+  - Painel de autenticação central 9-slice Ornate Dark Red (`600x500` px) com abas comutáveis `SIGN IN` e `CREATE ACCOUNT`.
+  - Campos de entrada de texto nativos no Canvas para `EMAIL ADDRESS` e `PASSWORD` (com máscara de caracteres `***`), alternância rápida via tecla `Tab`, submissão via `Enter` e cursor piscante dinâmico.
+  - Conexão oficial com Supabase Auth via `CloudSaveManager.signIn()` e `signUp()`. Auto-login resiliente via `getCurrentSessionUser()` restaurando a sessão existente sem exigir redigitação.
+  - Botão dedicado `SETTINGS` abrindo o modal de configurações de áudio/gráficos antes de entrar no jogo, com retorno seguro para a tela de título via `Escape` ou pelo botão de fechamento `MENU`/`BACK`.
+  - Quarentena de HUD na tela de configurações quando o jogador não estiver autenticado, impedindo vazamento de controles de navegação para a jogabilidade.
+- [x] **[TASK-14] Tela de Seleção e Criação de Personagens (`CharacterSelect` & `CharacterCreate`):**
+  - **Grid de Slots de Personagem (`activeView === 'character_select'`):**
+    - Grid horizontal com 4 slots de personagem em moldura 9-slice Ornate Dark Red (`280x480` px cada).
+    - **Cards de Heróis Existentes:** Nome do personagem em destaque, classe e nível atual em amarelo ouro, divisor rúnico central, animação contínua Idle 16-bit com espelhamento horizontal, nome da zona/cidade atual em que se encontra, timestamp da última data de save, botão `ENTER` para entrar no reino e botão `DELETE` com confirmação de segurança (`CONFIRM DELETE?`).
+    - **Cards de Slots Vazios:** Indicador visual de slot vazio, ícone rúnico central `+` e botão limpo `CREATE`.
+    - Barra inferior com botões `LOGOUT` (para deslogar e retornar à tela de título) e `SETTINGS` (com retorno seguro para a seleção).
+  - **Tela de Criação de Personagens (`activeView === 'character_create'`):**
+    - Painel central rúnico de criação (`1000x680` px) com campo interativo de digitação para o Nome do Herói (com cursor dinâmico e validação).
+    - Seletor das 4 Classes Oficiais com cartões 9-slice interativos:
+      - **Warrior:** Melee, Armor, Brute Force.
+      - **Mage:** Spells, Elements, Area Damage.
+      - **Hunter:** Bows, Agility, Distance Shots.
+      - **Rogue:** Daggers, Bleed, Shadows & Pets.
+    - Cada classe exibe seu sprite Idle animado em tempo real, características principais, atributos base e indicador visual `SELECTED`.
+    - Botão `CREATE` que inicializa o herói com habilidades padrão, salva a conta no banco de dados Supabase e transporta o jogador diretamente para Oakhaven Town (`act1_stage1`).
+    - Botão `CANCEL` e atalho `Escape` para retornar à tela de seleção sem alterações.
+  - **Botão Oficial Discord na Tela de Título:**
+    - Reposicionado no canto superior direito da tela (`x: width - 174`, `y: 20`, dimensões `150x40` px) com alinhamento e centralização harmônica do ícone (`20x20` px) e tipografia `DISCORD`.
+    - Botão `SETTINGS` mantido centralizado na parte inferior do modal.
+    - Integrado como hyperlink seguro (`window.open('https://discord.gg/kju3TkHUhC', '_blank')`), abrindo a comunidade oficial do jogo diretamente em nova aba do navegador.
+  - **Centralização Vertical do Modal na Title Screen:**
+    - Ajustado o posicionamento vertical da Title Screen no canvas 1080p: banner de título descido para `y: 190` e modal de autenticação descido para `y: 270`, alcançando equilíbrio geométrico entre topo, centro e base da tela.
+  - **Sistema de Tipos de Usuário (Roles: Admin, VIP, User):**
+    - Definido tipo estrito `UserRole = 'admin' | 'vip' | 'user'` na persistência de conta (`CloudSaveManager.ts`).
+    - Exibição de badge dinâmico de role na tela de seleção de personagens (`Character Selection`) com cores dedicadas: Vermelho `#ef4444` para `ADMIN`, Dourado `#eab308` para `VIP` e Azul `#38bdf8` para `USER`.
+    - Quarentena de permissões na tela de configurações (`Settings`): a aba `DEVTOOLS` agora só é renderizada e acessível para usuários autenticados com role `admin`. Contas `user` e `vip` visualizam apenas `GRAPHICS` e `AUDIO`.
+  - **Purificação da Economia e Pontos Iniciais do Herói:**
+    - Corrigido estado inicial herdado de testes de depuração: `player.gold` resetado para `0`, `passiveTree.availablePoints` resetado para `0` (nível 1 começa com zero pontos para alocação) e todos os materiais (`ironScraps`, `arcaneDust`, `forgedIngot`, `voidCore`, `scrap`, `forged_steel`, `primordial_essence`) zerados.
+    - O botão `RESET POINTS` na árvore de passivas agora reembolsa dinamicamente a quantidade de nós ativos (`allocatedNodes.size`) em vez de forçar um valor fixo de 25.
+  - Versão incrementada para `v0.1.007 ALPHA`.

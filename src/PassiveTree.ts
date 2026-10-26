@@ -17,7 +17,7 @@ export interface PassiveNode {
 export class PassiveTree {
   public nodes: Map<number, PassiveNode> = new Map();
   public allocatedNodes: Set<number> = new Set(); // Start empty - player chooses any constellation entry star
-  public availablePoints: number = 25;
+  public availablePoints: number = 0;
 
   public panX: number = 0;
   public panY: number = 0;
@@ -159,8 +159,8 @@ export class PassiveTree {
   }
 
   public resetTree() {
+    this.availablePoints += this.allocatedNodes.size;
     this.allocatedNodes.clear();
-    this.availablePoints = 25;
   }
 
   public recenter() {
