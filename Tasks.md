@@ -45,9 +45,13 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
     - Removido o subtítulo em amarelo redundante abaixo do nome da classe, mantendo o topo limpo e reservado para a seção oficial `CHARACTERISTICS:`.
     - Os 4 cards de classe foram calibrados para `280x460` iniciando logo abaixo do título, com sprites de 120px e botões internos de `CHOOSE` / `SELECTED`.
     - Botões de navegação `CANCEL` e `CREATE` agora ficam posicionados logo abaixo do campo de nome, com hitboxes rigorosamente sincronizadas.
-- [x] **Remoção de Redundância do Botão CFG em Settings (v0.1.013 ALPHA):**
-  - O botão de configurações (`CFG`) localizado no canto superior direito da barra de topo agora é ocultado e tem seus cliques desativados enquanto o jogador estiver dentro da tela de Configurações (`activeView === 'settings'`).
-  - O retorno é feito de forma limpa exclusivamente pelo botão `BACK` na aba da janela ou pressionando `Escape`.
+- [x] **Remoção do Botão CFG em Telas de Progressão e Telas Dedicadas (v0.1.014 ALPHA):**
+  - O botão `CFG` no canto superior direito agora fica completamente oculto e desativado nas seguintes visualizações:
+    - `tree` (Árvore de Passivas)
+    - `ascendancy` (Labirinto de Ascendência)
+    - `spellbook` (Grimório de Habilidades Ativas)
+    - `settings` (Menu de Configurações)
+  - Em todas essas telas, o jogador conta com a navegação central (`TOWN` / `MAP`) e o botão `BACK` ou tecla `Escape` para retornar, mantendo o topo da interface limpo e sem sobreposições visuais indesejadas.
 - [x] **Clamping de Câmera e Bloqueio de Área Escura:** Câmera agora trava nos limites das bordas da arena (`1400x1400`), impedindo a visualização do espaço preto/vazio fora do mapa, com projeção de mouse recalculada (`cameraX`, `cameraY`) e `minCameraZoom` calibrado para 1.38.
 
 ---

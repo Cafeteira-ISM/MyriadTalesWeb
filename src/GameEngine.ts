@@ -1892,8 +1892,9 @@ export class GameEngine {
 
       // Check Top Header Navigation Tabs and Settings Button
       if (this.mouseY >= 14 && this.mouseY <= 56) {
-        // Settings Button (at far right of top bar: canvas.width - 38 - 28, only clickable outside settings)
-        if (this.activeView !== 'settings') {
+        // Settings Button (at far right of top bar: canvas.width - 38 - 28, only clickable outside settings/tree/ascendancy/spellbook)
+        const hideCfgViews = ['settings', 'tree', 'ascendancy', 'spellbook'];
+        if (!hideCfgViews.includes(this.activeView)) {
           const cfgSize = 38;
           const cfgX = this.canvas.width - cfgSize - 28;
           const cfgY = 16;
@@ -4860,8 +4861,9 @@ export class GameEngine {
       this.ctx.textAlign = 'left';
     });
 
-    // Settings Button (at the end of top bar, styled like skill slots, visible in game/inventory/tree/etc., hidden inside settings)
-    if (this.activeView !== 'settings') {
+    // Settings Button (at the end of top bar, styled like skill slots, hidden inside settings, tree, ascendancy and spellbook)
+    const hideCfgViews = ['settings', 'tree', 'ascendancy', 'spellbook'];
+    if (!hideCfgViews.includes(this.activeView)) {
       const cfgSize = 38;
       const cfgX = this.canvas.width - cfgSize - 28;
       const cfgY = 16;
