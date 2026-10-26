@@ -51,7 +51,27 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
     - `ascendancy` (Labirinto de Ascendência)
     - `spellbook` (Grimório de Habilidades Ativas)
     - `settings` (Menu de Configurações)
-  - Em todas essas telas, o jogador conta com a navegação central (`TOWN` / `MAP`) e o botão `BACK` ou tecla `Escape` para retornar, mantendo o topo da interface limpo e sem sobreposições visuais indesejadas.
+- [x] **Morte e Respawn Seguro na Última Cidade (v0.1.015 ALPHA):**
+  - Implementado o rastreamento dinâmico de `lastVisitedTownId`. Sempre que o jogador pisa em uma cidade (`isTown: true`), o identificador da cidade é gravado.
+  - Ao esgotar a vida (`player.hp <= 0`), o personagem completa a animação de queda, tem todos os debuffs limpos e aciona uma tela de carregamento suave (`startLoadingTransition`), renascendo com vida e mana cheias no centro da última cidade visitada com save forçado.
+- [x] **Sistema de Cooldown nas Poções (v0.1.015 ALPHA):**
+  - Adicionado tempo de recarga de **2.0 segundos** para as poções de vida (`healthPotionCooldown`) e mana (`manaPotionCooldown`), com precisão float no loop de delta time.
+  - Criados os métodos dedicados `useHealthPotion()` e `useManaPotion()`, bloqueando o consumo caso o herói esteja em cooldown, morto ou já com vitais cheios, e gerando números flutuantes de cura coloridos (+80 verde, +50 azul).
+  - Slots de poção no HUD inferior (teclas Q e E) agora exibem overlay escuro translúcido com preenchimento vertical proporcional ao cooldown restante e texto regressivo em segundos (ex: `1.8s`).
+- [x] **Feedback Acolhedor de Verificação de E-mail (Supabase):**
+  - O modal de autenticação agora intercepta e traduz erros e retornos de e-mail não confirmado ou pendente de verificação, exibindo instruções claras em azul ciano `#38bdf8` orientando o usuário a verificar sua caixa de entrada.
+- [x] **Sistema de Favoritar e Trava de Segurança em Itens (v0.1.016 / v0.1.018 ALPHA):**
+  - Reimplementada a opção `Favorite` / `Unlock` no menu de contexto (botão direito) tanto para os equipamentos equipados quanto para os itens na mochila (satchel).
+  - Trava de proteção total:
+    - O botão de contexto `Drop` fica oculto enquanto o item estiver favoritado.
+    - O descarte por arrasto para o slot de lixeira (`Trash Slot`) é bloqueado com som de rejeição se o item estiver favoritado.
+    - A venda por arrasto para o mercador Shopkeeper é bloqueada com som de rejeição se o item estiver favoritado.
+    - A desmontagem no ferreiro Blacksmith (`Salvage`) permanece com sua trava de segurança ativa (`isLocked`).
+  - Indicadores visuais:
+    - Integração do spritesheet oficial desenhado pelo criador: `public/textures/ui/star_favorite.png` (16x32px, contendo 2 frames de 16x16px: repouso e hover/ativo).
+    - Renderização da estrela com tamanho dobrado (16x16px) no canto inferior esquerdo do slot do item (em equipamentos e na grade da mochila), com alternância de frame sob hover do cursor e fallback suave.
+    - Exibição do distintivo `[FAVORITED]` no tooltip do item ao passar o mouse.
+    - O estado de favorito é persistido automaticamente na nuvem (`saveGame()`).
 - [x] **Clamping de Câmera e Bloqueio de Área Escura:** Câmera agora trava nos limites das bordas da arena (`1400x1400`), impedindo a visualização do espaço preto/vazio fora do mapa, com projeção de mouse recalculada (`cameraX`, `cameraY`) e `minCameraZoom` calibrado para 1.38.
 
 ---

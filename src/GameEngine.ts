@@ -357,6 +357,7 @@ export class GameEngine {
   };
 
   // Stage Progression and Mini-Boss / Clear State
+  public lastVisitedTownId: string = 'act1_stage1';
   public zoneKillCount: number = 0;
   public zoneKillsRequired: number = 15;
   public miniBossSpawned: boolean = false;
@@ -735,6 +736,9 @@ export class GameEngine {
   };
   public projectilePool: ObjectPool<Projectile>;
   public skillEffectPool: ObjectPool<ActiveSkillEffect>;
+  public healthPotionCooldown: number = 0.0;
+  public manaPotionCooldown: number = 0.0;
+  public readonly potionMaxCooldown: number = 2.0; // 2.0s cooldown per potion
   public autoSaveTimer: number = 0.0;
   public readonly autoSaveInterval: number = 180.0; // Auto-save to cloud every 3 minutes
 
@@ -972,6 +976,38 @@ export class GameEngine {
     audio.play('level_up', 1.0);
   }
 
+  public useHealthPotion(): void {
+    if (this.healthPotionCooldown > 0.0) return;
+    if (this.player.deathTimer > 0) return;
+    if (this.player.hp >= this.player.maxHp) return;
+
+    this.player.hp = Math.min(this.player.maxHp, this.player.hp + 80);
+    this.healthPotionCooldown = this.potionMaxCooldown;
+    audio.play('potion_drink', 0.85);
+
+    const dn = this.damageNumberPool.get();
+    dn.x = this.player.x;
+    dn.y = this.player.y - 30;
+    dn.amount = 80;
+    dn.color = '#4ade80';
+  }
+
+  public useManaPotion(): void {
+    if (this.manaPotionCooldown > 0.0) return;
+    if (this.player.deathTimer > 0) return;
+    if (this.player.mana >= this.player.maxMana) return;
+
+    this.player.mana = Math.min(this.player.maxMana, this.player.mana + 50);
+    this.manaPotionCooldown = this.potionMaxCooldown;
+    audio.play('potion_drink', 0.85);
+
+    const dn = this.damageNumberPool.get();
+    dn.x = this.player.x;
+    dn.y = this.player.y - 30;
+    dn.amount = 50;
+    dn.color = '#38bdf8';
+  }
+
   public travelToZone(waypointId: string, skipLoading: boolean = false) {
     // If traveling to a waypoint from a different act, ensure that act's waypoints are loaded
     let wp = this.worldMap.waypoints.get(waypointId);
@@ -1040,6 +1076,10 @@ export class GameEngine {
       levelReq: wp.levelReq,
       isTown: wp.type === 'town'
     };
+
+    if (this.currentZone.isTown) {
+      this.lastVisitedTownId = this.currentZone.id;
+    }
 
     this.worldMap.currentWaypointId = wp.id;
     this.worldMap.selectedWaypointId = wp.id;
@@ -1509,6 +1549,7 @@ export class GameEngine {
       ['dialog_box_small', '/textures/ui/dialog_box_small.png'],
       ['dialog_box_medium', '/textures/ui/dialog_box_medium.png'],
       ['dialog_retrat', '/textures/ui/dialog_retrat.png'],
+      ['ui_star_favorite', '/textures/ui/star_favorite.png'],
       // Loading Screen UI
       ['loading_bg_act1', '/textures/ui/loading/loading_bg_act1.png'],
       ['loading_bar_frame', '/textures/ui/loading/loading_bar_frame.png'],
@@ -1791,12 +1832,10 @@ export class GameEngine {
       if (e.code === 'Digit3') this.castSkill(2);
       if (e.code === 'Digit4') this.castSkill(3);
       if (e.code === 'KeyQ') {
-        this.player.hp = Math.min(this.player.maxHp, this.player.hp + 80);
-        audio.play('potion_drink', 0.85);
+        this.useHealthPotion();
       }
       if (e.code === 'KeyE') {
-        this.player.mana = Math.min(this.player.maxMana, this.player.mana + 50);
-        audio.play('potion_drink', 0.85);
+        this.useManaPotion();
       }
       if (e.code === 'KeyB') {
         this.activeView = this.activeView === 'spellbook' ? 'game' : 'spellbook';
@@ -1971,9 +2010,8 @@ export class GameEngine {
       for (let i = 0; i < 2; i++) {
         const px = potionStartX + i * (potionSlotW + potionSpacing);
         if (this.mouseX >= px && this.mouseX <= px + potionSlotW && this.mouseY >= potionY && this.mouseY <= potionY + potionSlotH) {
-          audio.play('potion_drink', 0.85);
-          if (i === 0) this.player.hp = Math.min(this.player.maxHp, this.player.hp + 80);
-          if (i === 1) this.player.mana = Math.min(this.player.maxMana, this.player.mana + 50);
+          if (i === 0) this.useHealthPotion();
+          if (i === 1) this.useManaPotion();
           return;
         }
       }
@@ -2191,7 +2229,7 @@ export class GameEngine {
 
   private handleContextMenuClick(x: number, y: number): boolean {
     if (!this.contextMenu) return false;
-    const optW = 120;
+    const optW = 140;
     const optH = 24;
     for (let i = 0; i < this.contextMenu.options.length; i++) {
       const oy = this.contextMenu.y + 26 + i * optH;
@@ -2229,8 +2267,8 @@ export class GameEngine {
         if (item) {
           this.contextMenu = {
             visible: true,
-            x: Math.min(x, this.canvas.width - 140),
-            y: Math.min(y, this.canvas.height - 110),
+            x: Math.min(x, this.canvas.width - 150),
+            y: Math.min(y, this.canvas.height - 130),
             item,
             source: 'equipment',
             slot: eq.slot,
@@ -2244,6 +2282,14 @@ export class GameEngine {
                     this.equipment[eq.slot] = null;
                     this.recalculateStats();
                   }
+                }
+              },
+              {
+                label: item.isLocked ? 'Unlock' : 'Favorite',
+                action: () => {
+                  item.isLocked = !item.isLocked;
+                  audio.play('ui_click', 0.6);
+                  this.saveGame();
                 }
               }
             ]
@@ -2306,19 +2352,30 @@ export class GameEngine {
                 }
               }
             });
+
+            options.push({
+              label: item.isLocked ? 'Unlock' : 'Favorite',
+              action: () => {
+                item.isLocked = !item.isLocked;
+                audio.play('ui_click', 0.6);
+                this.saveGame();
+              }
+            });
           }
 
-          options.push({
-            label: 'Drop',
-            action: () => {
-              this.inventory[i] = null;
-            }
-          });
+          if (!item.isLocked) {
+            options.push({
+              label: 'Drop',
+              action: () => {
+                this.inventory[i] = null;
+              }
+            });
+          }
 
           this.contextMenu = {
             visible: true,
-            x: Math.min(x, this.canvas.width - 140),
-            y: Math.min(y, this.canvas.height - 110),
+            x: Math.min(x, this.canvas.width - 150),
+            y: Math.min(y, this.canvas.height - 130),
             item,
             source: 'inventory',
             index: i,
@@ -2492,6 +2549,10 @@ export class GameEngine {
     const trashY = 850;
     const trashSize = 46;
     if (this.mouseX >= trashX && this.mouseX <= trashX + trashSize && this.mouseY >= trashY && this.mouseY <= trashY + trashSize) {
+      if (dragged.item.isLocked) {
+        audio.play('ui_reject', 0.8);
+        return;
+      }
       if (dragged.source === 'inventory' && dragged.index !== undefined) {
         this.inventory[dragged.index] = null;
       } else if (dragged.source === 'equipment' && dragged.slot) {
@@ -2509,6 +2570,10 @@ export class GameEngine {
       const modalW = 960;
       const modalH = 880;
       if (this.mouseX >= modalX && this.mouseX <= modalX + modalW && this.mouseY >= modalY && this.mouseY <= modalY + modalH) {
+        if (dragged.item.isLocked) {
+          audio.play('ui_reject', 0.8);
+          return;
+        }
         const itemVal = dragged.item.rarity === 'Unique' ? 150 : (dragged.item.rarity === 'Rare' ? 65 : (dragged.item.rarity === 'Magic' ? 25 : 10));
         this.player.gold += itemVal;
         if (dragged.source === 'inventory' && dragged.index !== undefined) {
@@ -3622,17 +3687,46 @@ export class GameEngine {
       }
     }
 
+    // Decrement potion cooldowns (float precision)
+    if (this.healthPotionCooldown > 0.0) {
+      this.healthPotionCooldown = Math.max(0.0, this.healthPotionCooldown - dt);
+    }
+    if (this.manaPotionCooldown > 0.0) {
+      this.manaPotionCooldown = Math.max(0.0, this.manaPotionCooldown - dt);
+    }
+
     if (this.player.deathTimer > 0) {
       this.player.deathTimer -= dt;
       this.player.animTimer += dt * 6;
       if (this.player.deathTimer <= 0) {
-        // Respawn player
+        // Respawn player in last visited safe town with full health and mana
         this.player.hp = this.player.maxHp;
         this.player.mana = this.player.maxMana;
         this.player.state = 'Idle';
-        this.player.x = 480;
-        this.player.y = 270;
+        this.player.animTimer = 0;
+        this.player.deathTimer = 0;
+        this.playerChillTimer = 0;
+        this.playerBleedTimer = 0;
+        this.playerPoisonTimer = 0;
+        this.playerBurnTimer = 0;
+        this.playerShockTimer = 0;
+        this.playerStunTimer = 0;
+        this.playerCurseTimer = 0;
         this.targetMovePos = null;
+
+        const respawnTownId = this.lastVisitedTownId || 'act1_stage1';
+        this.startLoadingTransition({
+          duration: 1.8,
+          pendingZoneId: respawnTownId,
+          targetView: 'game',
+          onMiddle: () => {
+            this.travelToZone(respawnTownId, true);
+            this.player.hp = this.player.maxHp;
+            this.player.mana = this.player.maxMana;
+            this.player.state = 'Idle';
+            this.saveGame();
+          }
+        });
       }
       return;
     }
@@ -5161,8 +5255,10 @@ export class GameEngine {
       const p = potionSlots[i];
       const px = leftStartX + i * (potionW + potionSpacing);
       const isHover = this.mouseX >= px && this.mouseX <= px + potionW && this.mouseY >= potionY && this.mouseY <= potionY + potionH;
+      const cd = i === 0 ? this.healthPotionCooldown : this.manaPotionCooldown;
+      const onCd = cd > 0.0;
 
-      this.draw9Slice(isHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', px, potionY, potionW, potionH);
+      this.draw9Slice(isHover && !onCd ? 'buttonHovered9-Slice' : (onCd ? 'buttonPressed9-Slice' : 'buttonNormal9-Slice'), px, potionY, potionW, potionH);
 
       const tex = this.textures.get(p.icon);
       if (tex) {
@@ -5175,6 +5271,20 @@ export class GameEngine {
       this.ctx.fillStyle = p.color;
       this.ctx.font = this.getFont(6);
       this.ctx.fillText(p.key, px + 4, potionY + 9);
+
+      // Cooldown overlay & remaining timer text
+      if (onCd) {
+        const cdRatio = Math.min(1.0, cd / this.potionMaxCooldown);
+        this.ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+        const overlayH = Math.floor((potionH - 4) * cdRatio);
+        this.ctx.fillRect(px + 2, potionY + 2 + (potionH - 4 - overlayH), potionW - 4, overlayH);
+
+        this.ctx.fillStyle = '#fef08a';
+        this.ctx.font = this.getFont(6.5);
+        this.ctx.textAlign = 'center';
+        this.ctx.fillText(cd.toFixed(1) + 's', px + potionW / 2, potionY + 22);
+        this.ctx.textAlign = 'left';
+      }
     }
 
     // B. Class Skills (Lower row: 1, 2, 3, 4)
@@ -5607,6 +5717,20 @@ export class GameEngine {
         this.ctx.closePath();
         this.ctx.fill();
 
+        // Favorite / Lock badge in bottom-left corner (doubled size, custom star_favorite sprite)
+        if (item.isLocked) {
+          const starTex = this.getTexture('ui_star_favorite');
+          if (starTex && starTex.complete && starTex.naturalWidth > 0) {
+            // star_favorite.png is 16x32 (two 16x16 frames: frame 0 normal, frame 1 hovered/lit)
+            const frameY = isHover ? 16 : 0;
+            this.ctx.drawImage(starTex, 0, frameY, 16, 16, s.x + 3, s.y + 48 - 18, 16, 16);
+          } else {
+            this.ctx.fillStyle = '#ffd60a';
+            this.ctx.font = this.getFont(14);
+            this.ctx.fillText('*', s.x + 6, s.y + 44);
+          }
+        }
+
         if (isHover) hovered = item;
       }
     });
@@ -5667,6 +5791,20 @@ export class GameEngine {
         this.ctx.closePath();
         this.ctx.fill();
 
+        // Favorite / Lock badge in bottom-left corner (doubled size, custom star_favorite sprite)
+        if (item.isLocked) {
+          const starTex = this.getTexture('ui_star_favorite');
+          if (starTex && starTex.complete && starTex.naturalWidth > 0) {
+            // star_favorite.png is 16x32 (two 16x16 frames: frame 0 normal, frame 1 hovered/lit)
+            const frameY = isHover ? 16 : 0;
+            this.ctx.drawImage(starTex, 0, frameY, 16, 16, sx + 3, sy + slotSize - 18, 16, 16);
+          } else {
+            this.ctx.fillStyle = '#ffd60a';
+            this.ctx.font = this.getFont(14);
+            this.ctx.fillText('*', sx + 6, sy + slotSize - 4);
+          }
+        }
+
         if (isHover) hovered = item;
       }
     }
@@ -5716,14 +5854,14 @@ export class GameEngine {
     // 7. Context Menu
     if (this.contextMenu && this.contextMenu.visible) {
       const cm = this.contextMenu;
-      const cmW = 130;
+      const cmW = 140;
       const cmH = 28 + cm.options.length * 24;
 
       this.draw9Slice('mainPanel9-Slice', cm.x, cm.y, cmW, cmH);
 
       this.ctx.fillStyle = '#fca5a5';
       this.ctx.font = this.getFont(7);
-      this.ctx.fillText(cm.item.name.substring(0, 11), cm.x + 12, cm.y + 18);
+      this.ctx.fillText(cm.item.name.substring(0, 13), cm.x + 12, cm.y + 18);
 
       for (let i = 0; i < cm.options.length; i++) {
         const opt = cm.options[i];
@@ -7103,7 +7241,8 @@ export class GameEngine {
 
     this.ctx.fillStyle = '#94a3b8';
     this.ctx.font = this.getFont(7);
-    this.ctx.fillText(`iLvl ${item.itemLevel} | ${item.rarity} ${item.slot.toUpperCase()}`, x + 16, y + 42);
+    const lockBadge = item.isLocked ? ' [FAVORITED]' : '';
+    this.ctx.fillText(`iLvl ${item.itemLevel} | ${item.rarity} ${item.slot.toUpperCase()}${lockBadge}`, x + 16, y + 42);
 
     this.drawOrnateSprite('dividerMiddle', x + 16, y + 48, tooltipW - 32, 10);
 
@@ -8419,10 +8558,25 @@ export class GameEngine {
             duration: 1.6,
             targetView: 'character_select'
           });
+        } else {
+          const lowerMsg = (loginRes.message || '').toLowerCase();
+          if (lowerMsg.includes('confirm') || lowerMsg.includes('verified')) {
+            this.authStatusMessage = 'Account created! Please check your email to verify before signing in.';
+            this.authStatusColor = '#38bdf8';
+          } else {
+            this.authStatusMessage = 'Account created! Please switch to Sign In and enter your credentials.';
+            this.authStatusColor = '#4ade80';
+          }
         }
       } else {
-        this.authStatusMessage = res.message || 'Registration failed.';
-        this.authStatusColor = '#f87171';
+        const lowerMsg = (res.message || '').toLowerCase();
+        if (lowerMsg.includes('confirm') || lowerMsg.includes('verified')) {
+          this.authStatusMessage = 'Please verify your email address to complete registration.';
+          this.authStatusColor = '#38bdf8';
+        } else {
+          this.authStatusMessage = res.message || 'Registration failed.';
+          this.authStatusColor = '#f87171';
+        }
       }
     } else {
       const res = await CloudSaveManager.signIn(email, password);
@@ -8439,8 +8593,14 @@ export class GameEngine {
           targetView: 'character_select'
         });
       } else {
-        this.authStatusMessage = res.message || 'Invalid email or password.';
-        this.authStatusColor = '#f87171';
+        const lowerMsg = (res.message || '').toLowerCase();
+        if (lowerMsg.includes('confirm') || lowerMsg.includes('verified') || lowerMsg.includes('not confirmed')) {
+          this.authStatusMessage = 'Email not confirmed. Please check your inbox and verify your email.';
+          this.authStatusColor = '#38bdf8';
+        } else {
+          this.authStatusMessage = res.message || 'Invalid email or password.';
+          this.authStatusColor = '#f87171';
+        }
       }
     }
   }
