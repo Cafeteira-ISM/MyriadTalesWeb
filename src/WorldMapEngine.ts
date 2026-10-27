@@ -49,6 +49,19 @@ export class WorldMapEngine {
     }
   }
 
+  public unlockAllWaypoints() {
+    for (let act = 1; act <= 3; act++) {
+      this.loadActWaypoints(act);
+      for (const [id] of this.waypoints) {
+        this.clearedWaypoints.add(id);
+      }
+    }
+    this.loadActWaypoints(this.currentAct);
+    for (const wp of this.waypoints.values()) {
+      wp.status = 'cleared';
+    }
+  }
+
   public setAct(actNumber: number) {
     if (actNumber < 1 || actNumber > 3) return;
     this.currentAct = actNumber;

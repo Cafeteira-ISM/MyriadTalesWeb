@@ -98,21 +98,30 @@ export class ItemGenerator {
 
     const prefixes: ItemAffix[] = [];
     const suffixes: ItemAffix[] = [];
+    const usedStats = new Set<string>();
 
     const numPrefixes = rarity === 'Rare' ? Math.floor(Math.random() * 3) + 1 : (rarity === 'Magic' ? 1 : 0);
     const numSuffixes = rarity === 'Rare' ? Math.floor(Math.random() * 3) + 1 : (rarity === 'Magic' ? (Math.random() > 0.5 ? 1 : 0) : 0);
 
-    const availPrefixes = this.affixesDb.filter(a => a.type === 'prefix');
-    const availSuffixes = this.affixesDb.filter(a => a.type === 'suffix');
+    // Filter affixes by equipment slot
+    const slotKey = base.slot;
+    const availPrefixes = this.affixesDb.filter(a => a.type === 'prefix' && (!a.slots || a.slots.includes(slotKey)));
+    const availSuffixes = this.affixesDb.filter(a => a.type === 'suffix' && (!a.slots || a.slots.includes(slotKey)));
 
-    for (let i = 0; i < numPrefixes && availPrefixes.length > 0; i++) {
-      const a = availPrefixes[Math.floor(Math.random() * availPrefixes.length)];
+    for (let i = 0; i < numPrefixes; i++) {
+      const candidates = availPrefixes.filter(a => !usedStats.has(a.stat));
+      if (candidates.length === 0) break;
+      const a = candidates[Math.floor(Math.random() * candidates.length)];
+      usedStats.add(a.stat);
       const val = +(a.minValue + Math.random() * (a.maxValue - a.minValue)).toFixed(1);
       prefixes.push({ id: a.id, name: a.name, type: 'prefix', stat: a.stat, value: val });
     }
 
-    for (let i = 0; i < numSuffixes && availSuffixes.length > 0; i++) {
-      const a = availSuffixes[Math.floor(Math.random() * availSuffixes.length)];
+    for (let i = 0; i < numSuffixes; i++) {
+      const candidates = availSuffixes.filter(a => !usedStats.has(a.stat));
+      if (candidates.length === 0) break;
+      const a = candidates[Math.floor(Math.random() * candidates.length)];
+      usedStats.add(a.stat);
       const val = +(a.minValue + Math.random() * (a.maxValue - a.minValue)).toFixed(1);
       suffixes.push({ id: a.id, name: a.name, type: 'suffix', stat: a.stat, value: val });
     }
@@ -123,10 +132,10 @@ export class ItemGenerator {
       const s = suffixes[0] ? ' ' + suffixes[0].name : '';
       fullName = `${p}${base.name}${s}`;
     } else if (rarity === 'Rare') {
-      const rareTitles = ['Brimstone Edge', 'Doom Ward', 'Viper Girdle', 'Dread Talon', 'Soul Mantle'];
-      fullName = rareTitles[Math.floor(Math.random() * rareTitles.length)] + ` (${base.name})`;
+      const rareTitles = ['Brimstone Edge', 'Doom Ward', 'Viper Girdle', 'Dread Talon', 'Soul Mantle', 'Gale Stride', 'Shadow Crest', 'Iron Vow'];
+      fullName = rareTitles[Math.floor(Math.random() * rareTitles.length)];
     } else if (rarity === 'Unique') {
-      fullName = `Crown of the Void (${base.name})`;
+      fullName = 'Crown of the Void';
     }
 
     // Determine Base Item Implicit modifier (scaled with ilvl)
@@ -314,53 +323,86 @@ export class ItemGenerator {
     };
   }
 
-  // Taint Forge Ritual execution: 10% Awakening, 25% Mutation, 30% Brick, 35% Obliteration
+  // Taint Forge Ritual execution: 10% Awakening (+10 locked), 25% Mutation (+10 locked), 30% Corrupted Stasis (resets to +0), 35% Cosmic Surge (resets to +0 & rerolls 1 affix)
   public static executeTaintForge(target: EquipmentItem, sacrifice: EquipmentItem): TaintForgeResult {
     const roll = Math.random();
 
     if (roll < 0.10) {
       // 10.0% Jackpot: Eldritch Awakening
       target.isTainted = true;
-      target.taintedPower = `[TAINTED]: ${sacrifice.name} Eldritch Resonance (+35% All Stats, Chaos Burst on Hit)`;
+      target.isRefineLocked = true;
+      target.refineLevel = 10;
+      target.taintedPower = `[TAINTED]: ${sacrifice.name} Eldritch Resonance (+35% All Stats, Cosmic Burst on Hit)`;
       return {
         outcome: 'awakening',
-        message: 'ELDRITCH AWAKENING! THE ITEM ABSORBED SUPREME FORBIDDEN POWER!',
+        message: 'ELDRITCH AWAKENING! ITEM REACHED MASTERWORK +10 WITH SUPREME POWER!',
         itemDestroyed: false
       };
     } else if (roll < 0.35) {
       // 25.0% Twisted Mutation
       target.isTainted = true;
       target.isRefineLocked = true;
-      // Mutate an affix or add twisted chaos stat
-      target.taintedPower = `[TAINTED]: Twisted Mutation (+15% Chaos Damage, Refinement Locked)`;
+      target.refineLevel = 10;
+      target.taintedPower = `[TAINTED]: Twisted Mutation (+15% Cosmic Damage, Masterwork Locked)`;
       return {
         outcome: 'mutation',
-        message: 'TWISTED MUTATION! THE ITEM MUTATED AND IS PERMANENTLY LOCKED AGAINST REFINEMENT.',
+        message: 'TWISTED MUTATION! ITEM REACHED MASTERWORK +10 AND MUTATED WITH COSMIC POWER.',
         itemDestroyed: false
       };
     } else if (roll < 0.65) {
-      // 30.0% Corrupted Stasis (Brick)
-      target.isTainted = true;
-      target.isBrick = true;
-      target.isRefineLocked = true;
-      if (target.prefixes.length > 0) {
-        target.prefixes.pop();
-      } else if (target.suffixes.length > 0) {
-        target.suffixes.pop();
-      }
-      target.taintedPower = `[TAINTED]: Corrupted Stasis (Affix collapsed, permanently bricked)`;
+      // 30.0% Corrupted Stasis
+      target.refineLevel = 0;
       return {
         outcome: 'brick',
-        message: 'CORRUPTED STASIS! AN AFFIX COLLAPSED AND THE ITEM IS IRREVERSIBLY BRICKED.',
+        message: 'CORRUPTED STASIS! THE ITEM LOST ALL REFINEMENT (+0), BUT REMAINS FORGEABLE.',
         itemDestroyed: false
       };
     } else {
-      // 35.0% Catastrophic Obliteration
+      // 35.0% Cosmic Surge: loses all refinement (+0) and re-rolls 1 affix
+      target.refineLevel = 0;
+
+      const hasPrefixes = target.prefixes && target.prefixes.length > 0;
+      const hasSuffixes = target.suffixes && target.suffixes.length > 0;
+
+      if (hasPrefixes || hasSuffixes) {
+        // Pick whether to reroll a prefix or a suffix
+        const rerollPrefix = hasPrefixes && (!hasSuffixes || Math.random() < 0.5);
+        const slotKey = target.slot;
+        const usedStats = new Set<string>();
+        target.prefixes.forEach(p => usedStats.add(p.stat));
+        target.suffixes.forEach(s => usedStats.add(s.stat));
+
+        if (rerollPrefix) {
+          const pIdx = Math.floor(Math.random() * target.prefixes.length);
+          const oldAffix = target.prefixes[pIdx];
+          usedStats.delete(oldAffix.stat);
+
+          const availPrefixes = this.affixesDb.filter(a => a.type === 'prefix' && (!a.slots || a.slots.includes(slotKey)));
+          const candidates = availPrefixes.filter(a => !usedStats.has(a.stat));
+          if (candidates.length > 0) {
+            const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+            const val = +(chosen.minValue + Math.random() * (chosen.maxValue - chosen.minValue)).toFixed(1);
+            target.prefixes[pIdx] = { id: chosen.id, name: chosen.name, type: 'prefix', stat: chosen.stat, value: val };
+          }
+        } else {
+          const sIdx = Math.floor(Math.random() * target.suffixes.length);
+          const oldAffix = target.suffixes[sIdx];
+          usedStats.delete(oldAffix.stat);
+
+          const availSuffixes = this.affixesDb.filter(a => a.type === 'suffix' && (!a.slots || a.slots.includes(slotKey)));
+          const candidates = availSuffixes.filter(a => !usedStats.has(a.stat));
+          if (candidates.length > 0) {
+            const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+            const val = +(chosen.minValue + Math.random() * (chosen.maxValue - chosen.minValue)).toFixed(1);
+            target.suffixes[sIdx] = { id: chosen.id, name: chosen.name, type: 'suffix', stat: chosen.stat, value: val };
+          }
+        }
+      }
+
       return {
         outcome: 'obliteration',
-        message: 'CATASTROPHIC OBLITERATION! THE ITEM COLLAPSED INTO ELDRITCH ASHES.',
-        itemDestroyed: true,
-        compensation: { arcaneDust: 5, forgedIngot: 2 }
+        message: 'COSMIC SURGE! THE ITEM LOST ALL REFINEMENT (+0) AND ONE AFFIX WAS RE-ROLLED!',
+        itemDestroyed: false
       };
     }
   }
@@ -371,7 +413,9 @@ export class ItemGenerator {
       return false;
     }
     targetRare.isTainted = true;
-    targetRare.taintedPower = `[TAINTED]: ${uniqueSacrifice.name} Eldritch Resonance (+35% All Stats, Chaos Burst on Hit)`;
+    targetRare.isRefineLocked = true;
+    targetRare.refineLevel = 10;
+    targetRare.taintedPower = `[TAINTED]: ${uniqueSacrifice.name} Eldritch Resonance (+35% All Stats, Cosmic Burst on Hit)`;
     return true;
   }
 }

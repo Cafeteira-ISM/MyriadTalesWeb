@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Hotbars Pixel Alignment Sandbox - Myriad Tales</title>
+  <style>
+    @font-face {
+      font-family: 'CozetteVector';
+      src: url('/fonts/CozetteVector.ttf') format('truetype');
+    }
+    * { box-sizing: border-box; user-select: none; margin: 0; padding: 0; }
+    body {
+      background: #090a0f;
+      color: #cbd5e1;
+      font-family: 'CozetteVector', monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px;
+      gap: 20px;
+    }
+    h1 {
+      color: #fef08a;
+      font-size: 20px;
+      letter-spacing: 2px;
+      text-shadow: 0 2px 8px rgba(0,0,0,0.8);
+    }
+    .panel {
+      background: #141622;
+      border: 2px solid #380c17;
+      border-radius: 8px;
+      padding: 20px;
+      width: 1040px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.6);
+    }
+    .controls {
+      display: flex;
+      gap: 20px;
+      align-items: center;
+      flex-wrap: wrap;
+      background: #0d0f17;
+      padding: 12px 16px;
+      border-radius: 6px;
+      border: 1px solid #1f2438;
+    }
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+    }
+    .control-group label {
+      color: #94a3b8;
+    }
+    .control-group input[type="range"] {
+      width: 110px;
+    }
+    .control-group span {
+      color: #fef08a;
+      min-width: 38px;
+    }
+    .preview-box {
+      background: #050608;
+      border: 2px solid #2a111a;
+      border-radius: 6px;
+      padding: 30px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 260px;
+      position: relative;
+      overflow: auto;
+    }
+    canvas {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.9);
+      background: transparent;
+    }
+    .legend {
+      display: flex;
+      gap: 20px;
+      font-size: 12px;
+      color: #94a3b8;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .legend span {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .legend-box {
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+    }
+    .info-bar {
+      background: #0d0f17;
+      border-left: 3px solid #38bdf8;
+      padding: 10px 14px;
+      font-size: 12px;
+      color: #94a3b8;
+      display: flex;
+      justify-content: space-between;
+    }
+    .info-bar b {
+      color: #38bdf8;
+    }
+  </style>
+</head>
+<body>
+  <h1>HOTBARS PIXEL ALIGNMENT SANDBOX</h1>
+
+  <div class="panel">
+    <div class="controls">
+      <div class="control-group">
+        <label>Zoom Preview:</label>
+        <input type="range" id="zoomRange" min="1" max="4" value="2" step="1">
+        <span id="zoomVal">2x</span>
+      </div>
+      <div class="control-group">
+        <label>Bar Spacing:</label>
+        <input type="range" id="barSpacing" min="4" max="32" value="16" step="1">
+        <span id="barSpacingVal">16px</span>
+      </div>
+      <div class="control-group">
+        <label>Slot Offset X:</label>
+        <input type="range" id="offsetX" min="-10" max="10" value="0" step="1">
+        <span id="offsetXVal">0px</span>
+      </div>
+      <div class="control-group">
+        <label>Slot Offset Y:</label>
+        <input type="range" id="offsetY" min="-10" max="10" value="0" step="1">
+        <span id="offsetYVal">0px</span>
+      </div>
+      <div class="control-group">
+        <label>Icon Sizing:</label>
+        <input type="range" id="iconSize" min="20" max="34" value="32" step="1">
+        <span id="iconSizeVal">32px</span>
+      </div>
+      <div class="control-group">
+        <label><input type="checkbox" id="showBorders" checked> Slot Outlines</label>
+      </div>
+      <div class="control-group">
+        <label><input type="checkbox" id="showKeybinds" checked> Keybinds (Q,E,1-4,P1-2)</label>
+      </div>
+      <div class="control-group">
+        <label><input type="checkbox" id="showCooldowns" checked> Cooldowns</label>
+      </div>
+    </div>
+
+    <div class="preview-box">
+      <canvas id="cvs"></canvas>
+    </div>
+
+    <div class="info-bar">
+      <span><b>Potions Hotbar:</b> 102x64px (2 slots: Q, E)</span>
+      <span><b>Skills Hotbar:</b> 198x64px (4 slots: 1, 2, 3, 4)</span>
+      <span><b>Passives Hotbar:</b> 102x64px (2 slots: P1, P2)</span>
+      <span><b>Encaixe interno:</b> 34x34px padronizado</span>
+    </div>
+
+    <div class="legend">
+      <span><div class="legend-box" style="background:#70182e;"></div> Molduras (Sprites PNG)</span>
+      <span><div class="legend-box" style="background:#f3e5c2;"></div> Borda Bege (34x34px)</span>
+      <span><div class="legend-box" style="background:#f87171;"></div> HP Potion</span>
+      <span><div class="legend-box" style="background:#60a5fa;"></div> Mana Potion</span>
+      <span><div class="legend-box" style="background:#a855f7;"></div> Passivas</span>
+      <span><div class="legend-box" style="background:#fef08a;"></div> Atalhos do Teclado</span>
+    </div>
+  </div>
+
+  <script>
+    const cvs = document.getElementById('cvs');
+    const ctx = cvs.getContext('2d');
+
+    // Controls
+    const zoomRange = document.getElementById('zoomRange');
+    const zoomVal = document.getElementById('zoomVal');
+    const barSpacing = document.getElementById('barSpacing');
+    const barSpacingVal = document.getElementById('barSpacingVal');
+    const offsetX = document.getElementById('offsetX');
+    const offsetXVal = document.getElementById('offsetXVal');
+    const offsetY = document.getElementById('offsetY');
+    const offsetYVal = document.getElementById('offsetYVal');
+    const iconSize = document.getElementById('iconSize');
+    const iconSizeVal = document.getElementById('iconSizeVal');
+    const showBorders = document.getElementById('showBorders');
+    const showKeybinds = document.getElementById('showKeybinds');
+    const showCooldowns = document.getElementById('showCooldowns');
+
+    // Textures
+    const imgPotions = new Image();
+    imgPotions.src = '/textures/ui/hotbar_potions.png';
+
+    const imgSkills = new Image();
+    imgSkills.src = '/textures/ui/hotbar_skills.png';
+
+    const imgPassives = new Image();
+    imgPassives.src = '/textures/ui/hotbar_passives.png';
+
+    // Potion Icons
+    const potHp = new Image();
+    potHp.src = '/textures/icons/consumables/potion_health.png';
+
+    const potMp = new Image();
+    potMp.src = '/textures/icons/consumables/potion_mana.png';
+
+    // Passive Icon placeholder
+    const passTreeIcon = new Image();
+    passTreeIcon.src = '/textures/icons/actions/passive_tree.png';
+
+    // Skills temporary demo icons (will be replaced by final assets)
+    const testSkills = [
+      { name: 'Strike', icon: '/assets/skills/warrior/heavy_strike.png', cd: '0.0s', color: '#f87171' },
+      { name: 'Cleave', icon: '/assets/skills/warrior/cleave.png', cd: '1.4s', color: '#f87171' },
+      { name: 'Leap', icon: '/assets/skills/warrior/leap_slam.png', cd: '0.0s', color: '#fb923c' },
+      { name: 'Slam', icon: '/assets/skills/warrior/ground_slam.png', cd: '3.2s', color: '#eab308' }
+    ];
+
+    const skillImages = testSkills.map(s => {
+      const img = new Image();
+      img.src = s.icon;
+      return img;
+    });
+
+    // Exact slot coordinates relative to sprite top-left
+    // 2-slot bar (102x64): slot 1 at x=10, slot 2 at x=58, y=10, w=34, h=34
+    const twoSlots = [
+      { x: 10, y: 10, w: 34, h: 34 },
+      { x: 58, y: 10, w: 34, h: 34 }
+    ];
+
+    // 4-slot bar (198x64): slot 1 at x=10, 2 at x=58, 3 at x=106, 4 at x=154, y=10, w=34, h=34
+    const fourSlots = [
+      { x: 10, y: 10, w: 34, h: 34 },
+      { x: 58, y: 10, w: 34, h: 34 },
+      { x: 106, y: 10, w: 34, h: 34 },
+      { x: 154, y: 10, w: 34, h: 34 }
+    ];
+
+    function render() {
+      const zoom = parseInt(zoomRange.value);
+      const spacing = parseInt(barSpacing.value);
+      const offX = parseInt(offsetX.value);
+      const offY = parseInt(offsetY.value);
+      const icSize = parseInt(iconSize.value);
+
+      zoomVal.textContent = zoom + 'x';
+      barSpacingVal.textContent = spacing + 'px';
+      offsetXVal.textContent = offX + 'px';
+      offsetYVal.textContent = offY + 'px';
+      iconSizeVal.textContent = icSize + 'px';
+
+      // Dimensions:
+      // Potions: 102x64
+      // Skills: 198x64
+      // Passives: 102x64
+      const potW = 102;
+      const skiW = 198;
+      const pasW = 102;
+      const barH = 64;
+
+      const totalW = potW + spacing + skiW + spacing + pasW;
+      const totalH = barH;
+
+      cvs.width = totalW * zoom;
+      cvs.height = totalH * zoom;
+      ctx.imageSmoothingEnabled = false;
+
+      ctx.save();
+      ctx.scale(zoom, zoom);
+      ctx.clearRect(0, 0, totalW, totalH);
+
+      // Positions
+      const potX = 0;
+      const skiX = potW + spacing;
+      const pasX = skiX + skiW + spacing;
+
+      // ==========================================
+      // 1. POTIONS HOTBAR (102x64, 2 slots: Q, E)
+      // ==========================================
+      if (imgPotions.complete && imgPotions.naturalWidth > 0) {
+        ctx.drawImage(imgPotions, potX, 0, potW, barH);
+      } else {
+        ctx.fillStyle = '#70182e';
+        ctx.fillRect(potX, 0, potW, barH);
+      }
+
+      const potData = [
+        { key: 'Q', img: potHp, label: 'HP', cd: '0.0s', onCd: false, color: '#f87171' },
+        { key: 'E', img: potMp, label: 'MP', cd: '2.5s', onCd: true, color: '#60a5fa' }
+      ];
+
+      for (let i = 0; i < 2; i++) {
+        const slot = twoSlots[i];
+        const sx = potX + slot.x + offX;
+        const sy = slot.y + offY;
+
+        if (showBorders.checked) {
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.4)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(sx + 0.5, sy + 0.5, slot.w - 1, slot.h - 1);
+        }
+
+        const p = potData[i];
+        const centerIconX = sx + Math.floor((slot.w - icSize) / 2);
+        const centerIconY = sy + Math.floor((slot.h - icSize) / 2);
+
+        if (p.img.complete && p.img.naturalWidth > 0) {
+          ctx.drawImage(p.img, centerIconX, centerIconY, icSize, icSize);
+        } else {
+          ctx.fillStyle = p.color;
+          ctx.fillRect(centerIconX, centerIconY, icSize, icSize);
+        }
+
+        // Cooldown
+        if (showCooldowns.checked && p.onCd) {
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.68)';
+          const cdH = Math.floor(slot.h * 0.5);
+          ctx.fillRect(sx, sy + (slot.h - cdH), slot.w, cdH);
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '8px CozetteVector, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(p.cd, sx + slot.w / 2, sy + slot.h / 2 + 3);
+          ctx.textAlign = 'left';
+        }
+
+        // Keybind badge
+        if (showKeybinds.checked) {
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+          ctx.fillRect(sx + 1, sy + 1, 10, 9);
+          ctx.fillStyle = p.color;
+          ctx.font = '7px CozetteVector, monospace';
+          ctx.fillText(p.key, sx + 3, sy + 8);
+        }
+      }
+
+      // ==========================================
+      // 2. SKILLS HOTBAR (198x64, 4 slots: 1, 2, 3, 4)
+      // ==========================================
+      if (imgSkills.complete && imgSkills.naturalWidth > 0) {
+        ctx.drawImage(imgSkills, skiX, 0, skiW, barH);
+      } else {
+        ctx.fillStyle = '#70182e';
+        ctx.fillRect(skiX, 0, skiW, barH);
+      }
+
+      for (let i = 0; i < 4; i++) {
+        const slot = fourSlots[i];
+        const sx = skiX + slot.x + offX;
+        const sy = slot.y + offY;
+
+        if (showBorders.checked) {
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.4)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(sx + 0.5, sy + 0.5, slot.w - 1, slot.h - 1);
+        }
+
+        const img = skillImages[i];
+        const centerIconX = sx + Math.floor((slot.w - icSize) / 2);
+        const centerIconY = sy + Math.floor((slot.h - icSize) / 2);
+
+        if (img.complete && img.naturalWidth > 0) {
+          const srcH = img.naturalHeight; // 64
+          ctx.drawImage(img, 0, 0, srcH, srcH, centerIconX, centerIconY, icSize, icSize);
+        } else {
+          ctx.fillStyle = testSkills[i].color;
+          ctx.fillRect(centerIconX, centerIconY, icSize, icSize);
+        }
+
+        // Cooldown
+        if (showCooldowns.checked && (i === 1 || i === 3)) {
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+          const cdH = Math.floor(slot.h * (i === 1 ? 0.4 : 0.75));
+          ctx.fillRect(sx, sy + (slot.h - cdH), slot.w, cdH);
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '8px CozetteVector, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(testSkills[i].cd, sx + slot.w / 2, sy + slot.h / 2 + 3);
+          ctx.textAlign = 'left';
+        }
+
+        // Keybind badge
+        if (showKeybinds.checked) {
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+          ctx.fillRect(sx + 1, sy + 1, 10, 9);
+          ctx.fillStyle = '#fef08a';
+          ctx.font = '7px CozetteVector, monospace';
+          ctx.fillText((i + 1).toString(), sx + 3, sy + 8);
+        }
+      }
+
+      // ==========================================
+      // 3. PASSIVES HOTBAR (102x64, 2 slots: P1, P2)
+      // ==========================================
+      if (imgPassives.complete && imgPassives.naturalWidth > 0) {
+        ctx.drawImage(imgPassives, pasX, 0, pasW, barH);
+      } else {
+        ctx.fillStyle = '#70182e';
+        ctx.fillRect(pasX, 0, pasW, barH);
+      }
+
+      const passiveData = [
+        { key: 'P1', label: 'Bloodlust', color: '#c084fc' },
+        { key: 'P2', label: 'Iron Will', color: '#a855f7' }
+      ];
+
+      for (let i = 0; i < 2; i++) {
+        const slot = twoSlots[i];
+        const sx = pasX + slot.x + offX;
+        const sy = slot.y + offY;
+
+        if (showBorders.checked) {
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.4)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(sx + 0.5, sy + 0.5, slot.w - 1, slot.h - 1);
+        }
+
+        const p = passiveData[i];
+        const centerIconX = sx + Math.floor((slot.w - icSize) / 2);
+        const centerIconY = sy + Math.floor((slot.h - icSize) / 2);
+
+        if (passTreeIcon.complete && passTreeIcon.naturalWidth > 0) {
+          ctx.drawImage(passTreeIcon, centerIconX, centerIconY, icSize, icSize);
+        } else {
+          ctx.fillStyle = p.color;
+          ctx.fillRect(centerIconX, centerIconY, icSize, icSize);
+        }
+
+        // Keybind badge
+        if (showKeybinds.checked) {
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+          ctx.fillRect(sx + 1, sy + 1, 14, 9);
+          ctx.fillStyle = '#fef08a';
+          ctx.font = '7px CozetteVector, monospace';
+          ctx.fillText(p.key, sx + 2, sy + 8);
+        }
+      }
+
+      ctx.restore();
+    }
+
+    [zoomRange, barSpacing, offsetX, offsetY, iconSize, showBorders, showKeybinds, showCooldowns].forEach(el => {
+      el.addEventListener('input', render);
+      el.addEventListener('change', render);
+    });
+
+    [imgPotions, imgSkills, imgPassives, potHp, potMp, passTreeIcon, ...skillImages].forEach(img => {
+      img.onload = render;
+    });
+
+    render();
+  </script>
+</body>
+</html>

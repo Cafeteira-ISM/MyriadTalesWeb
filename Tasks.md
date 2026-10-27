@@ -73,7 +73,7 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
     - Exibição do distintivo `[FAVORITED]` no tooltip do item ao passar o mouse.
 - [x] **Revisão Geral e Polimento de Sistemas (v0.1.020 ALPHA):**
   - **AutoCombat:** Removido completamente do jogo (estado `player.autoCombat`, textura `icon_auto`, keybinding `Digit0`, botão `AUTO` do utility hub inferior e loop automático de disparo de habilidades/ataques). A barra de utilidades agora conta com 4 slots compactos: `TREE (P)`, `PATH (K)`, `SKILL (B)` e `BAG (I)`.
-  - **Tipos Elementais (Cosmic):** Atualizado o painel de atributos do personagem (`Character Sheet`), alterando `INC CHAOS` para **`INC COSMIC`** na seção Offense e `CHAOS RESIST` para **`COSMIC RESIST`** na seção Defense, bem como os efeitos textuais de debuffs (`COSMIC DAMAGE OVER TIME`).
+  - **Tipos Elementais (Cosmic & Limpeza de Prefixos):** Atualizado o painel de atributos do personagem (`Character Sheet`), removendo o prefixo `INC` de todos os elementos para uma leitura limpa (`PHYSICAL`, `FIRE`, `COLD`, `LIGHTNING`, `COSMIC`), alterando `CHAOS RESIST` para **`COSMIC RESIST`** na seção Defense, e os efeitos textuais de debuffs (`COSMIC DAMAGE OVER TIME`).
   - **Path & Fragmentos Divinos:**
     - Identidade renomeada de `Ascendancy` para **`Path`** na barra de utilidades, cabeçalho da tela de especializações (`PATH OF DESTINY`), visão geral de atributos e dicas de carregamento.
     - Implementado o sistema de progressão por **Fragmentos Divinos** (`fragmentsUnlocked: 0 a 3`) sincronizados na nuvem:
@@ -131,7 +131,12 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
       - Faixa Segura (+1 a +4): +1 (100.0%, `50 + ilvl*25G`), +2 (90.0%, `120 + ilvl*50G`), +3 (80.0%, `250 + ilvl*100G`), +4 (70.0%, `500 + ilvl*180G`).
       - Faixa de Alto Risco (salto e custos massivos): +5 (50.0%, `1.200 + ilvl*350G`), +6 (30.0%, `2.500 + ilvl*600G`), +7 (18.0%, `5.000 + ilvl*1.000G`), +8 (10.0%, `10.000 + ilvl*1.800G`), +9 (5.0%, `20.000 + ilvl*3.200G`), +10 (2.0%, `45.000 + ilvl*6.000G`).
     - Penalidade estrita: Falha nos niveis +1 a +4 mantem o nivel; falha a partir do +5 provoca 100.0% de regressao imediata (-1 nivel).
-  - [x] **Taint Forge (Altar Corrompido):** Ritual de alto risco consumindo item alvo + reliquia Unica de sacrificio + taxa monumental de Gold (`25.000 + ilvl*1.500G`). 4 resultados possiveis: 10.0% Despertar Eldritch (Jackpot com +5º afixo corrompido), 25.0% Mutacao Retorcida (rerrola afixo e trava refino), 30.0% Estase Corrompida / Brick (perde afixo e trava), 35.0% Desintegracao Total em cinzas amaldicoadas (destruicao permanente do item).
+  - [x] **Taint Forge (Altar Corrompido):** Ritual de alto risco consumindo item alvo (Rare ou Unique) + relíquia Unique de sacrifício + taxa monumental de Gold (`25.000 + ilvl*1.500G`). 4 resultados possíveis rebalanceados:
+    - **10.0% Despertar Eldritch (Eldritch Awakening):** O item atinge Masterwork +10 instantâneo, recebe o poder proibido `[TAINTED]: Eldritch Resonance (+35% All Stats, Cosmic Burst on Hit)` e fica permanentemente travado contra novas modificações/refinos.
+    - **25.0% Mutação Retorcida (Twisted Mutation):** O item atinge Masterwork +10 instantâneo, recebe `[TAINTED]: Twisted Mutation (+15% Cosmic Damage, Masterwork Locked)` e fica permanentemente travado contra novas modificações/refinos.
+    - **30.0% Estase Corrompida (Corrupted Stasis):** O item perde todo o seu refino acumulado (reseta para +0), mas **NÃO** é travado nem perde afixos, podendo ser refinado e modificado novamente.
+    - **35.0% Sobrecarga Cósmica (Cosmic Surge):** O item perde todo o seu refino acumulado (reseta para +0) e tem 1 afixo aleatório rerrolado dentro da sua categoria (prefixo ou sufixo). O item **NÃO** é destruído e permanece forjável.
+    - *Trava de Segurança Estrita:* Apenas itens com Eldritch Awakening ou Twisted Mutation são travados como Tainted/RefineLocked. Itens já corrompidos ou travados são rejeitados caso o jogador tente colocá-los novamente no slot de alvo do Taint Forge ou refiná-los no ferreiro.
   - [x] **Integracao de Drag & Drop e Seguranca de Itens:** Suporte a arrastar itens da mochila/equipamentos para os slots da forja, ejeção ao clicar nos sockets e devolucao automatica de itens para a mochila ao fechar o modal ou pressionar `Escape`. Zero-allocation rigoroso nos loops de renderizacao. Menu de contexto com opcoes de bloquear/desbloquear favorito (`star_favorite`) e atalho 'Place in Forge'. Protecao ativa impedindo venda de itens favoritos ou descarte na lixeira. Tooltips estendidas com escala de refino, tags [MASTERWORK], [TAINTED], [CORRUPTED BRICK] e [FAVORITE / LOCKED].
 - [ ] **Captain (Ajudantes / Pets):** NPC no hub da cidade responsável por apresentar, recrutar e gerenciar o ajudante ativo do jogador por Gold (ver `[TASK-09]`).
 
@@ -706,4 +711,85 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
   - **Purificação da Economia e Pontos Iniciais do Herói:**
     - Corrigido estado inicial herdado de testes de depuração: `player.gold` resetado para `0`, `passiveTree.availablePoints` resetado para `0` (nível 1 começa com zero pontos para alocação) e todos os materiais (`ironScraps`, `arcaneDust`, `forgedIngot`, `voidCore`, `scrap`, `forged_steel`, `primordial_essence`) zerados.
     - O botão `RESET POINTS` na árvore de passivas agora reembolsa dinamicamente a quantidade de nós ativos (`allocatedNodes.size`) em vez de forçar um valor fixo de 25.
-  - Versão incrementada para `v0.1.007 ALPHA`.
+- [x] **[TASK-15] Reformulação do Painel Inferior do Inventário (Sub-abas BAG e MATERIALS) (v0.1.021 ALPHA):**
+  - **Sub-abas de Navegação Interna:**
+    - Criado controle de estado `satchelTab: 'bag' | 'materials' = 'bag'`.
+    - Duas sub-abas compactas e elegantes renderizadas no topo do painel inferior direito (`x: 1448`, `y: 546`):
+      - `BAG`: Contém o grid tradicional de 20 slots de inventário, a lixeira e o botão de ordenação.
+      - `MATERIALS`: Exibição limpa e estruturada dos insumos de forja e artesanato do jogador.
+  - **Limpeza Visual e Reposicionamento:**
+    - Cabeçalho simplificado para apenas `"INVENTORY"` (removido `"& SATCHEL"`), alinhado ao padrão do painel superior `"EQUIPMENT"`.
+    - Removido o rótulo redundante `"BACKPACK (20 SLOTS)"`.
+    - Conteúdo da mochila reposicionado para a esquerda e para baixo (`gridStartX = 1448`, `gridStartY = 600`), criando harmonia geométrica com as margens do painel.
+    - Lixeira realinhada para `x: 1448, y: 856` (44x44 px) e botão `SORT BAG` ajustado para `x: 1628, y: 861` (108x34 px).
+    - Drag & drop de itens e ações de ordenação e descarte estritamente restritos à aba `BAG`.
+  - **Visualizador Dedicado de Materiais (`MATERIALS`):**
+    - Exibe os 4 materiais de criação (`Iron Scraps`, `Arcane Dust`, `Forged Ingot`, `Void Core`) com slots individuais em moldura rendada (`panelFrame9-Slice`).
+    - Sprites dedicados (`mat_scrap`, `mat_arcane_dust`, `mat_forged_steel`, `mat_void_core`), quantidades dinâmicas (`x${count}`) ao lado de cada slot e tooltip sucinto com nome em cor de raridade e tag `CRAFTING MATERIAL`.
+  - Versão incrementada para `v0.1.021 ALPHA`.
+- [x] **[TASK-16] Expansão Completa do Painel DEVTOOLS (v0.1.022 ALPHA):**
+  - **Reorganização em 3 Colunas Harmoniosas:**
+    - Substituídos os botões de teleporte rápido por um conjunto amplo e estruturado de ferramentas de depuração e testes.
+    - **Coluna 1 (Currency & Progression):**
+      - `+1,000 GOLD` e `+50,000 GOLD`.
+      - `+50 ALL MATERIALS` (concede instantaneamente 50 Scraps, Dust, Ingot e Void Core).
+      - `+1 HERO LEVEL` (com atribuição automática de ponto de passiva).
+      - `MAX LEVEL (50)` (eleva o herói ao nível máximo com todos os pontos de passiva restantes).
+      - `+10 PASSIVE POINTS`.
+    - **Coluna 2 (Cheats & Spawner):**
+      - `GOD MODE: ACTIVE / DISABLED` (alternador de imunidade total a dano de monstros, espinhos refletidos e explosões).
+      - `KILL ALL MONSTERS` (elimina imediatamente todos os monstros ativos na arena).
+      - `UNLOCK ALL ACTS & MAPS` (desbloqueia todos os waypoints, nós e conexões dos Atos 1, 2 e 3 no Mapa Mundial).
+      - `SPAWN GEAR PACK (4 ITEMS)` (gera 1 item de cada raridade na mochila: Normal, Magic, Rare e Unique).
+      - `FILL SATCHEL WITH GEAR` (preenche todos os espaços vazios da mochila com itens gerados por ilvl do jogador).
+    - **Coluna 3 (Switch Hero Class):**
+      - Seletor instantâneo de classe com atualização de skills e recálculo de status (`WARRIOR`, `MAGE`, `HUNTER`, `ROGUE`).
+  - Versão incrementada para `v0.1.022 ALPHA`.
+- [x] **[TASK-17] Sistema de Afixos Temáticos por Slot, Action Speed e Anti-Duplicação (v0.1.023 ALPHA):**
+  - **Identidade de Equipamentos por Slot (Estilo PoE):**
+    - Cada categoria de equipamento agora possui sua própria lista permitida de afixos (`slots: [...]` no `affixes.json`).
+    - **Armas (`weapon`):** Foco em dano físico plano/percentual, dano elemental/cósmico, Action Speed e crítico (chance e multiplicador).
+    - **Escudos (`shield`):** Foco em vida máxima, armadura, chance de bloqueio e resistências.
+    - **Peitorais e Calças (`chest`, `legs`):** Foco em alta sobrevivência (vida, armadura e resistências elementais/cósmica).
+    - **Elmos (`helm`):** Vida, armadura, resistências e atributos universais (`all_attributes`).
+    - **Luvas (`gloves`):** Híbrido com vida, armadura, dano físico, Action Speed e crítico.
+    - **Botas (`boots`):** Exclusividade de velocidade de movimento (`move_speed`), acompanhada de vida, armadura e resistências.
+    - **Cintos (`belt`):** Vida, armadura, resistências e atributos universais.
+    - **Amuletos e Anéis (`amulet`, `ring`):** Dano físico/elemental, crítico, vida, resistências e todos os atributos.
+  - **Unificação para Action Speed:**
+    - O atributo `Attack Speed` foi unificado para `Action Speed`, afetando a cadência de combate de forma global e intuitiva para todas as classes.
+  - **Regra Anti-Duplicação Estrita:**
+    - O gerador de itens (`ItemGenerator.generateDrop`) utiliza um `Set<string>` para travar afixos repetidos. Um mesmo item nunca poderá rolar dois afixos com o mesmo status (ex: nunca terá dois bônus de `all_attributes` ou dois de `fire_res`).
+  - **Formatação Limpa na Tooltip:**
+    - Criado o formatador `formatAffixDisplay()`, apresentando os atributos com formatação clara (ex: `+12% Action Speed`, `+25% Fire Resist`, `+45 Maximum Life`).
+  - Versão incrementada para `v0.1.023 ALPHA`.
+- [x] **[TASK-18] Hotbars Inferiores com Sprites Autênticos (v0.1.024 ALPHA):**
+  - **Substituição das Molduras Procedurais por Texturas Hand-Drawn:**
+    - As molduras procedurais 9-slice foram substituídas pelos novos sprites autênticos da pasta `public/textures/ui/`:
+      - **Potions (`hotbar_potions.png` - 102x64px):** 2 slots com atalhos `Q` (Health Potion) e `E` (Mana Potion).
+      - **Skills (`hotbar_skills.png` - 198x64px):** 4 slots de habilidades ativas equipadas (`1`, `2`, `3`, `4`).
+      - **Passives (`hotbar_passives.png` - 102x64px):** 2 slots dedicados a habilidades passivas (`P1`, `P2`).
+  - **Alinhamento Pixel-Perfect:**
+    - Medição exata dos soquetes internos de 34x34px nos offsets `x: 10, 58` (barras de 2 slots) e `x: 10, 58, 106, 154` (barra de 4 slots), com `y: 10` e espaçamento de 16px entre as barras.
+  - **Preservação de Conteúdo e Interatividade:**
+    - Mantidos todos os ícones originais, nomes de habilidades ativas em suas cores elementais, overlays translúcidos de recarga com contadores em tempo real e detecção de cliques do mouse nos novos soquetes.
+  - **Novo Sprite `action_slot.png` para Utility Hub:**
+    - O novo sprite dedicado de slot (`public/textures/icons/actions/action_slot.png` - 42x44px) foi integrado nos 4 botões de utilidade da barra inferior direita (`TREE [P]`, `PATH [K]`, `SKILL [B]`, `BAG [I]`).
+    - Ícones das ações agora ficam centralizados e destacados dentro do soquete do sprite, com highlight verde suave quando a tela correspondente está aberta.
+  - **Correção de Piscar de Sprite (Warrior Attack01/Attack02 & Monstros):**
+    - Identificada a causa da animação piscar como se estivesse faltando sprite durante o Whirlwind ou combos de ataque contínuos: os arquivos de spritesheet (`warrior_Attack01.png` e `warrior_Attack02.png`) possuem dimensões de 11 quadros teóricos (2200x200px e 4400x400px), porém apenas 7 e 10 quadros estão preenchidos com pixels úteis, sendo os quadros finais completamente transparentes/vazios.
+    - Implementado um detector automático no pré-carregamento (`preloadTextures`) com `textureValidFrames` que escaneia e armazena a quantidade exata de quadros desenhados.
+    - O renderizador do herói e de monstros agora faz o ciclo estritamente dentro dos quadros válidos (`totalFrames = validFrames`), eliminando totalmente o piscar invisível em qualquer animação.
+  - Versão incrementada para `v0.1.024 ALPHA`.
+- [x] **[TASK-19] Proteção de Input do Spellbook, Ocultação de Abas por Fragmento, Remoção de Poções no Shop e Spawner +9 (v0.1.025 ALPHA):**
+  - **Bloqueio de Penetração de Cliques em Telas Modais:**
+    - Corrigida a ordem de processamento no `mousedown`: as telas cheias (`spellbook`, `tree`, `ascendancy`, `inventory`) agora capturam e encerram o clique estritamente no seu contexto (`return`), impedindo que cliques nas partes inferiores das janelas acionem a hotbar de poções, skills de combate ou troquem de janela indevidamente.
+  - **Abas do Spellbook Adaptadas ao Sistema de Fragmentos:**
+    - O cabeçalho do Spellbook agora exibe exclusivamente o botão da classe ativa do personagem.
+    - As abas das outras classes permanecem ocultas até que o jogador alcance o Fragmento 3 (transição do Ato 3 para World Tier 2), alinhando a interface com a progressão da lore e desbloqueio de habilidades entre arquétipos.
+  - **Remoção de Poções do Catálogo do Mercador Shopkeeper:**
+    - Removidas as vendas de poções de vida e mana do Barnaby (`refreshShopkeeperWares`), substituídas integralmente por 6 itens de equipamento dinâmicos escalados com o Ato ativo.
+    - Título e saudação do NPC Barnaby atualizados para refletir armamentos e equipamentos raros.
+  - **Nova Ferramenta Devtools (+9 Refined Gear Spawner):**
+    - Adicionado o botão `SPAWN +9 REFINED GEAR` na Coluna 2 (Cheats & Spawner) do painel de desenvolvedor. Gera diretamente no inventário um equipamento Raro com nível de refino `+9` completo.
+  - Versão incrementada para `v0.1.025 ALPHA`.

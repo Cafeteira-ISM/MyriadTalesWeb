@@ -206,6 +206,7 @@ export class GameEngine {
   private ctx: CanvasRenderingContext2D;
 
   private textures: Map<string, HTMLImageElement> = new Map();
+  private textureValidFrames: Map<string, number> = new Map();
   public bloodlines: Bloodline[] = [];
   public selectedBloodlineIndex: number = 0;
 
@@ -221,7 +222,9 @@ export class GameEngine {
   public settingsReturnView: 'title' | 'character_select' | 'game' = 'title';
   public settingsTab: 'graphics' | 'audio' | 'devtools' | 'general' = 'graphics';
   public vitalsTab: 'overview' | 'offense' | 'defense' = 'overview';
+  public satchelTab: 'bag' | 'materials' = 'bag';
   public spellbookTab: 'warrior' | 'mage' | 'hunter' | 'rogue' | null = null;
+  public isGodMode: boolean = false;
 
   // Title & Authentication Screen State
   public authMode: 'signin' | 'signup' = 'signin';
@@ -1191,43 +1194,9 @@ export class GameEngine {
   public refreshShopkeeperWares(act: number) {
     this.shopkeeperItems = [];
 
-    // Health Potion
-    this.shopkeeperItems.push({
-      item: {
-        uid: 'shop_hp_pot',
-        baseId: 'potion_life',
-        name: 'Greater Life Flask',
-        slot: 'potion',
-        rarity: 'Normal',
-        itemLevel: act * 5,
-        prefixes: [],
-        suffixes: [],
-        isTainted: false,
-        icon: '/textures/icons/consumables/potion_health.png'
-      },
-      cost: 50
-    });
-
-    // Mana Potion
-    this.shopkeeperItems.push({
-      item: {
-        uid: 'shop_mana_pot',
-        baseId: 'potion_mana',
-        name: 'Elixir of Clarity',
-        slot: 'potion',
-        rarity: 'Normal',
-        itemLevel: act * 5,
-        prefixes: [],
-        suffixes: [],
-        isTainted: false,
-        icon: '/textures/icons/consumables/potion_mana.png'
-      },
-      cost: 40
-    });
-
-    // 4 Equipment wares scaled by act
-    for (let i = 0; i < 4; i++) {
-      const dropRarity = i === 3 ? 'Rare' : (i >= 1 ? 'Magic' : 'Normal');
+    // 6 Equipment wares scaled by act (no potions sold)
+    for (let i = 0; i < 6; i++) {
+      const dropRarity = i >= 4 ? 'Rare' : (i >= 2 ? 'Magic' : 'Normal');
       const item = ItemGenerator.generateDrop(act * 8, dropRarity);
       const cost = dropRarity === 'Rare' ? 350 : (dropRarity === 'Magic' ? 120 : 60);
       this.shopkeeperItems.push({ item, cost });
@@ -1300,12 +1269,16 @@ export class GameEngine {
         const s = affix.stat.toLowerCase();
         const v = affix.value;
         if (s === 'max_life' || s === 'flat_life') baseMaxHp += v;
-        if (s === 'damage' || s === 'physical_damage_pct' || s === 'inc_phys') bonusDamagePct += v;
-        if (s === 'move_speed') baseSpeed += v;
+        if (s === 'flat_phys' || s === 'damage') {
+          baseMinDmg += v;
+          baseMaxDmg += v;
+        }
+        if (s === 'inc_phys' || s === 'physical_damage_pct') bonusDamagePct += v;
+        if (s === 'move_speed') baseSpeed += (baseSpeed * (v / 100.0));
         if (s === 'armor' || s === 'flat_armor') totalArmor += v;
         if (s === 'block' || s === 'block_chance') blockChance += v;
-        if (s === 'attack_speed') atkSpeed += v;
-        if (s === 'crit_chance') critChance += v;
+        if (s === 'action_speed' || s === 'attack_speed') atkSpeed += (v > 1.0 ? v / 100.0 : v);
+        if (s === 'crit_chance') critChance += (v > 1.0 ? v : v * 100.0);
         if (s === 'crit_multi' || s === 'crit_multiplier') critMulti += v;
         if (s === 'fire_damage' || s === 'inc_fire_damage') incFirePct += v;
         if (s === 'cold_damage' || s === 'inc_cold_damage') incColdPct += v;
@@ -1316,10 +1289,10 @@ export class GameEngine {
           incColdPct += v;
           incLightningPct += v;
         }
-        if (s === 'fire_resist') resistFire += v;
-        if (s === 'cold_resist') resistCold += v;
-        if (s === 'lightning_resist') resistLightning += v;
-        if (s === 'chaos_resist') resistChaos += v;
+        if (s === 'fire_res' || s === 'fire_resist') resistFire += v;
+        if (s === 'cold_res' || s === 'cold_resist') resistCold += v;
+        if (s === 'lightning_res' || s === 'lightning_resist') resistLightning += v;
+        if (s === 'chaos_res' || s === 'chaos_resist') resistChaos += v;
         if (s === 'all_attributes') {
           baseMaxHp += v * 2;
           baseMaxMana += v * 2;
@@ -1345,7 +1318,7 @@ export class GameEngine {
           bonusDamagePct += 35.0;
           totalArmor += totalArmor * 0.35;
           baseMaxHp *= 1.35;
-        } else if (item.taintedPower.includes('+15% Chaos Damage')) {
+        } else if (item.taintedPower.includes('+15% Cosmic Damage') || item.taintedPower.includes('+15% Chaos Damage')) {
           incChaosPct += 15.0;
         }
       }
@@ -1544,6 +1517,7 @@ export class GameEngine {
       ['env_floor', '/textures/environment/floor.png'],
       ['env_wall', '/textures/environment/wall.png'],
       // Action icons
+      ['action_slot', '/textures/icons/actions/action_slot.png'],
       ['icon_bag', '/textures/icons/actions/bag.png'],
       ['icon_tree', '/textures/icons/actions/passive_tree.png'],
       ['icon_ascendancy', '/textures/icons/actions/ascendancy.png'],
@@ -1566,6 +1540,10 @@ export class GameEngine {
       ['loading_bg_act1', '/textures/ui/loading/loading_bg_act1.png'],
       ['loading_bar_frame', '/textures/ui/loading/loading_bar_frame.png'],
       ['loading_icon', '/textures/ui/loading_icon.png'],
+      // Bottom Hotbar Frames
+      ['hotbar_potions', '/textures/ui/hotbar_potions.png'],
+      ['hotbar_skills', '/textures/ui/hotbar_skills.png'],
+      ['hotbar_passives', '/textures/ui/hotbar_passives.png'],
       // NPCs
       ['npc_blacksmith', '/textures/npcs/blacksmith_Idle.png'],
       ['npc_shopkeeper', '/textures/npcs/shopkeeper_Idle.png'],
@@ -1609,10 +1587,9 @@ export class GameEngine {
       ['skill_adrenaline', '/assets/skills/rogue/adrenaline.png'],
       ['skill_blade_flurry', '/assets/skills/rogue/blade_flurry.png'],
       // Forge Materials
-      ['mat_scrap', '/textures/items/materials/scrap.png'],
+      ['mat_scrap', '/textures/items/materials/iron_scraps.png'],
       ['mat_arcane_dust', '/textures/items/materials/arcane_dust.png'],
-      ['mat_forged_steel', '/textures/items/materials/forged_steel.png'],
-      ['mat_primordial_essence', '/textures/items/materials/primordial_essence.png'],
+      ['mat_forged_steel', '/textures/items/materials/forged_ingot.png'],
       ['mat_void_core', '/textures/items/materials/void_core.png'],
       ['star_favorite', '/textures/ui/star_favorite.png'],
       // Monster Rarity Skulls
@@ -1634,7 +1611,47 @@ export class GameEngine {
       return new Promise<void>((resolve) => {
         const img = new Image();
         img.src = src;
-        img.onload = () => { this.textures.set(key, img); resolve(); };
+        img.onload = () => {
+          this.textures.set(key, img);
+
+          // For hero and monster spritesheets, detect true populated frames by scanning alpha
+          if ((key.startsWith('warrior_') || key.startsWith('mage_') || key.startsWith('hunter_') || key.startsWith('rogue_') || key.includes('_attack') || key.includes('_Attack')) && img.naturalHeight > 0 && img.naturalWidth > img.naturalHeight) {
+            try {
+              const frameSize = img.naturalHeight;
+              const rawFrames = Math.floor(img.naturalWidth / frameSize);
+              if (rawFrames > 1) {
+                const offscreen = document.createElement('canvas');
+                offscreen.width = img.naturalWidth;
+                offscreen.height = img.naturalHeight;
+                const offCtx = offscreen.getContext('2d', { willReadFrequently: true });
+                if (offCtx) {
+                  offCtx.drawImage(img, 0, 0);
+                  let validCount = 0;
+                  for (let f = 0; f < rawFrames; f++) {
+                    const imgData = offCtx.getImageData(f * frameSize, 0, frameSize, frameSize);
+                    const data = imgData.data;
+                    let hasPixels = false;
+                    // Check every 16th pixel for speed
+                    for (let p = 3; p < data.length; p += 16) {
+                      if (data[p] > 10) {
+                        hasPixels = true;
+                        break;
+                      }
+                    }
+                    if (hasPixels) validCount = f + 1;
+                  }
+                  if (validCount > 0 && validCount < rawFrames) {
+                    this.textureValidFrames.set(key, validCount);
+                  }
+                }
+              }
+            } catch (_) {
+              // Fallback silently if canvas context is restricted
+            }
+          }
+
+          resolve();
+        };
         img.onerror = () => resolve();
       });
     });
@@ -1856,14 +1873,17 @@ export class GameEngine {
         audio.play('ui_click', 0.6);
       }
       if (e.code === 'KeyI') {
+        if (this.activeNPCId) this.closeActiveNPCModal();
         this.activeView = this.activeView === 'inventory' ? 'game' : 'inventory';
         audio.play('ui_click', 0.6);
       }
       if (e.code === 'KeyK') {
+        if (this.activeNPCId) this.closeActiveNPCModal();
         this.activeView = this.activeView === 'ascendancy' ? 'game' : 'ascendancy';
         audio.play('ui_click', 0.6);
       }
       if (e.code === 'KeyM') {
+        if (this.activeNPCId) this.closeActiveNPCModal();
         this.activeView = this.activeView === 'map' ? 'game' : 'map';
         audio.play('ui_click', 0.6);
       }
@@ -1872,7 +1892,7 @@ export class GameEngine {
           audio.play('ui_click', 0.6);
           const greetings: Record<string, { text: string; action: string }> = {
             guardian: { text: 'Traveler, vigilance is vital. The outlands stir.', action: 'TASKS' },
-            shopkeeper: { text: 'Looking for rare wares or potions today?', action: 'SHOP' },
+            shopkeeper: { text: 'Looking for rare weapons and enchanted wares today?', action: 'SHOP' },
             blacksmith: { text: 'Need your blade honed or armor forged?', action: 'FORGE' },
             captain: { text: 'Ready to rally companions for the peaks?', action: 'PETS' }
           };
@@ -1887,7 +1907,9 @@ export class GameEngine {
         }
       }
       if (e.code === 'Escape') {
-        this.activeNPCId = null;
+        if (this.activeNPCId) {
+          this.closeActiveNPCModal();
+        }
         this.activeNPCBubble = null;
         if (this.activeView === 'settings') {
           this.activeView = this.settingsReturnView;
@@ -1963,6 +1985,7 @@ export class GameEngine {
         } else if (this.activeView === 'inventory' || this.activeView === 'tree' || this.activeView === 'ascendancy' || this.activeView === 'spellbook') {
           if (this.mouseX >= midX - 75 && this.mouseX <= midX + 75) {
             audio.play('ui_click', 0.6);
+            if (this.activeNPCId) this.closeActiveNPCModal();
             this.activeView = 'game';
             return;
           }
@@ -2006,54 +2029,6 @@ export class GameEngine {
       // Check clicks when inside Settings screen view
       if (this.activeView === 'settings') {
         if (this.handleSettingsClick(this.mouseX, this.mouseY)) {
-          return;
-        }
-      }
-
-      // Check click on bottom action bar elements
-      // 1. Potions (Bottom-Left upper row)
-      const potionSlotW = 38;
-      const potionSlotH = 34;
-      const potionY = this.canvas.height - 84;
-      const potionStartX = 24;
-      const potionSpacing = 8;
-      for (let i = 0; i < 2; i++) {
-        const px = potionStartX + i * (potionSlotW + potionSpacing);
-        if (this.mouseX >= px && this.mouseX <= px + potionSlotW && this.mouseY >= potionY && this.mouseY <= potionY + potionSlotH) {
-          if (i === 0) this.useHealthPotion();
-          if (i === 1) this.useManaPotion();
-          return;
-        }
-      }
-
-      // 2. Class Skill Slots (Bottom-Left lower row: 1, 2, 3, 4)
-      const skillSlotSize = 40;
-      const skillY = this.canvas.height - 46;
-      const skillStartX = 24;
-      const skillSpacing = 8;
-      for (let i = 0; i < 4; i++) {
-        const sx = skillStartX + i * (skillSlotSize + skillSpacing);
-        if (this.mouseX >= sx && this.mouseX <= sx + skillSlotSize && this.mouseY >= skillY && this.mouseY <= skillY + skillSlotSize) {
-          audio.play('ui_click', 0.6);
-          this.castSkill(i);
-          return;
-        }
-      }
-
-      // 3. Utility Hotbar (Bottom-Right: TREE [P], ASC [K], SKILL [B], BAG [I])
-      const utilSlotSize = 40;
-      const utilY = this.canvas.height - 46;
-      const utilSpacing = 8;
-      const utilCount = 4;
-      const utilStartX = this.canvas.width - (utilCount * utilSlotSize + (utilCount - 1) * utilSpacing) - 24;
-      for (let i = 0; i < utilCount; i++) {
-        const ux = utilStartX + i * (utilSlotSize + utilSpacing);
-        if (this.mouseX >= ux && this.mouseX <= ux + utilSlotSize && this.mouseY >= utilY && this.mouseY <= utilY + utilSlotSize) {
-          audio.play('ui_click', 0.6);
-          if (i === 0) this.activeView = this.activeView === 'tree' ? 'game' : 'tree';
-          if (i === 1) this.activeView = this.activeView === 'ascendancy' ? 'game' : 'ascendancy';
-          if (i === 2) this.activeView = this.activeView === 'spellbook' ? 'game' : 'spellbook';
-          if (i === 3) this.activeView = this.activeView === 'inventory' ? 'game' : 'inventory';
           return;
         }
       }
@@ -2105,24 +2080,92 @@ export class GameEngine {
           }
         }
         return;
-      } else if (this.activeView === 'ascendancy') {
+      }
+
+      if (this.activeView === 'ascendancy') {
         if (e.button === 0) {
           this.handleAscendancyMouseDown();
         }
         return;
-      } else if (this.activeView === 'spellbook') {
+      }
+
+      if (this.activeView === 'spellbook') {
         if (e.button === 0) {
           this.handleSpellbookMouseDown();
         }
         return;
-      } else if (this.activeView === 'inventory') {
+      }
+
+      if (this.activeView === 'inventory') {
         if (e.button === 0) {
           this.handleInventoryMouseDown();
         }
         return;
-      } else if (this.activeView === 'map' || this.activeView === 'settings') {
+      }
+
+      if (this.activeView === 'map' || this.activeView === 'settings') {
         return;
-      } else if (this.activeView === 'game') {
+      }
+
+      // Check click on bottom action bar elements (ONLY in combat/town gameplay view)
+      // 1. Bottom Hotbars (Bottom-Left aligned)
+      const hotbarY = this.canvas.height - 70;
+      const hotbarSpacing = 16;
+      const potBarX = 24;
+      const potW = 102;
+      const skiBarX = potBarX + potW + hotbarSpacing;
+
+      // 1. Potions (2 slots: Q, E)
+      const potSlots = [
+        { x: potBarX + 10, y: hotbarY + 10, w: 34, h: 34 },
+        { x: potBarX + 58, y: hotbarY + 10, w: 34, h: 34 }
+      ];
+      for (let i = 0; i < 2; i++) {
+        const slot = potSlots[i];
+        if (this.mouseX >= slot.x && this.mouseX <= slot.x + slot.w && this.mouseY >= slot.y && this.mouseY <= slot.y + slot.h) {
+          if (i === 0) this.useHealthPotion();
+          if (i === 1) this.useManaPotion();
+          return;
+        }
+      }
+
+      // 2. Class Skill Slots (4 slots: 1, 2, 3, 4)
+      const skiSlots = [
+        { x: skiBarX + 10, y: hotbarY + 10, w: 34, h: 34 },
+        { x: skiBarX + 58, y: hotbarY + 10, w: 34, h: 34 },
+        { x: skiBarX + 106, y: hotbarY + 10, w: 34, h: 34 },
+        { x: skiBarX + 154, y: hotbarY + 10, w: 34, h: 34 }
+      ];
+      for (let i = 0; i < 4; i++) {
+        const slot = skiSlots[i];
+        if (this.mouseX >= slot.x && this.mouseX <= slot.x + slot.w && this.mouseY >= slot.y && this.mouseY <= slot.y + slot.h) {
+          audio.play('ui_click', 0.6);
+          this.castSkill(i);
+          return;
+        }
+      }
+
+      // 3. Utility Hotbar (Bottom-Right: TREE [P], ASC [K], SKILL [B], BAG [I])
+      const utilSlotW = 42;
+      const utilSlotH = 44;
+      const utilY = this.canvas.height - utilSlotH - 12;
+      const utilSpacing = 8;
+      const utilCount = 4;
+      const utilStartX = this.canvas.width - (utilCount * utilSlotW + (utilCount - 1) * utilSpacing) - 24;
+      for (let i = 0; i < utilCount; i++) {
+        const ux = utilStartX + i * (utilSlotW + utilSpacing);
+        if (this.mouseX >= ux && this.mouseX <= ux + utilSlotW && this.mouseY >= utilY && this.mouseY <= utilY + utilSlotH) {
+          audio.play('ui_click', 0.6);
+          if (this.activeNPCId) this.closeActiveNPCModal();
+          if (i === 0) this.activeView = 'tree';
+          if (i === 1) this.activeView = 'ascendancy';
+          if (i === 2) this.activeView = 'spellbook';
+          if (i === 3) this.activeView = 'inventory';
+          return;
+        }
+      }
+
+      if (this.activeView === 'game') {
         if (e.button === 0) {
           // Check click on active NPC speech balloon and action button (Fixed screen space at bottom-center)
           if (this.currentZone.isTown && this.activeNPCBubble) {
@@ -2400,7 +2443,9 @@ export class GameEngine {
     // Check [X] close button (top right of right-top Equipment panel: 1420 + 475 - 40 = 1855)
     if (this.mouseX >= 1855 && this.mouseX <= 1883 && this.mouseY >= 82 && this.mouseY <= 110) {
       audio.play('ui_click', 0.6);
-      this.activeNPCId = null;
+      if (this.activeNPCId) {
+        this.closeActiveNPCModal();
+      }
       this.activeView = 'game';
       return;
     }
@@ -2509,41 +2554,58 @@ export class GameEngine {
       }
     }
 
-    // Check Inventory Grid drag start (Satchel panel at 1513, 598)
-    const gridStartX = 1513;
-    const gridStartY = 598;
-    const slotSize = 48;
-    const gap = 12;
-
-    for (let i = 0; i < 20; i++) {
-      const col = i % 5;
-      const row = Math.floor(i / 5);
-      const sx = gridStartX + col * (slotSize + gap);
-      const sy = gridStartY + row * (slotSize + gap);
-
-      if (this.mouseX >= sx && this.mouseX <= sx + slotSize && this.mouseY >= sy && this.mouseY <= sy + slotSize) {
-        const item = this.inventory[i];
-        if (item) {
-          this.draggedItem = { item, source: 'inventory', index: i };
-        }
+    // Satchel Sub-Tabs: BAG and MATERIALS (rightPanelX = 1420, invPanelY = 480)
+    const subTabY = 480 + 68;
+    const subTabW = 100;
+    const subTabH = 30;
+    const subTabGap = 8;
+    const subTabStartX = 1420 + 28;
+    for (let t = 0; t < 2; t++) {
+      const tx = subTabStartX + t * (subTabW + subTabGap);
+      if (this.mouseX >= tx && this.mouseX <= tx + subTabW && this.mouseY >= subTabY && this.mouseY <= subTabY + subTabH) {
+        audio.play('ui_click', 0.6);
+        this.satchelTab = t === 0 ? 'bag' : 'materials';
         return;
       }
     }
 
-    // Sort Bag Button (aligned to right below the grid: 1513 + 288 - 108 = 1693, y: 856 to 890)
-    const sortX = 1693;
-    const sortY = 856;
-    const sortW = 108;
-    const sortH = 34;
-    if (this.mouseX >= sortX && this.mouseX <= sortX + sortW && this.mouseY >= sortY && this.mouseY <= sortY + sortH) {
-      audio.play('ui_click', 0.6);
-      const existing = this.inventory.slice(0, 20).filter((item): item is EquipmentItem => item !== null);
-      existing.sort((a, b) => {
-        const order: Record<string, number> = { 'Unique': 0, 'Rare': 1, 'Magic': 2, 'Normal': 3 };
-        return (order[a.rarity] ?? 99) - (order[b.rarity] ?? 99);
-      });
+    if (this.satchelTab === 'bag') {
+      // Check Inventory Grid drag start (Satchel panel at 1448, 600)
+      const gridStartX = 1448;
+      const gridStartY = 600;
+      const slotSize = 48;
+      const gap = 12;
+
       for (let i = 0; i < 20; i++) {
-        this.inventory[i] = existing[i] || null;
+        const col = i % 5;
+        const row = Math.floor(i / 5);
+        const sx = gridStartX + col * (slotSize + gap);
+        const sy = gridStartY + row * (slotSize + gap);
+
+        if (this.mouseX >= sx && this.mouseX <= sx + slotSize && this.mouseY >= sy && this.mouseY <= sy + slotSize) {
+          const item = this.inventory[i];
+          if (item) {
+            this.draggedItem = { item, source: 'inventory', index: i };
+          }
+          return;
+        }
+      }
+
+      // Sort Bag Button (aligned right under column 5: 1448 + 288 - 108 = 1628, y: 861 to 895)
+      const sortX = 1448 + 288 - 108;
+      const sortY = 600 + 4 * (slotSize + gap) + 16 + 5;
+      const sortW = 108;
+      const sortH = 34;
+      if (this.mouseX >= sortX && this.mouseX <= sortX + sortW && this.mouseY >= sortY && this.mouseY <= sortY + sortH) {
+        audio.play('ui_click', 0.6);
+        const existing = this.inventory.slice(0, 20).filter((item): item is EquipmentItem => item !== null);
+        existing.sort((a, b) => {
+          const order: Record<string, number> = { 'Unique': 0, 'Rare': 1, 'Magic': 2, 'Normal': 3 };
+          return (order[a.rarity] ?? 99) - (order[b.rarity] ?? 99);
+        });
+        for (let i = 0; i < 20; i++) {
+          this.inventory[i] = existing[i] || null;
+        }
       }
     }
   }
@@ -2553,11 +2615,11 @@ export class GameEngine {
     const dragged = this.draggedItem;
     this.draggedItem = null;
 
-    // Check Trash Slot drop (x: 1513, y: 850, size: 46 - Satchel panel)
-    const trashX = 1513;
-    const trashY = 850;
-    const trashSize = 46;
-    if (this.mouseX >= trashX && this.mouseX <= trashX + trashSize && this.mouseY >= trashY && this.mouseY <= trashY + trashSize) {
+    // Check Trash Slot drop (x: 1448, y: 856, size: 44 - Satchel panel)
+    const trashX = 1448;
+    const trashY = 600 + 4 * (48 + 12) + 16;
+    const trashSize = 44;
+    if (this.satchelTab === 'bag' && this.mouseX >= trashX && this.mouseX <= trashX + trashSize && this.mouseY >= trashY && this.mouseY <= trashY + trashSize) {
       if (dragged.item.isLocked) {
         audio.play('ui_reject', 0.8);
         return;
@@ -2640,32 +2702,34 @@ export class GameEngine {
       }
     }
 
-    // Check target Inventory Grid drop (Satchel panel at 1513, 598)
-    const gridStartX = 1513;
-    const gridStartY = 598;
-    const slotSize = 48;
-    const gap = 12;
-    for (let i = 0; i < 20; i++) {
-      const col = i % 5;
-      const row = Math.floor(i / 5);
-      const sx = gridStartX + col * (slotSize + gap);
-      const sy = gridStartY + row * (slotSize + gap);
+    // Check target Inventory Grid drop (Satchel panel at 1448, 600)
+    if (this.satchelTab === 'bag') {
+      const gridStartX = 1448;
+      const gridStartY = 600;
+      const slotSize = 48;
+      const gap = 12;
+      for (let i = 0; i < 20; i++) {
+        const col = i % 5;
+        const row = Math.floor(i / 5);
+        const sx = gridStartX + col * (slotSize + gap);
+        const sy = gridStartY + row * (slotSize + gap);
 
-      if (this.mouseX >= sx && this.mouseX <= sx + slotSize && this.mouseY >= sy && this.mouseY <= sy + slotSize) {
-        if (dragged.source === 'inventory' && dragged.index !== undefined) {
-          const target = this.inventory[i];
-          this.inventory[i] = dragged.item;
-          this.inventory[dragged.index] = target;
-        } else if (dragged.source === 'equipment' && dragged.slot) {
-          const target = this.inventory[i];
-          const eqKey = dragged.slot as keyof GameEngine['equipment'];
-          if (!target || target.slot === dragged.slot) {
+        if (this.mouseX >= sx && this.mouseX <= sx + slotSize && this.mouseY >= sy && this.mouseY <= sy + slotSize) {
+          if (dragged.source === 'inventory' && dragged.index !== undefined) {
+            const target = this.inventory[i];
             this.inventory[i] = dragged.item;
-            this.equipment[eqKey] = target;
-            this.recalculateStats();
+            this.inventory[dragged.index] = target;
+          } else if (dragged.source === 'equipment' && dragged.slot) {
+            const target = this.inventory[i];
+            const eqKey = dragged.slot as keyof GameEngine['equipment'];
+            if (!target || target.slot === dragged.slot) {
+              this.inventory[i] = dragged.item;
+              this.equipment[eqKey] = target;
+              this.recalculateStats();
+            }
           }
+          return;
         }
-        return;
       }
     }
   }
@@ -2997,7 +3061,7 @@ export class GameEngine {
         }
 
         // Thorns affix: Reflects 12% physical damage back to player (mitigated by player armor)
-        if (m.affixes.includes('thorns') && rawPlayerDmg > 0) {
+        if (m.affixes.includes('thorns') && rawPlayerDmg > 0 && !this.isGodMode) {
           const rawReflect = Math.max(1, Math.round(rawPlayerDmg * 0.12));
           const pMit = (this.player.physMitigation || 0) / 100.0;
           const takenReflect = Math.max(1, Math.round(rawReflect * (1.0 - pMit)));
@@ -3886,7 +3950,7 @@ export class GameEngine {
             m.hasExploded = true;
             audio.play('fireball', 1.0, 0.05);
             const distToP = Math.hypot(this.player.x - m.x, this.player.y - m.y);
-            if (distToP <= m.deathExplosionRadius) {
+            if (distToP <= m.deathExplosionRadius && !this.isGodMode) {
               const pMit = (this.player.physMitigation || 0) / 100.0;
               const explDmg = Math.max(1, Math.round(m.deathExplosionDamage * (1.0 - pMit)));
               this.player.hp = Math.max(0, this.player.hp - explDmg);
@@ -4007,8 +4071,10 @@ export class GameEngine {
             dnBlock.color = '#38bdf8'; // Blue "BLOCK"
           } else {
             const pMit = (this.player.physMitigation || 0) / 100.0;
-            const finalDmg = Math.max(1, Math.round(rawDmg * (1.0 - pMit)));
-            this.player.hp = Math.max(0, this.player.hp - finalDmg);
+            const finalDmg = this.isGodMode ? 0 : Math.max(1, Math.round(rawDmg * (1.0 - pMit)));
+            if (!this.isGodMode) {
+              this.player.hp = Math.max(0, this.player.hp - finalDmg);
+            }
 
             // Vampiric affix: heals monster for 25% of final damage
             if (m.affixes.includes('vampiric')) {
@@ -4457,7 +4523,8 @@ export class GameEngine {
         if (heroTex) {
 
           const heroFrameSize = heroTex.height;
-          const totalFrames = Math.max(1, Math.floor(heroTex.width / heroFrameSize));
+          const totalFrames = this.textureValidFrames.get(classHeroKey) 
+            || Math.max(1, Math.floor(heroTex.width / heroFrameSize));
           const currentFrame = this.player.state === 'Death'
             ? Math.min(totalFrames - 1, Math.floor(this.player.animTimer))
             : Math.floor(this.player.animTimer) % totalFrames;
@@ -4554,7 +4621,8 @@ export class GameEngine {
 
         if (tex) {
           const frameSize = tex.height;
-          const totalFrames = Math.max(1, Math.floor(tex.width / frameSize));
+          const totalFrames = this.textureValidFrames.get(key)
+            || Math.max(1, Math.floor(tex.width / frameSize));
           // If Death animation, freeze on the last frame once reached
           const currentFrame = m.state === 'Death' 
             ? Math.min(totalFrames - 1, Math.floor(m.animTimer)) 
@@ -5144,76 +5212,98 @@ export class GameEngine {
     // -------------------------------------------------------------
     // 1. COMBAT / SURVIVAL HUB (BOTTOM-LEFT)
     // -------------------------------------------------------------
-    const leftStartX = 24;
+    const hotbarY = this.canvas.height - 70;
+    const hotbarSpacing = 16;
+    const potBarX = 24;
+    const potW = 102;
+    const barH = 64;
+    const skiBarX = potBarX + potW + hotbarSpacing;
+    const skiW = 198;
+    const pasBarX = skiBarX + skiW + hotbarSpacing;
+    const pasW = 102;
 
-    // A. Potions (Row above skills: Q = LIFE, E = MANA)
-    const potionY = this.canvas.height - 84;
-    const potionW = 38;
-    const potionH = 34;
-    const potionSpacing = 8;
+    // A. Potions Hotbar (102x64, 2 slots: Q = LIFE, E = MANA)
+    const potTex = this.textures.get('hotbar_potions');
+    if (potTex && potTex.complete && potTex.naturalWidth > 0) {
+      this.ctx.drawImage(potTex, potBarX, hotbarY, potW, barH);
+    } else {
+      this.draw9Slice('mainPanel9-Slice', potBarX, hotbarY, potW, barH);
+    }
 
     const potionSlots = [
       { key: 'Q', icon: 'icon_potion_hp', label: 'HP', color: '#f87171' },
       { key: 'E', icon: 'icon_potion_mana', label: 'MP', color: '#60a5fa' }
     ];
+    const potSlotOffsets = [10, 58];
 
-    for (let i = 0; i < potionSlots.length; i++) {
+    for (let i = 0; i < 2; i++) {
       const p = potionSlots[i];
-      const px = leftStartX + i * (potionW + potionSpacing);
-      const isHover = this.mouseX >= px && this.mouseX <= px + potionW && this.mouseY >= potionY && this.mouseY <= potionY + potionH;
+      const px = potBarX + potSlotOffsets[i];
+      const py = hotbarY + 10;
+      const slotSize = 34;
+      const isHover = this.mouseX >= px && this.mouseX <= px + slotSize && this.mouseY >= py && this.mouseY <= py + slotSize;
       const cd = i === 0 ? this.healthPotionCooldown : this.manaPotionCooldown;
       const onCd = cd > 0.0;
 
-      this.draw9Slice(isHover && !onCd ? 'buttonHovered9-Slice' : (onCd ? 'buttonPressed9-Slice' : 'buttonNormal9-Slice'), px, potionY, potionW, potionH);
+      // Hover highlight over socket
+      if (isHover && !onCd) {
+        this.ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+        this.ctx.fillRect(px, py, slotSize, slotSize);
+      }
 
       const tex = this.textures.get(p.icon);
-      if (tex) {
-        this.ctx.drawImage(tex, px + 7, potionY + 4, potionW - 14, potionH - 12);
+      if (tex && tex.complete && tex.naturalWidth > 0) {
+        this.ctx.drawImage(tex, px + 5, py + 3, slotSize - 10, slotSize - 8);
       }
 
       // Keybind badge top-left
-      this.ctx.fillStyle = '#0f172a';
-      this.ctx.fillRect(px + 2, potionY + 2, 12, 10);
+      this.ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      this.ctx.fillRect(px + 1, py + 1, 10, 9);
       this.ctx.fillStyle = p.color;
-      this.ctx.font = this.getFont(6);
-      this.ctx.fillText(p.key, px + 4, potionY + 9);
+      this.ctx.font = this.getFont(6.5);
+      this.ctx.fillText(p.key, px + 3, py + 8);
 
       // Cooldown overlay & remaining timer text
       if (onCd) {
         const cdRatio = Math.min(1.0, cd / this.potionMaxCooldown);
         this.ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
-        const overlayH = Math.floor((potionH - 4) * cdRatio);
-        this.ctx.fillRect(px + 2, potionY + 2 + (potionH - 4 - overlayH), potionW - 4, overlayH);
+        const overlayH = Math.floor(slotSize * cdRatio);
+        this.ctx.fillRect(px, py + (slotSize - overlayH), slotSize, overlayH);
 
         this.ctx.fillStyle = '#fef08a';
         this.ctx.font = this.getFont(6.5);
         this.ctx.textAlign = 'center';
-        this.ctx.fillText(cd.toFixed(1) + 's', px + potionW / 2, potionY + 22);
+        this.ctx.fillText(cd.toFixed(1) + 's', px + slotSize / 2, py + 22);
         this.ctx.textAlign = 'left';
       }
     }
 
-    // B. Class Skills (Lower row: 1, 2, 3, 4)
-    const skillSize = 40;
-    const skillY = this.canvas.height - 46;
-    const skillSpacing = 8;
+    // B. Class Skills Hotbar (198x64, 4 slots: 1, 2, 3, 4)
+    const skiTex = this.textures.get('hotbar_skills');
+    if (skiTex && skiTex.complete && skiTex.naturalWidth > 0) {
+      this.ctx.drawImage(skiTex, skiBarX, hotbarY, skiW, barH);
+    } else {
+      this.draw9Slice('mainPanel9-Slice', skiBarX, hotbarY, skiW, barH);
+    }
 
+    const skiSlotOffsets = [10, 58, 106, 154];
     for (let i = 0; i < 4; i++) {
-      const sx = leftStartX + i * (skillSize + skillSpacing);
-      const isHover = this.mouseX >= sx && this.mouseX <= sx + skillSize && this.mouseY >= skillY && this.mouseY <= skillY + skillSize;
+      const sx = skiBarX + skiSlotOffsets[i];
+      const sy = hotbarY + 10;
+      const slotSize = 34;
+      const isHover = this.mouseX >= sx && this.mouseX <= sx + slotSize && this.mouseY >= sy && this.mouseY <= sy + slotSize;
 
-      this.draw9Slice(isHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', sx, skillY, skillSize, skillSize);
-
-      // Inner socket aesthetic
-      this.ctx.fillStyle = 'rgba(15, 23, 42, 0.6)';
-      this.ctx.fillRect(sx + 5, skillY + 5, skillSize - 10, skillSize - 10);
+      if (isHover) {
+        this.ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+        this.ctx.fillRect(sx, sy, slotSize, slotSize);
+      }
 
       // Keybind badge
-      this.ctx.fillStyle = '#0f172a';
-      this.ctx.fillRect(sx + 3, skillY + 3, 13, 11);
+      this.ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      this.ctx.fillRect(sx + 1, sy + 1, 10, 9);
       this.ctx.fillStyle = '#fef08a';
       this.ctx.font = this.getFont(7);
-      this.ctx.fillText(`${i + 1}`, sx + 5, skillY + 11);
+      this.ctx.fillText(`${i + 1}`, sx + 3, sy + 8);
 
       // Skill definition from playerEquippedSkills
       const skillId = this.playerEquippedSkills[i];
@@ -5221,57 +5311,66 @@ export class GameEngine {
       this.ctx.fillStyle = isHover ? '#fef08a' : (activeSkill ? activeSkill.typeColor : '#94a3b8');
       this.ctx.font = this.getFont(5.5);
       const skillLabel = activeSkill ? activeSkill.shortName : 'SKILL';
-      this.ctx.fillText(skillLabel, sx + 5, skillY + 26);
+      this.ctx.fillText(skillLabel, sx + 4, sy + 23);
 
       // Cooldown overlay & timer
       const cd = this.skillCooldowns[i];
       if (cd > 0.0 && activeSkill && activeSkill.cooldown > 0.0) {
         const cdRatio = Math.min(1.0, cd / activeSkill.cooldown);
         this.ctx.fillStyle = 'rgba(0, 0, 0, 0.68)';
-        const overlayH = Math.floor((skillSize - 10) * cdRatio);
-        this.ctx.fillRect(sx + 5, skillY + 5 + (skillSize - 10 - overlayH), skillSize - 10, overlayH);
+        const overlayH = Math.floor(slotSize * cdRatio);
+        this.ctx.fillRect(sx, sy + (slotSize - overlayH), slotSize, overlayH);
 
         this.ctx.fillStyle = '#ffffff';
         this.ctx.font = this.getFont(6);
         this.ctx.textAlign = 'center';
-        this.ctx.fillText(cd.toFixed(1) + 's', sx + skillSize / 2, skillY + 36);
+        this.ctx.fillText(cd.toFixed(1) + 's', sx + slotSize / 2, sy + 25);
         this.ctx.textAlign = 'left';
       }
     }
 
-    // C. Passive Skill Slots (1-slot spacing gap, then 2 passive skill sockets identical to skill slots)
-    const passiveStartX = leftStartX + 4 * (skillSize + skillSpacing) + (skillSize + skillSpacing); // 1-slot gap
+    // C. Passive Skill Slots Hotbar (102x64, 2 slots: P1, P2)
+    const pasTex = this.textures.get('hotbar_passives');
+    if (pasTex && pasTex.complete && pasTex.naturalWidth > 0) {
+      this.ctx.drawImage(pasTex, pasBarX, hotbarY, pasW, barH);
+    } else {
+      this.draw9Slice('mainPanel9-Slice', pasBarX, hotbarY, pasW, barH);
+    }
+
+    const pasSlotOffsets = [10, 58];
     for (let p = 0; p < 2; p++) {
-      const psx = passiveStartX + p * (skillSize + skillSpacing);
-      const isHover = this.mouseX >= psx && this.mouseX <= psx + skillSize && this.mouseY >= skillY && this.mouseY <= skillY + skillSize;
+      const psx = pasBarX + pasSlotOffsets[p];
+      const psy = hotbarY + 10;
+      const slotSize = 34;
+      const isHover = this.mouseX >= psx && this.mouseX <= psx + slotSize && this.mouseY >= psy && this.mouseY <= psy + slotSize;
 
-      this.draw9Slice(isHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', psx, skillY, skillSize, skillSize);
-
-      // Inner socket aesthetic (identical to skills)
-      this.ctx.fillStyle = 'rgba(15, 23, 42, 0.6)';
-      this.ctx.fillRect(psx + 5, skillY + 5, skillSize - 10, skillSize - 10);
+      if (isHover) {
+        this.ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+        this.ctx.fillRect(psx, psy, slotSize, slotSize);
+      }
 
       // Keybind badge
-      this.ctx.fillStyle = '#0f172a';
-      this.ctx.fillRect(psx + 3, skillY + 3, 14, 11);
+      this.ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      this.ctx.fillRect(psx + 1, psy + 1, 14, 9);
       this.ctx.fillStyle = '#fef08a';
       this.ctx.font = this.getFont(7);
-      this.ctx.fillText(`P${p + 1}`, psx + 4, skillY + 11);
+      this.ctx.fillText(`P${p + 1}`, psx + 2, psy + 8);
 
       // Label indicator
       this.ctx.fillStyle = '#475569';
       this.ctx.font = this.getFont(6);
-      this.ctx.fillText('PASSV', psx + 5, skillY + 26);
+      this.ctx.fillText('PASSV', psx + 4, psy + 23);
     }
 
     // -------------------------------------------------------------
     // 2. UTILITY HUB (BOTTOM-RIGHT)
     // -------------------------------------------------------------
-    const utilSize = 40;
-    const utilY = this.canvas.height - 46;
+    const utilSlotW = 42;
+    const utilSlotH = 44;
+    const utilY = this.canvas.height - utilSlotH - 12;
     const utilSpacing = 8;
     const utilCount = 4;
-    const utilStartX = this.canvas.width - (utilCount * utilSize + (utilCount - 1) * utilSpacing) - 24;
+    const utilStartX = this.canvas.width - (utilCount * utilSlotW + (utilCount - 1) * utilSpacing) - 24;
 
     const utilitySlots = [
       { key: 'P', icon: 'icon_tree', label: 'TREE', active: this.activeView === 'tree' },
@@ -5280,32 +5379,47 @@ export class GameEngine {
       { key: 'I', icon: 'icon_bag', label: 'BAG', active: this.activeView === 'inventory' }
     ];
 
+    const slotFrameTex = this.textures.get('action_slot');
+
     for (let i = 0; i < utilitySlots.length; i++) {
       const slot = utilitySlots[i];
-      const ux = utilStartX + i * (utilSize + utilSpacing);
-      const isHover = this.mouseX >= ux && this.mouseX <= ux + utilSize && this.mouseY >= utilY && this.mouseY <= utilY + utilSize;
+      const ux = utilStartX + i * (utilSlotW + utilSpacing);
+      const isHover = this.mouseX >= ux && this.mouseX <= ux + utilSlotW && this.mouseY >= utilY && this.mouseY <= utilY + utilSlotH;
 
-      // Keep buttonNormal9-Slice even on hover so the frame doesn't turn red; highlight only when active or pressed
-      const frame = slot.active ? 'buttonPressed9-Slice' : 'buttonNormal9-Slice';
-      this.draw9Slice(frame, ux, utilY, utilSize, utilSize);
+      // Draw custom action_slot sprite frame (42x44px)
+      if (slotFrameTex && slotFrameTex.complete && slotFrameTex.naturalWidth > 0) {
+        this.ctx.drawImage(slotFrameTex, ux, utilY, utilSlotW, utilSlotH);
+      } else {
+        const frame = slot.active ? 'buttonPressed9-Slice' : 'buttonNormal9-Slice';
+        this.draw9Slice(frame, ux, utilY, utilSlotW, utilSlotH);
+      }
+
+      // Active / Hover socket glow highlight
+      if (slot.active) {
+        this.ctx.fillStyle = 'rgba(74, 222, 128, 0.18)';
+        this.ctx.fillRect(ux + 4, utilY + 4, 34, 34);
+      } else if (isHover) {
+        this.ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+        this.ctx.fillRect(ux + 4, utilY + 4, 34, 34);
+      }
 
       const tex = this.textures.get(slot.icon);
-      if (tex) {
+      if (tex && tex.complete && tex.naturalWidth > 0) {
         // If texture is a 32x64 sprite sheet, slice top 32x32 for normal, bottom 32x32 for hover/active
         if (tex.height >= 60) {
           const srcY = (isHover || slot.active) ? 32 : 0;
-          this.ctx.drawImage(tex, 0, srcY, 32, 32, ux + 7, utilY + 5, utilSize - 14, utilSize - 14);
+          this.ctx.drawImage(tex, 0, srcY, 32, 32, ux + 7, utilY + 7, 28, 28);
         } else {
-          this.ctx.drawImage(tex, ux + 7, utilY + 5, utilSize - 14, utilSize - 14);
+          this.ctx.drawImage(tex, ux + 7, utilY + 7, 28, 28);
         }
       }
 
-      // Keybind badge
-      this.ctx.fillStyle = '#0f172a';
-      this.ctx.fillRect(ux + 2, utilY + 2, 13, 10);
+      // Keybind badge top-left
+      this.ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      this.ctx.fillRect(ux + 4, utilY + 4, 11, 9);
       this.ctx.fillStyle = slot.active ? '#4ade80' : (isHover ? '#fef08a' : '#f8fafc');
-      this.ctx.font = this.getFont(6);
-      this.ctx.fillText(slot.key, ux + 4, utilY + 9);
+      this.ctx.font = this.getFont(6.5);
+      this.ctx.fillText(slot.key, ux + 6, utilY + 11);
     }
 
     // 3. NPC Speech Balloon & Portrait fixed at screen bottom-center (Only visible in town when active)
@@ -5505,14 +5619,14 @@ export class GameEngine {
         title: 'OFFENSE',
         items: [
           { label: 'BASE DMG', val: `${this.player.minDamage}-${this.player.maxDamage}` },
-          { label: 'ATK SPEED', val: `${this.player.attackSpeed.toFixed(2)}/s` },
+          { label: 'ACTION SPEED', val: `${this.player.attackSpeed.toFixed(2)}/s` },
           { label: 'CRIT CHANCE', val: `${this.player.critChance.toFixed(1)}%` },
           { label: 'CRIT MULTI', val: `${this.player.critMultiplier}%` },
-          { label: 'INC PHYS', val: `+${this.player.incPhysDmg}%`, color: '#e2e8f0' },
-          { label: 'INC FIRE', val: `+${this.player.incFireDmg}%`, color: '#f87171' },
-          { label: 'INC COLD', val: `+${this.player.incColdDmg}%`, color: '#38bdf8' },
-          { label: 'INC LIGHT', val: `+${this.player.incLightningDmg}%`, color: '#facc15' },
-          { label: 'INC COSMIC', val: `+${this.player.incChaosDmg}%`, color: '#c084fc' }
+          { label: 'PHYSICAL', val: `+${this.player.incPhysDmg}%`, color: '#e2e8f0' },
+          { label: 'FIRE', val: `+${this.player.incFireDmg}%`, color: '#f87171' },
+          { label: 'COLD', val: `+${this.player.incColdDmg}%`, color: '#38bdf8' },
+          { label: 'LIGHTNING', val: `+${this.player.incLightningDmg}%`, color: '#facc15' },
+          { label: 'COSMIC', val: `+${this.player.incChaosDmg}%`, color: '#c084fc' }
         ]
       },
       {
@@ -5649,101 +5763,180 @@ export class GameEngine {
     this.drawOrnateSprite('ornateDesign8', rightPanelX + 165, invPanelY + 8, 140, 18);
     this.ctx.fillStyle = '#fca5a5';
     this.ctx.font = this.getFont(10);
-    this.ctx.fillText('INVENTORY & SATCHEL', rightPanelX + 130, invPanelY + 40);
+    this.ctx.fillText('INVENTORY', rightPanelX + 175, invPanelY + 40);
 
     this.drawOrnateSprite('dividerMiddle', rightPanelX + 20, invPanelY + 48, rightPanelW - 40, 14);
 
-    // Backpack Grid (5 columns x 4 rows = 20 slots, shifted down)
-    const slotSize = 48;
-    const gap = 12;
-    const gridTotalW = 5 * slotSize + 4 * gap; // 5 * 48 + 4 * 12 = 288px
-    const gridStartX = rightPanelX + Math.floor((rightPanelW - gridTotalW) / 2); // 1513
-    const gridStartY = invPanelY + 118; // 598 (shifted down from 565)
+    // Satchel Sub-Tabs: BAG and MATERIALS (Sober, elegant 9-slice tabs)
+    const subTabY = invPanelY + 68;
+    const subTabW = 100;
+    const subTabH = 30;
+    const subTabGap = 8;
+    const subTabStartX = rightPanelX + 28;
 
-    this.ctx.fillStyle = '#cbd5e1';
-    this.ctx.font = this.getFont(8);
-    this.ctx.fillText('BACKPACK (20 SLOTS)', gridStartX, invPanelY + 98);
+    const subTabs: { id: 'bag' | 'materials'; label: string }[] = [
+      { id: 'bag', label: 'BAG' },
+      { id: 'materials', label: 'MATERIALS' }
+    ];
 
-    for (let i = 0; i < 20; i++) {
-      const col = i % 5;
-      const row = Math.floor(i / 5);
-      const sx = gridStartX + col * (slotSize + gap);
-      const sy = gridStartY + row * (slotSize + gap);
+    for (let t = 0; t < subTabs.length; t++) {
+      const tab = subTabs[t];
+      const tx = subTabStartX + t * (subTabW + subTabGap);
+      const isActive = this.satchelTab === tab.id;
+      const isHover = this.mouseX >= tx && this.mouseX <= tx + subTabW && this.mouseY >= subTabY && this.mouseY <= subTabY + subTabH;
 
-      const isHover = this.mouseX >= sx && this.mouseX <= sx + slotSize && this.mouseY >= sy && this.mouseY <= sy + slotSize;
-      const bg = isHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice';
-      this.draw9Slice(bg, sx, sy, slotSize, slotSize);
+      const frame = (isActive || isHover) ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice';
+      this.draw9Slice(frame, tx, subTabY, subTabW, subTabH);
 
-      const item = this.inventory[i];
-      if (item) {
-        if (item.icon) {
-          const iconTex = this.getTexture(item.icon);
-          if (iconTex && iconTex.complete && iconTex.naturalWidth > 0) {
-            if (item.spriteRect) {
-              this.ctx.drawImage(iconTex, item.spriteRect.x, item.spriteRect.y, item.spriteRect.w, item.spriteRect.h, sx + 12, sy + 12, 24, 24);
-            } else {
-              this.ctx.drawImage(iconTex, sx + 12, sy + 12, 24, 24);
-            }
-          }
-        }
-
-        // Rarity triangle in top-right corner
-        this.ctx.fillStyle = this.getRarityColor(item.rarity);
-        this.ctx.beginPath();
-        this.ctx.moveTo(sx + slotSize - 3, sy + 3);
-        this.ctx.lineTo(sx + slotSize - 3, sy + 11);
-        this.ctx.lineTo(sx + slotSize - 11, sy + 3);
-        this.ctx.closePath();
-        this.ctx.fill();
-
-        // Favorite / Lock badge in bottom-left corner (doubled size, custom star_favorite sprite)
-        if (item.isLocked) {
-          const starTex = this.getTexture('ui_star_favorite');
-          if (starTex && starTex.complete && starTex.naturalWidth > 0) {
-            // star_favorite.png is 16x32 (two 16x16 frames: frame 0 normal, frame 1 hovered/lit)
-            const frameY = isHover ? 16 : 0;
-            this.ctx.drawImage(starTex, 0, frameY, 16, 16, sx + 3, sy + slotSize - 18, 16, 16);
-          } else {
-            this.ctx.fillStyle = '#ffd60a';
-            this.ctx.font = this.getFont(14);
-            this.ctx.fillText('*', sx + 6, sy + slotSize - 4);
-          }
-        }
-
-        if (isHover) hovered = item;
-      }
+      this.ctx.fillStyle = isActive ? '#fef08a' : (isHover ? '#ffffff' : '#94a3b8');
+      this.ctx.font = this.getFont(8);
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText(tab.label, tx + subTabW / 2, subTabY + 19);
+      this.ctx.textAlign = 'start';
     }
 
-    // 5. Trash / Destroy Slot (Slot with an 'X' to destroy dragged items - aligned with column 1 of backpack)
-    const trashX = gridStartX;
-    const trashY = gridStartY + 4 * (slotSize + gap) + 14;
-    const trashSize = 46;
-    const isHoverTrash = this.mouseX >= trashX && this.mouseX <= trashX + trashSize && this.mouseY >= trashY && this.mouseY <= trashY + trashSize;
-    this.draw9Slice(isHoverTrash ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', trashX, trashY, trashSize, trashSize);
+    // Grid Coordinates (Repositioned down and left for harmonic spacing)
+    const slotSize = 48;
+    const gap = 12;
+    const gridTotalW = 5 * slotSize + 4 * gap; // 288px
+    const gridStartX = rightPanelX + 28; // Shifted left to align with tabs (1448)
+    const gridStartY = invPanelY + 120;  // Shifted down (600)
 
-    // Red X icon
-    this.ctx.strokeStyle = isHoverTrash ? '#ef4444' : '#991b1b';
-    this.ctx.lineWidth = 3;
-    this.ctx.beginPath();
-    this.ctx.moveTo(trashX + 13, trashY + 13);
-    this.ctx.lineTo(trashX + trashSize - 13, trashY + trashSize - 13);
-    this.ctx.moveTo(trashX + trashSize - 13, trashY + 13);
-    this.ctx.lineTo(trashX + 13, trashY + trashSize - 13);
-    this.ctx.stroke();
+    if (this.satchelTab === 'bag') {
+      // --- TAB 1: BAG (20 Slots Grid, Trash and Sort) ---
+      for (let i = 0; i < 20; i++) {
+        const col = i % 5;
+        const row = Math.floor(i / 5);
+        const sx = gridStartX + col * (slotSize + gap);
+        const sy = gridStartY + row * (slotSize + gap);
 
-    // 6. Action Button (Sort Bag) - 2 slots wide (108px), right-aligned below the grid
-    const sortW = 108;
-    const sortH = 34;
-    const sortX = gridStartX + gridTotalW - sortW;
-    const sortY = trashY + 6;
-    const isHoverSort = this.mouseX >= sortX && this.mouseX <= sortX + sortW && this.mouseY >= sortY && this.mouseY <= sortY + sortH;
-    this.draw9Slice(isHoverSort ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', sortX, sortY, sortW, sortH);
+        const isHover = this.mouseX >= sx && this.mouseX <= sx + slotSize && this.mouseY >= sy && this.mouseY <= sy + slotSize;
+        const bg = isHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice';
+        this.draw9Slice(bg, sx, sy, slotSize, slotSize);
 
-    this.ctx.fillStyle = isHoverSort ? '#fef08a' : '#e2e8f0';
-    this.ctx.font = this.getFont(7);
-    this.ctx.textAlign = 'center';
-    this.ctx.fillText('SORT BAG', sortX + sortW / 2, sortY + 21);
-    this.ctx.textAlign = 'start';
+        const item = this.inventory[i];
+        if (item) {
+          if (item.icon) {
+            const iconTex = this.getTexture(item.icon);
+            if (iconTex && iconTex.complete && iconTex.naturalWidth > 0) {
+              if (item.spriteRect) {
+                this.ctx.drawImage(iconTex, item.spriteRect.x, item.spriteRect.y, item.spriteRect.w, item.spriteRect.h, sx + 12, sy + 12, 24, 24);
+              } else {
+                this.ctx.drawImage(iconTex, sx + 12, sy + 12, 24, 24);
+              }
+            }
+          }
+
+          // Rarity triangle in top-right corner
+          this.ctx.fillStyle = this.getRarityColor(item.rarity);
+          this.ctx.beginPath();
+          this.ctx.moveTo(sx + slotSize - 3, sy + 3);
+          this.ctx.lineTo(sx + slotSize - 3, sy + 11);
+          this.ctx.lineTo(sx + slotSize - 11, sy + 3);
+          this.ctx.closePath();
+          this.ctx.fill();
+
+          // Favorite / Lock badge in bottom-left corner
+          if (item.isLocked) {
+            const starTex = this.getTexture('ui_star_favorite');
+            if (starTex && starTex.complete && starTex.naturalWidth > 0) {
+              const frameY = isHover ? 16 : 0;
+              this.ctx.drawImage(starTex, 0, frameY, 16, 16, sx + 3, sy + slotSize - 18, 16, 16);
+            } else {
+              this.ctx.fillStyle = '#ffd60a';
+              this.ctx.font = this.getFont(14);
+              this.ctx.fillText('*', sx + 6, sy + slotSize - 4);
+            }
+          }
+
+          if (isHover) hovered = item;
+        }
+      }
+
+      // Trash / Destroy Slot (Aligned with column 1)
+      const trashX = gridStartX;
+      const trashY = gridStartY + 4 * (slotSize + gap) + 16;
+      const trashSize = 44;
+      const isHoverTrash = this.mouseX >= trashX && this.mouseX <= trashX + trashSize && this.mouseY >= trashY && this.mouseY <= trashY + trashSize;
+      this.draw9Slice(isHoverTrash ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', trashX, trashY, trashSize, trashSize);
+
+      // Red X icon
+      this.ctx.strokeStyle = isHoverTrash ? '#ef4444' : '#991b1b';
+      this.ctx.lineWidth = 3;
+      this.ctx.beginPath();
+      this.ctx.moveTo(trashX + 12, trashY + 12);
+      this.ctx.lineTo(trashX + trashSize - 12, trashY + trashSize - 12);
+      this.ctx.moveTo(trashX + trashSize - 12, trashY + 12);
+      this.ctx.lineTo(trashX + 12, trashY + trashSize - 12);
+      this.ctx.stroke();
+
+      // Sort Bag Button (Right-aligned under column 5)
+      const sortW = 108;
+      const sortH = 34;
+      const sortX = gridStartX + gridTotalW - sortW;
+      const sortY = trashY + 5;
+      const isHoverSort = this.mouseX >= sortX && this.mouseX <= sortX + sortW && this.mouseY >= sortY && this.mouseY <= sortY + sortH;
+      this.draw9Slice(isHoverSort ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', sortX, sortY, sortW, sortH);
+
+      this.ctx.fillStyle = isHoverSort ? '#fef08a' : '#e2e8f0';
+      this.ctx.font = this.getFont(7);
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText('SORT BAG', sortX + sortW / 2, sortY + 21);
+      this.ctx.textAlign = 'start';
+    } else {
+      // --- TAB 2: MATERIALS (Crafting Alloys & Arcane Essences) ---
+      const matList: { key: string; name: string; count: number; desc: string; icon: string; color: string }[] = [
+        { key: 'scrap', name: 'Iron Scraps', count: this.player.materials.ironScraps, desc: 'Base metal salvaged from normal & magic gear.', icon: 'mat_scrap', color: '#cbd5e1' },
+        { key: 'dust', name: 'Arcane Dust', count: this.player.materials.arcaneDust, desc: 'Enchanted residue extracted from magic & rare gear.', icon: 'mat_arcane_dust', color: '#60a5fa' },
+        { key: 'ingot', name: 'Forged Ingot', count: this.player.materials.forgedIngot, desc: 'High-grade tempered alloy for advanced masterwork.', icon: 'mat_forged_steel', color: '#facc15' },
+        { key: 'void', name: 'Void Core', count: this.player.materials.voidCore, desc: 'Condensed eldritch singularity for corrupting items.', icon: 'mat_void_core', color: '#c084fc' }
+      ];
+
+      const rowH = 48;
+      const rowGap = 16;
+      let hoveredMaterial: { name: string; desc: string; color: string } | null = null;
+
+      for (let m = 0; m < matList.length; m++) {
+        const mat = matList[m];
+        const ry = gridStartY + 10 + m * (rowH + rowGap);
+
+        // Icon Box with lace/ornate frame (panelFrame9-Slice)
+        this.draw9Slice('panelFrame9-Slice', gridStartX, ry, 48, 48);
+
+        const iconTex = this.textures.get(mat.icon);
+        if (iconTex && iconTex.complete && iconTex.naturalWidth > 0) {
+          this.ctx.drawImage(iconTex, gridStartX + 8, ry + 8, 32, 32);
+        }
+
+        // Amount Badge right next to the material slot (shifted right by 16px)
+        this.ctx.fillStyle = '#fef08a';
+        this.ctx.font = this.getFont(10);
+        this.ctx.fillText(`x${mat.count}`, gridStartX + 64, ry + 29);
+
+        // Hover detection on the material slot / item entry
+        const isHoverSlot = this.mouseX >= gridStartX && this.mouseX <= gridStartX + 120 && this.mouseY >= ry && this.mouseY <= ry + 48;
+        if (isHoverSlot) {
+          hoveredMaterial = { name: mat.name, desc: mat.desc, color: mat.color };
+        }
+      }
+
+      if (hoveredMaterial && !this.draggedItem && !this.contextMenu) {
+        // Material Tooltip (Clean: Name + CRAFTING MATERIAL, without white description text)
+        const tipW = 180;
+        const tipH = 52;
+        const tipX = Math.min(this.mouseX + 16, this.canvas.width - tipW - 12);
+        const tipY = Math.min(this.mouseY, this.canvas.height - tipH - 12);
+
+        this.draw9Slice('mainPanel9-Slice', tipX, tipY, tipW, tipH);
+        this.ctx.fillStyle = hoveredMaterial.color;
+        this.ctx.font = this.getFont(9);
+        this.ctx.fillText(hoveredMaterial.name.toUpperCase(), tipX + 14, tipY + 24);
+
+        this.ctx.fillStyle = '#94a3b8';
+        this.ctx.font = this.getFont(7);
+        this.ctx.fillText('CRAFTING MATERIAL', tipX + 14, tipY + 40);
+      }
+    }
 
     // 6b. CENTER NPC INTERACTION MODAL (When talking to a Town NPC)
     if (this.activeNPCId) {
@@ -5860,7 +6053,7 @@ export class GameEngine {
     const nameX = avatarX + avatarSize + 20;
     const npcNames: Record<string, { name: string; title: string }> = {
       guardian: { name: 'VALERIUS, THE ANCIENT GUARDIAN', title: 'Defender of the Realm & Lore Master' },
-      shopkeeper: { name: 'BARNABY, WANDERING MERCHANT', title: 'Purveyor of Rare Wares & Potions' },
+      shopkeeper: { name: 'BARNABY, WANDERING MERCHANT', title: 'Purveyor of Rare Weapons & Equipment' },
       blacksmith: { name: 'DURGAN, RUNIC BLACKSMITH', title: 'Master of Taint Forge & Steel Refinement' },
       captain: { name: 'CAPTAIN VANCE', title: 'Leader of Mercenaries & Animal Companions' }
     };
@@ -6094,6 +6287,12 @@ export class GameEngine {
     }
   }
 
+  public closeActiveNPCModal() {
+    this.clearForgeItems();
+    this.activeNPCId = null;
+    this.activeNPCBubble = null;
+  }
+
   public handleForgeDrop(dragged: { item: EquipmentItem; source: 'inventory' | 'equipment'; index?: number; slot?: string }) {
     if (dragged.item.slot === 'potion') {
       this.setForgeStatus('POTIONS CANNOT BE FORGED OR SALVAGED!', '#ef4444');
@@ -6177,6 +6376,11 @@ export class GameEngine {
       } else {
         if (dragged.item.rarity !== 'Rare' && dragged.item.rarity !== 'Unique') {
           this.setForgeStatus('TARGET RELIC MUST BE RARE OR UNIQUE!', '#ef4444');
+          audio.play('ui_reject', 0.8);
+          return;
+        }
+        if (dragged.item.isTainted || dragged.item.isRefineLocked) {
+          this.setForgeStatus('CANNOT CORRUPT: ITEM IS ALREADY TAINTED / LOCKED!', '#ef4444');
           audio.play('ui_reject', 0.8);
           return;
         }
@@ -6373,8 +6577,8 @@ export class GameEngine {
       return;
     }
 
-    if (target.isBrick) {
-      this.setForgeStatus('CANNOT CORRUPT: ITEM IS ALREADY BRICKED!', '#ef4444');
+    if (target.isTainted || target.isRefineLocked || target.isBrick) {
+      this.setForgeStatus('CANNOT CORRUPT: ITEM IS ALREADY TAINTED / LOCKED!', '#ef4444');
       audio.play('ui_reject', 0.8);
       return;
     }
@@ -6400,11 +6604,13 @@ export class GameEngine {
       audio.play('player_hurt', 0.9);
       this.setForgeStatus(res.message, '#f97316');
     } else {
-      audio.play('monster_death', 1.0);
-      this.forgeTaintTargetItem = null;
-      if (res.compensation) {
-        this.player.materials.arcaneDust += res.compensation.arcaneDust;
-        this.player.materials.forgedIngot += res.compensation.forgedIngot;
+      audio.play('player_hurt', 1.0);
+      if (res.itemDestroyed) {
+        this.forgeTaintTargetItem = null;
+        if (res.compensation) {
+          this.player.materials.arcaneDust += res.compensation.arcaneDust;
+          this.player.materials.forgedIngot += res.compensation.forgedIngot;
+        }
       }
       this.setForgeStatus(res.message, '#ef4444');
     }
@@ -7072,19 +7278,19 @@ export class GameEngine {
 
       this.ctx.fillStyle = '#4ade80';
       this.ctx.font = this.getFont(7);
-      this.ctx.fillText('• 10.0% - ELDRITCH AWAKENING (JACKPOT: 5TH GOD AFFIX)', rightX + 20, py);
+      this.ctx.fillText('• 10.0% - ELDRITCH AWAKENING (MAX +10, +35% ALL STATS, BURST)', rightX + 20, py);
 
       py += 22;
       this.ctx.fillStyle = '#facc15';
-      this.ctx.fillText('• 25.0% - TWISTED MUTATION (MUTATES AFFIX, LOCKS REFINE)', rightX + 20, py);
+      this.ctx.fillText('• 25.0% - TWISTED MUTATION (MAX +10, +15% COSMIC DMG, LOCKED)', rightX + 20, py);
 
       py += 22;
       this.ctx.fillStyle = '#fb923c';
-      this.ctx.fillText('• 30.0% - CORRUPTED STASIS (BRICK: LOSES AFFIX & LOCKED)', rightX + 20, py);
+      this.ctx.fillText('• 30.0% - CORRUPTED STASIS (RESETS REFINEMENT TO +0)', rightX + 20, py);
 
       py += 22;
       this.ctx.fillStyle = '#ef4444';
-      this.ctx.fillText('• 35.0% - TOTAL OBLITERATION (COLLAPSES INTO ASH)', rightX + 20, py);
+      this.ctx.fillText('• 35.0% - COSMIC SURGE (RESETS REFINEMENT TO +0 & REROLLS 1 AFFIX)', rightX + 20, py);
 
       py += 18;
       this.drawOrnateSprite('dividerMiddle', rightX + 16, py, rightW - 32, 8);
@@ -7112,6 +7318,8 @@ export class GameEngine {
         this.forgeTaintSacrificeItem &&
         (this.forgeTaintTargetItem.rarity === 'Rare' || this.forgeTaintTargetItem.rarity === 'Unique') &&
         this.forgeTaintSacrificeItem.rarity === 'Unique' &&
+        !this.forgeTaintTargetItem.isTainted &&
+        !this.forgeTaintTargetItem.isRefineLocked &&
         !this.forgeTaintTargetItem.isBrick &&
         canAffordRitual
       );
@@ -7138,10 +7346,9 @@ export class GameEngine {
   }
 
   private drawItemTooltip(item: EquipmentItem, rawX: number, rawY: number) {
-    const tooltipW = 280;
+    const tooltipW = 260;
     const lineCount = (item.prefixes?.length || 0) + (item.suffixes?.length || 0) + (item.isTainted && item.taintedPower ? 1 : 0);
-    // Base height for title, iLvl/slot and divider is ~72px + 18px per line + 18px bottom padding
-    const tooltipH = Math.max(90, 72 + lineCount * 18 + 16);
+    const tooltipH = Math.max(76, 56 + lineCount * 18 + 14);
 
     // Screen bounds clamping
     const x = Math.min(rawX, this.canvas.width - tooltipW - 12);
@@ -7150,30 +7357,34 @@ export class GameEngine {
     // Frame using 9-slice panel
     this.draw9Slice('mainPanel9-Slice', x, y, tooltipW, tooltipH);
 
+    // 1. Header: Name (rarity color) and optional refine level +N
     this.ctx.fillStyle = this.getRarityColor(item.rarity);
     this.ctx.font = this.getFont(9);
-    const displayName = item.refineLevel ? `${item.name} +${item.refineLevel}` : item.name;
-    this.ctx.fillText(displayName, x + 16, y + 26);
+    const cleanName = item.name.replace(/\s*\([^)]*\)/g, '').trim();
+    const refineBadge = item.refineLevel ? ` +${item.refineLevel}` : '';
+    this.ctx.fillText(`${cleanName}${refineBadge}`, x + 16, y + 24);
 
+    // 2. Sub-header: iLvl
     this.ctx.fillStyle = '#94a3b8';
     this.ctx.font = this.getFont(7);
-    const lockBadge = item.isLocked ? ' [FAVORITED]' : '';
-    this.ctx.fillText(`iLvl ${item.itemLevel} | ${item.rarity} ${item.slot.toUpperCase()}${lockBadge}`, x + 16, y + 42);
+    this.ctx.fillText(`iLvl ${item.itemLevel}`, x + 16, y + 38);
 
-    this.drawOrnateSprite('dividerMiddle', x + 16, y + 48, tooltipW - 32, 10);
+    // Divider
+    this.drawOrnateSprite('dividerMiddle', x + 16, y + 43, tooltipW - 32, 8);
 
-    let statY = y + 70;
+    // 3. Stats list
+    let statY = y + 62;
     item.prefixes.forEach(p => {
       this.ctx.fillStyle = '#60a5fa';
       this.ctx.font = this.getFont(7);
-      this.ctx.fillText(`+${p.value} ${p.stat}`, x + 16, statY);
+      this.ctx.fillText(this.formatAffixDisplay(p.stat, p.value), x + 16, statY);
       statY += 18;
     });
 
     item.suffixes.forEach(s => {
       this.ctx.fillStyle = '#4ade80';
       this.ctx.font = this.getFont(7);
-      this.ctx.fillText(`+${s.value} ${s.stat}`, x + 16, statY);
+      this.ctx.fillText(this.formatAffixDisplay(s.stat, s.value), x + 16, statY);
       statY += 18;
     });
 
@@ -7181,6 +7392,66 @@ export class GameEngine {
       this.ctx.fillStyle = '#f43f5e';
       this.ctx.font = this.getFont(7);
       this.ctx.fillText(item.taintedPower.substring(0, 30), x + 16, statY);
+    }
+  }
+
+  private formatAffixDisplay(stat: string, val: number): string {
+    const s = stat.toLowerCase();
+    const formattedVal = val > 0 && val < 1.0 ? Math.round(val * 100) : val;
+    switch (s) {
+      case 'flat_phys':
+      case 'damage':
+        return `+${val} Physical Damage`;
+      case 'inc_phys':
+      case 'physical_damage_pct':
+        return `+${formattedVal}% Physical Damage`;
+      case 'flat_life':
+      case 'max_life':
+        return `+${val} Maximum Life`;
+      case 'flat_armor':
+      case 'armor':
+        return `+${val} Armor`;
+      case 'move_speed':
+        return `+${formattedVal}% Movement Speed`;
+      case 'action_speed':
+      case 'attack_speed':
+        return `+${formattedVal}% Action Speed`;
+      case 'crit_chance':
+        return `+${formattedVal}% Critical Strike Chance`;
+      case 'crit_multi':
+      case 'crit_multiplier':
+        return `+${val}% Critical Strike Multiplier`;
+      case 'block_chance':
+      case 'block':
+        return `+${val}% Chance to Block`;
+      case 'all_attributes':
+        return `+${val} to All Attributes`;
+      case 'fire_res':
+      case 'fire_resist':
+        return `+${val}% Fire Resist`;
+      case 'cold_res':
+      case 'cold_resist':
+        return `+${val}% Cold Resist`;
+      case 'lightning_res':
+      case 'lightning_resist':
+        return `+${val}% Lightning Resist`;
+      case 'chaos_res':
+      case 'chaos_resist':
+        return `+${val}% Cosmic Resist`;
+      case 'inc_fire_damage':
+      case 'fire_damage':
+        return `+${formattedVal}% Fire Damage`;
+      case 'inc_cold_damage':
+      case 'cold_damage':
+        return `+${formattedVal}% Cold Damage`;
+      case 'inc_lightning_damage':
+      case 'lightning_damage':
+        return `+${formattedVal}% Lightning Damage`;
+      case 'inc_chaos_damage':
+      case 'chaos_damage':
+        return `+${formattedVal}% Cosmic Damage`;
+      default:
+        return `+${val} ${stat}`;
     }
   }
 
@@ -7389,9 +7660,6 @@ export class GameEngine {
 
     const padX = 48;
     const contentW = modalW - padX * 2;
-    const leftColW = Math.min(600, Math.floor(contentW * 0.52));
-    const rightColW = Math.min(360, Math.floor(contentW * 0.35));
-    const rightColX = modalX + modalW - padX - rightColW;
 
     // --- TAB BUTTON CLICKS (GRAPHICS / AUDIO / DEVTOOLS / GENERAL) ---
     const isAdmin = this.accountSaveData?.role === 'admin';
@@ -7536,37 +7804,125 @@ export class GameEngine {
 
     // --- DEVTOOLS TAB CONTENT ---
     if (this.settingsTab === 'devtools') {
-      // DevTools Left Column: Act Teleport Buttons
-      const actBtnW = leftColW;
-      const actBtnH = 38;
-      const actBtnGap = 10;
-      const actStartY = startY + modalH - (4 * actBtnH + 3 * actBtnGap + 40);
+      const colGap = 24;
+      const colW = Math.floor((contentW - colGap * 2) / 3);
+      const col1X = modalX + padX;
+      const col2X = col1X + colW + colGap;
+      const col3X = col2X + colW + colGap;
+      const topY = curY + 10;
+      const btnH = 38;
+      const btnGap = 10;
 
-      const acts = [
-        { label: 'ACT 1: OAKHAVEN TOWN', zoneId: 'act1_stage1', act: 1 },
-        { label: 'ACT 2: PORT OF SHADOWS', zoneId: 'act2_stage1', act: 2 },
-        { label: 'ACT 3: IRON BASTION', zoneId: 'act3_stage1', act: 3 }
-      ];
-
-      for (let i = 0; i < acts.length; i++) {
-        const by = actStartY + i * (actBtnH + actBtnGap);
-        if (x >= modalX + padX && x <= modalX + padX + actBtnW && y >= by && y <= by + actBtnH) {
+      // 1. Column 1 Clicks: Currency & Progression
+      const col1Actions = ['gold_1k', 'gold_50k', 'materials_50', 'level_plus1', 'level_max', 'passives_10'];
+      for (let i = 0; i < col1Actions.length; i++) {
+        const by = topY + 22 + i * (btnH + btnGap);
+        if (x >= col1X && x <= col1X + colW && y >= by && y <= by + btnH) {
+          const act = col1Actions[i];
           audio.play('ui_click', 0.6);
-          this.travelToZone(acts[i].zoneId);
-          this.activeView = 'game';
+
+          if (act === 'gold_1k') {
+            this.player.gold += 1000;
+            audio.play('coin', 0.8);
+          } else if (act === 'gold_50k') {
+            this.player.gold += 50000;
+            audio.play('coin', 1.0);
+          } else if (act === 'materials_50') {
+            this.player.materials.ironScraps += 50;
+            this.player.materials.arcaneDust += 50;
+            this.player.materials.forgedIngot += 50;
+            this.player.materials.voidCore += 50;
+            audio.play('coin', 0.8);
+          } else if (act === 'level_plus1') {
+            if (this.player.level < 50) {
+              this.player.level++;
+              this.passiveTree.availablePoints++;
+              audio.play('level_up', 0.9);
+              this.recalculateStats();
+            }
+          } else if (act === 'level_max') {
+            const added = Math.max(0, 50 - this.player.level);
+            this.player.level = 50;
+            this.passiveTree.availablePoints += added;
+            audio.play('level_up', 1.0);
+            this.recalculateStats();
+          } else if (act === 'passives_10') {
+            this.passiveTree.availablePoints += 10;
+            audio.play('level_up', 0.8);
+          }
           return true;
         }
       }
 
-      // DevTools Right Column: Class Switcher Buttons
-      const classBtnW = rightColW;
-      const classBtnH = 38;
-      const classBtnGap = 10;
-      const classStartY = startY + modalH - (4 * classBtnH + 3 * classBtnGap + 40);
+      // 2. Column 2 Clicks: Cheats & Spawner
+      const col2Actions = ['toggle_god', 'kill_monsters', 'unlock_acts', 'spawn_gear', 'fill_satchel', 'spawn_gear_plus9'];
+      for (let i = 0; i < col2Actions.length; i++) {
+        const by = topY + 22 + i * (btnH + btnGap);
+        if (x >= col2X && x <= col2X + colW && y >= by && y <= by + btnH) {
+          const act = col2Actions[i];
+          audio.play('ui_click', 0.6);
 
+          if (act === 'toggle_god') {
+            this.isGodMode = !this.isGodMode;
+            if (this.isGodMode) {
+              this.player.hp = this.player.maxHp;
+              this.player.mana = this.player.maxMana;
+              audio.play('potion_drink', 0.8);
+            }
+          } else if (act === 'kill_monsters') {
+            for (let mIdx = 0; mIdx < this.monsterPool.count; mIdx++) {
+              const m = this.monsterPool.getActive(mIdx);
+              if (m && m.state !== 'Death') {
+                m.hp = 0;
+                m.state = 'Death';
+                m.deathTimer = 0.5;
+              }
+            }
+            audio.play('monster_death', 0.9);
+          } else if (act === 'unlock_acts') {
+            this.worldMap.unlockAllWaypoints();
+            audio.play('item_unique', 0.9);
+          } else if (act === 'spawn_gear') {
+            const rarities: import('./ItemGenerator').ItemRarity[] = ['Normal', 'Magic', 'Rare', 'Unique'];
+            const targetLvl = Math.max(1, this.player.level);
+            for (const r of rarities) {
+              const freeSlot = this.inventory.findIndex(item => item === null);
+              if (freeSlot !== -1) {
+                this.inventory[freeSlot] = ItemGenerator.generateDrop(targetLvl, r);
+              }
+            }
+            audio.play('item_rare', 0.9);
+          } else if (act === 'fill_satchel') {
+            const rarities: import('./ItemGenerator').ItemRarity[] = ['Magic', 'Rare', 'Unique'];
+            const targetLvl = Math.max(1, this.player.level);
+            for (let slot = 0; slot < 20; slot++) {
+              if (this.inventory[slot] === null) {
+                const r = rarities[Math.floor(Math.random() * rarities.length)];
+                this.inventory[slot] = ItemGenerator.generateDrop(targetLvl, r);
+              }
+            }
+            audio.play('item_unique', 0.9);
+          } else if (act === 'spawn_gear_plus9') {
+            const targetLvl = Math.max(1, this.player.level);
+            const freeSlot = this.inventory.findIndex(item => item === null);
+            if (freeSlot !== -1) {
+              const item = ItemGenerator.generateDrop(targetLvl, 'Rare');
+              item.refineLevel = 9;
+              this.inventory[freeSlot] = item;
+              audio.play('item_rare', 1.0);
+              audio.play('level_up', 0.8);
+            } else {
+              audio.play('ui_reject', 0.8);
+            }
+          }
+          return true;
+        }
+      }
+
+      // 3. Column 3 Clicks: Switch Hero Class
       for (let c = 0; c < this.characterClasses.length; c++) {
-        const by = classStartY + c * (classBtnH + classBtnGap);
-        if (x >= rightColX && x <= rightColX + classBtnW && y >= by && y <= by + classBtnH) {
+        const by = topY + 22 + c * (btnH + btnGap);
+        if (x >= col3X && x <= col3X + colW && y >= by && y <= by + btnH) {
           audio.play('ui_click', 0.6);
           this.selectedClassIndex = c;
           const newClassId = this.characterClasses[c].id;
@@ -7669,8 +8025,6 @@ export class GameEngine {
     const padX = 48;
     const contentW = modalW - padX * 2;
     const leftColW = Math.min(600, Math.floor(contentW * 0.52));
-    const rightColW = Math.min(360, Math.floor(contentW * 0.35));
-    const rightColX = modalX + modalW - padX - rightColW;
 
     let curY = startY + 84;
 
@@ -7832,79 +8186,104 @@ export class GameEngine {
     // 3. TAB: DEVTOOLS
     // ==========================================
     if (this.settingsTab === 'devtools') {
-      // DevTools Left Column: Act Fast Travel Buttons
-      const actBtnW = leftColW;
-      const actBtnH = 38;
-      const actBtnGap = 10;
-      const actStartY = startY + modalH - (4 * actBtnH + 3 * actBtnGap + 40);
+      const colGap = 24;
+      const colW = Math.floor((contentW - colGap * 2) / 3);
+      const col1X = modalX + padX;
+      const col2X = col1X + colW + colGap;
+      const col3X = col2X + colW + colGap;
+      const topY = curY + 10;
+      const btnH = 38;
+      const btnGap = 10;
 
+      // ========================================================
+      // COLUMN 1: CURRENCY & PROGRESSION
+      // ========================================================
       this.ctx.textAlign = 'left';
       this.ctx.fillStyle = '#fef08a';
       this.ctx.font = this.getFont(9);
-      this.ctx.fillText('FAST TRAVEL BY ACT (TOWNS)', modalX + padX, actStartY - 14);
+      this.ctx.fillText('CURRENCY & PROGRESSION', col1X, topY);
+      this.drawOrnateSprite('dividerMiddle', col1X, topY + 6, colW, 6);
 
-      this.drawOrnateSprite('dividerMiddle', modalX + padX, actStartY - 8, leftColW, 6);
-
-      const acts = [
-        { label: 'ACT 1: OAKHAVEN TOWN', zoneId: 'act1_stage1', act: 1 },
-        { label: 'ACT 2: PORT OF SHADOWS', zoneId: 'act2_stage1', act: 2 },
-        { label: 'ACT 3: IRON BASTION', zoneId: 'act3_stage1', act: 3 }
+      const col1Buttons = [
+        { label: '+1,000 GOLD', action: 'gold_1k', color: '#facc15' },
+        { label: '+50,000 GOLD', action: 'gold_50k', color: '#facc15' },
+        { label: '+50 ALL MATERIALS', action: 'materials_50', color: '#60a5fa' },
+        { label: '+1 HERO LEVEL', action: 'level_plus1', color: '#4ade80' },
+        { label: 'MAX LEVEL (50)', action: 'level_max', color: '#a855f7' },
+        { label: '+10 PASSIVE POINTS', action: 'passives_10', color: '#38bdf8' }
       ];
 
-      for (let i = 0; i < acts.length; i++) {
-        const act = acts[i];
-        const by = actStartY + i * (actBtnH + actBtnGap);
-        const isHover = this.mouseX >= modalX + padX && this.mouseX <= modalX + padX + actBtnW && this.mouseY >= by && this.mouseY <= by + actBtnH;
-        const isCurrent = this.currentZone.id === act.zoneId;
+      for (let i = 0; i < col1Buttons.length; i++) {
+        const b = col1Buttons[i];
+        const by = topY + 22 + i * (btnH + btnGap);
+        const isHover = this.mouseX >= col1X && this.mouseX <= col1X + colW && this.mouseY >= by && this.mouseY <= by + btnH;
+        this.draw9Slice(isHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', col1X, by, colW, btnH);
 
-        const slice = isCurrent ? 'buttonPressed9-Slice' : (isHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice');
-        this.draw9Slice(slice, modalX + padX, by, actBtnW, actBtnH);
-
-        this.ctx.textAlign = 'left';
-        this.ctx.fillStyle = isCurrent ? '#fef08a' : (isHover ? '#ffffff' : '#cbd5e1');
-        this.ctx.font = this.getFont(9);
-        this.ctx.fillText(act.label, modalX + padX + 16, by + 24);
-
-        if (isCurrent) {
-          this.ctx.fillStyle = '#fef08a';
-          this.ctx.font = this.getFont(7);
-          this.ctx.textAlign = 'right';
-          this.ctx.fillText('CURRENT', modalX + padX + actBtnW - 14, by + 24);
-        }
+        this.ctx.textAlign = 'center';
+        this.ctx.fillStyle = isHover ? '#ffffff' : b.color;
+        this.ctx.font = this.getFont(8);
+        this.ctx.fillText(b.label, col1X + colW / 2, by + 23);
       }
 
-      // DevTools Right Column: Class Switcher Buttons
-      const classBtnW = rightColW;
-      const classBtnH = 38;
-      const classBtnGap = 10;
-      const classStartY = startY + modalH - (4 * classBtnH + 3 * classBtnGap + 40);
-
+      // ========================================================
+      // COLUMN 2: COMBAT MODES & SPAWNER
+      // ========================================================
       this.ctx.textAlign = 'left';
       this.ctx.fillStyle = '#fef08a';
       this.ctx.font = this.getFont(9);
-      this.ctx.fillText('SWITCH HERO CLASS', rightColX, classStartY - 14);
+      this.ctx.fillText('CHEATS & SPAWNER', col2X, topY);
+      this.drawOrnateSprite('dividerMiddle', col2X, topY + 6, colW, 6);
 
-      this.drawOrnateSprite('dividerMiddle', rightColX, classStartY - 8, rightColW, 6);
+      const godLabel = `GOD MODE: ${this.isGodMode ? 'ACTIVE [ON]' : 'DISABLED [OFF]'}`;
+      const col2Buttons = [
+        { label: godLabel, action: 'toggle_god', color: this.isGodMode ? '#22c55e' : '#f87171' },
+        { label: 'KILL ALL MONSTERS', action: 'kill_monsters', color: '#ef4444' },
+        { label: 'UNLOCK ALL ACTS & MAPS', action: 'unlock_acts', color: '#38bdf8' },
+        { label: 'SPAWN GEAR PACK (4 ITEMS)', action: 'spawn_gear', color: '#f59e0b' },
+        { label: 'FILL SATCHEL WITH GEAR', action: 'fill_satchel', color: '#c084fc' },
+        { label: 'SPAWN +9 REFINED GEAR', action: 'spawn_gear_plus9', color: '#fbbf24' }
+      ];
+
+      for (let i = 0; i < col2Buttons.length; i++) {
+        const b = col2Buttons[i];
+        const by = topY + 22 + i * (btnH + btnGap);
+        const isHover = this.mouseX >= col2X && this.mouseX <= col2X + colW && this.mouseY >= by && this.mouseY <= by + btnH;
+        this.draw9Slice(isHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', col2X, by, colW, btnH);
+
+        this.ctx.textAlign = 'center';
+        this.ctx.fillStyle = isHover ? '#ffffff' : b.color;
+        this.ctx.font = this.getFont(8);
+        this.ctx.fillText(b.label, col2X + colW / 2, by + 23);
+      }
+
+      // ========================================================
+      // COLUMN 3: SWITCH HERO CLASS
+      // ========================================================
+      this.ctx.textAlign = 'left';
+      this.ctx.fillStyle = '#fef08a';
+      this.ctx.font = this.getFont(9);
+      this.ctx.fillText('SWITCH HERO CLASS', col3X, topY);
+      this.drawOrnateSprite('dividerMiddle', col3X, topY + 6, colW, 6);
 
       for (let c = 0; c < this.characterClasses.length; c++) {
         const cls = this.characterClasses[c];
-        const by = classStartY + c * (classBtnH + classBtnGap);
-        const isHover = this.mouseX >= rightColX && this.mouseX <= rightColX + classBtnW && this.mouseY >= by && this.mouseY <= by + classBtnH;
+        const by = topY + 22 + c * (btnH + btnGap);
+        const isHover = this.mouseX >= col3X && this.mouseX <= col3X + colW && this.mouseY >= by && this.mouseY <= by + btnH;
         const isSelected = this.selectedClassIndex === c;
 
         const slice = isSelected ? 'buttonPressed9-Slice' : (isHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice');
-        this.draw9Slice(slice, rightColX, by, classBtnW, classBtnH);
+        this.draw9Slice(slice, col3X, by, colW, btnH);
 
         this.ctx.textAlign = 'left';
         this.ctx.fillStyle = isSelected ? '#fef08a' : (isHover ? '#ffffff' : '#cbd5e1');
         this.ctx.font = this.getFont(9);
-        this.ctx.fillText(cls.name.toUpperCase(), rightColX + 16, by + 24);
+        this.ctx.fillText(cls.name.toUpperCase(), col3X + 16, by + 24);
 
         if (isSelected) {
           this.ctx.fillStyle = '#4ade80';
           this.ctx.font = this.getFont(7);
           this.ctx.textAlign = 'right';
-          this.ctx.fillText('ACTIVE', rightColX + classBtnW - 14, by + 24);
+          this.ctx.fillText('ACTIVE', col3X + colW - 14, by + 24);
         }
       }
     }
@@ -7963,12 +8342,18 @@ export class GameEngine {
       120
     );
 
-    // Class Filter Tabs centered inside the header banner
-    const classTabs: ('warrior' | 'mage' | 'hunter' | 'rogue')[] = ['warrior', 'mage', 'hunter', 'rogue'];
+    // Class Filter Tabs inside the header banner
+    // Only shows the hero's active class unless cross-class skills are unlocked via Fragments (Fragment 3 / Act 3)
+    const curHeroClassTab = curHeroClass as 'warrior' | 'mage' | 'hunter' | 'rogue';
+    const allPossibleTabs: ('warrior' | 'mage' | 'hunter' | 'rogue')[] = ['warrior', 'mage', 'hunter', 'rogue'];
+    const classTabs = this.fragmentsUnlocked >= 3
+      ? allPossibleTabs
+      : [curHeroClassTab];
+
     const tabBtnW = 110;
     const tabBtnH = 36;
     const tabGap = 10;
-    const tabsStartX = this.canvas.width - 60 - 40 - (4 * tabBtnW + 3 * tabGap);
+    const tabsStartX = this.canvas.width - 60 - 40 - (classTabs.length * tabBtnW + (classTabs.length - 1) * tabGap);
     const tabsY = 84;
 
     for (let c = 0; c < classTabs.length; c++) {
@@ -8124,11 +8509,17 @@ export class GameEngine {
     }
 
     // 2. Class Filter Tabs
-    const classTabs: ('warrior' | 'mage' | 'hunter' | 'rogue')[] = ['warrior', 'mage', 'hunter', 'rogue'];
+    const curHeroClass = (this.characterClasses[this.selectedClassIndex]?.id || 'warrior').toLowerCase();
+    const curHeroClassTab = curHeroClass as 'warrior' | 'mage' | 'hunter' | 'rogue';
+    const allPossibleTabs: ('warrior' | 'mage' | 'hunter' | 'rogue')[] = ['warrior', 'mage', 'hunter', 'rogue'];
+    const classTabs = this.fragmentsUnlocked >= 3
+      ? allPossibleTabs
+      : [curHeroClassTab];
+
     const tabBtnW = 110;
     const tabBtnH = 36;
     const tabGap = 10;
-    const tabsStartX = this.canvas.width - 60 - 40 - (4 * tabBtnW + 3 * tabGap);
+    const tabsStartX = this.canvas.width - 60 - 40 - (classTabs.length * tabBtnW + (classTabs.length - 1) * tabGap);
     const tabsY = 84;
 
     for (let c = 0; c < classTabs.length; c++) {
@@ -8141,7 +8532,6 @@ export class GameEngine {
     }
 
     // 3. Equip to Slot Buttons [SLOT 1] [SLOT 2] [SLOT 3] [SLOT 4]
-    const curHeroClass = (this.characterClasses[this.selectedClassIndex]?.id || 'warrior').toLowerCase();
     const activeTab = this.spellbookTab ?? (curHeroClass as 'warrior' | 'mage' | 'hunter' | 'rogue');
     const skillsList = SPELLBOOK_SKILLS[activeTab] || SPELLBOOK_SKILLS['warrior'];
     const colCount = 4;
