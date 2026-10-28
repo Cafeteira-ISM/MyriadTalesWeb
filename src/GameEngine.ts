@@ -10,7 +10,7 @@ import {
 } from './SkillDatabase';
 import { CloudSaveManager, type PlayerSaveData } from './CloudSaveManager';
 import { LobbyNetworkManager, type LobbyRoom, type LobbyChatMessage } from './LobbyNetworkManager';
-import { MultiplayerP2PManager } from './MultiplayerP2PManager';
+import { MultiplayerP2PManager, type PeerMonsterState } from './MultiplayerP2PManager';
 import { FULL_GAME_VERSION } from './version';
 
 export type SpellbookSkill = ActiveSkillDefinition;
@@ -830,6 +830,20 @@ export class GameEngine {
     // Inventory 20 slots (5x4 grid)
     for (let i = 0; i < 20; i++) this.inventory.push(null);
 
+    // Setup network packet listener for Multiplayer sync
+    const p2p = MultiplayerP2PManager.getInstance();
+    p2p.onPacketReceived = (packet, _fromPeerId) => {
+      if (packet.type === 'monster_sync' && !p2p.isHost) {
+        this.applyRemoteMonstersSync(packet.monsters);
+      } else if (packet.type === 'monster_damage' && p2p.isHost) {
+        // Host applies damage requested by peer
+        const targetMonster = this.monsterPool.getActive(packet.monsterIdx);
+        if (targetMonster && targetMonster.state !== 'Death') {
+          this.applyMonsterDamage(targetMonster, packet.damage, false, null as any, true);
+        }
+      }
+    };
+
     this.setupInputs();
   }
 
@@ -1152,8 +1166,12 @@ export class GameEngine {
     this.activeTownNPCs = [];
 
     // Only spawn monsters if NOT in a safe town; otherwise spawn designated town NPCs
+    // In multiplayer rooms, only the Host spawns monsters (clients receive via sync)
+    const p2p = MultiplayerP2PManager.getInstance();
     if (!this.currentZone.isTown) {
-      this.spawnMonsters();
+      if (!p2p.roomId || p2p.isHost) {
+        this.spawnMonsters();
+      }
     } else {
       this.setupTownNPCs();
     }
@@ -3119,6 +3137,44 @@ export class GameEngine {
     m.y = Math.max(140, Math.min(1260, this.player.y + (Math.random() > 0.5 ? 250 : -250)));
   }
 
+  // -------------------------------------------------------------
+  // APPLY REMOTE MONSTER SYNC (Clients receive authoritative monster state from Host)
+  // -------------------------------------------------------------
+  public applyRemoteMonstersSync(remoteMonsters: PeerMonsterState[]): void {
+    if (!remoteMonsters) return;
+
+    // Expand or shrink monster pool to match host monster count
+    while (this.monsterPool.count < remoteMonsters.length) {
+      this.monsterPool.get();
+    }
+    while (this.monsterPool.count > remoteMonsters.length) {
+      this.monsterPool.release(this.monsterPool.count - 1);
+    }
+
+    for (let i = 0; i < remoteMonsters.length; i++) {
+      const rm = remoteMonsters[i];
+      const lm = this.monsterPool.getActive(i);
+      if (!lm) continue;
+
+      lm.id = rm.id;
+      lm.name = rm.name;
+      lm.animPrefix = rm.prefix;
+      lm.tier = (rm.tier as any) || 'common';
+      lm.x = rm.x;
+      lm.y = rm.y;
+      lm.hp = rm.hp;
+      lm.maxHp = rm.maxHp;
+      if (typeof rm.barrierHp === 'number') lm.barrierHp = rm.barrierHp;
+      if (typeof rm.maxBarrierHp === 'number') lm.maxBarrierHp = rm.maxBarrierHp;
+      if (typeof rm.scale === 'number') lm.scale = rm.scale;
+      lm.state = rm.state;
+      lm.facingLeft = rm.facingLeft;
+      if (rm.affixes) lm.affixes = rm.affixes as any;
+      if (typeof rm.isMiniBoss === 'boolean') lm.isMiniBoss = rm.isMiniBoss;
+      if (typeof rm.isBoss === 'boolean') lm.isBoss = rm.isBoss;
+    }
+  }
+
     private triggerAttack() {
     if (this.player.attackCooldown > 0) return;
 
@@ -3775,8 +3831,26 @@ export class GameEngine {
     }
   }
 
-  private applyMonsterDamage(m: Monster, rawDamage: number, isCrit: boolean, skill: ActiveSkillDefinition) {
+  private applyMonsterDamage(m: Monster, rawDamage: number, isCrit: boolean, skill?: ActiveSkillDefinition, fromRemote: boolean = false) {
     const finalDmg = Math.max(1, Math.round(rawDamage * (1.0 + (Math.random() * 0.2 - 0.1))));
+    const p2p = MultiplayerP2PManager.getInstance();
+
+    // If client in multiplayer room hits a monster, send monster_damage packet to Host
+    if (p2p.roomId && !p2p.isHost && !fromRemote) {
+      // Find index of monster
+      for (let i = 0; i < this.monsterPool.count; i++) {
+        if (this.monsterPool.getActive(i) === m) {
+          p2p.broadcastPacket({
+            type: 'monster_damage',
+            monsterIdx: i,
+            damage: finalDmg,
+            attackerPeerId: p2p.localPeerId
+          });
+          break;
+        }
+      }
+    }
+
     m.hp -= finalDmg;
     m.hitFlash = 0.18;
 
@@ -4075,13 +4149,18 @@ export class GameEngine {
       }
     }
 
-        for (let i = this.monsterPool.count - 1; i >= 0; i--) {
-      const m = this.monsterPool.getActive(i);
-      if (m.hitFlash > 0) m.hitFlash -= dt;
+    // Only Host (or solo player) runs authoritative monster AI and state updates
+    const p2p = MultiplayerP2PManager.getInstance();
+    const canSimulateMonsters = !p2p.roomId || p2p.isHost;
 
-      // If monster is dying, process death animation timer
-      if (m.state === 'Death') {
-        m.deathTimer -= dt;
+    if (canSimulateMonsters) {
+      for (let i = this.monsterPool.count - 1; i >= 0; i--) {
+        const m = this.monsterPool.getActive(i);
+        if (m.hitFlash > 0) m.hitFlash -= dt;
+
+        // If monster is dying, process death animation timer
+        if (m.state === 'Death') {
+          m.deathTimer -= dt;
         m.animTimer += dt * 6;
 
         // Volatile explosion countdown and detonation
@@ -4260,6 +4339,14 @@ export class GameEngine {
       }
       m.animTimer += dt * 8;
     }
+  } else {
+    // Non-host peers advance animation timer for visual smoothing
+    for (let i = 0; i < this.monsterPool.count; i++) {
+      const m = this.monsterPool.getActive(i);
+      if (m.hitFlash > 0) m.hitFlash -= dt;
+      m.animTimer += dt * 8;
+    }
+  }
 
     for (let i = this.damageNumberPool.count - 1; i >= 0; i--) {
       const dn = this.damageNumberPool.getActive(i);
@@ -4366,22 +4453,34 @@ export class GameEngine {
 
         // If Host, synchronize active monsters to connected peers
         if (p2p.isHost && this.monsterPool.count > 0) {
-          const syncList = [];
+          const syncList: PeerMonsterState[] = [];
           for (let mIdx = 0; mIdx < this.monsterPool.count; mIdx++) {
             const m = this.monsterPool.getActive(mIdx);
             syncList.push({
-              id: mIdx,
+              idx: mIdx,
+              id: m.id,
+              name: m.name,
+              prefix: m.animPrefix,
+              tier: m.tier,
               x: Math.round(m.x),
               y: Math.round(m.y),
               hp: Math.round(m.hp),
               maxHp: Math.round(m.maxHp),
+              barrierHp: m.barrierHp,
+              maxBarrierHp: m.maxBarrierHp,
+              scale: m.scale,
               state: m.state,
-              facingLeft: m.facingLeft
+              facingLeft: m.facingLeft,
+              affixes: m.affixes,
+              isMiniBoss: m.isMiniBoss,
+              isBoss: m.isBoss
             });
           }
           p2p.broadcastPacket({
             type: 'monster_sync',
-            monsters: syncList
+            monsters: syncList,
+            act: this.currentZone.act || 1,
+            zoneId: this.currentZone.id
           });
         }
       }

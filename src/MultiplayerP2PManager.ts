@@ -15,10 +15,31 @@ export interface PeerPlayerState {
   animTimer: number;
 }
 
+export interface PeerMonsterState {
+  idx: number;
+  id: string;
+  name: string;
+  prefix: string;
+  tier: string;
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+  barrierHp?: number;
+  maxBarrierHp?: number;
+  scale?: number;
+  state: 'Idle' | 'Walk' | 'Attack01' | 'Attack02' | 'Attack03' | 'Hurt' | 'Death';
+  facingLeft: boolean;
+  affixes?: string[];
+  isMiniBoss?: boolean;
+  isBoss?: boolean;
+}
+
 export type NetworkPacket = 
   | { type: 'player_sync'; player: PeerPlayerState }
   | { type: 'skill_cast'; peerId: string; skillId: string; x: number; y: number; targetX: number; targetY: number }
-  | { type: 'monster_sync'; monsters: Array<{ id: number; x: number; y: number; hp: number; maxHp: number; state: string; facingLeft: boolean }> }
+  | { type: 'monster_sync'; monsters: PeerMonsterState[]; act: number; zoneId: string }
+  | { type: 'monster_damage'; monsterIdx: number; damage: number; attackerPeerId: string }
   | { type: 'drop_awarded'; peerId: string; item: any };
 
 export class MultiplayerP2PManager {

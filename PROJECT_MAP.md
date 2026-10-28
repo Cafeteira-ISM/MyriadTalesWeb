@@ -1088,7 +1088,7 @@
       - Envio de mensagens de chat processado por `sendLobbyChatMessage()` (linhas 10325 a 10350).
       - Criacao e confirmacao de salas processadas por `confirmCreateRoom()` (linhas 10350 a 10375).
 
-67. **Multiplayer P2P Cooperativo WebRTC (`src/MultiplayerP2PManager.ts` & `GameEngine.ts` - v0.1.029 ALPHA):**
+67. **Multiplayer P2P Cooperativo WebRTC (`src/MultiplayerP2PManager.ts` & `GameEngine.ts` - v0.1.030 ALPHA):**
     - **Sinalização WebRTC via Supabase (Handshake):**
       - Criação e adesão à sala acionam `MultiplayerP2PManager.getInstance().initSession(roomId, userId, isHost, targetHostId)`.
       - O Host e os Clients trocam ofertas SDP (`offer`), respostas (`answer`) e candidatos ICE (`candidate`) pelo canal privado `p2p_room_[roomId]` no Supabase.
@@ -1096,14 +1096,18 @@
     - **Canal de Dados P2P Direto (WebRTC DataChannel) & Fallback em Tempo Real:**
       - Conexão ponto a ponto direta entre os navegadores via RTCDataChannel não confiável (`ordered: false, maxRetransmits: 0`), minimizando latência e jitter.
       - STUN gratuito do Google (`stun:stun.l.google.com:19302`) configurado para travessia de NAT.
-      - **Fallback Híbrido Supabase Broadcast:** Caso o canal WebRTC DataChannel esteja em fase de conexão ou seja bloqueado por NATs simétricos/firewalls corporativos restritivos, o método `broadcastPacket()` transmite os pacotes do jogo (`player_sync`, `monster_sync`) automaticamente pelo canal de broadcast do Supabase (`p2p_room_[roomId]`), garantindo 100% de visibilidade e sincronização imediata entre os jogadores em qualquer rede.
-    - **Sincronização em Tempo Real no Mapa (In-Game):**
-      - **Tick de Rede:** 20 atualizações por segundo (`networkSyncTimer >= 0.05s`) no loop principal de `update()` enviando pacote `player_sync` com posição (`x`, `y`), classe, vida, estado de animação e orientação do herói.
-      - **Autoridade de Monstros do Host:** Se o jogador for o Host, envia pacote `monster_sync` sincronizando monstros vivos para os clientes conectados.
+      - **Fallback Híbrido Supabase Broadcast:** Caso o canal WebRTC DataChannel esteja em fase de conexão ou seja bloqueado por NATs simétricos/firewalls corporativos restritivos, o método `broadcastPacket()` transmite os pacotes do jogo (`player_sync`, `monster_sync`, `monster_damage`) automaticamente pelo canal de broadcast do Supabase (`p2p_room_[roomId]`), garantindo 100% de visibilidade e sincronização imediata entre os jogadores em qualquer rede.
+    - **Sincronização Autoritária de Monstros (Host-Authoritative Monster Sync):**
+      - **Spawning Exclusivo do Host:** Ao entrar em uma zona, apenas o Host (ou jogadores solo) executa `spawnMonsters()`. Os Clients conectados limpam seus monstros locais e recebem os monstros do Host via pacotes de rede.
+      - **Simulação da IA do Host:** Apenas o Host calcula perseguição, ataques, cooldowns de affixes e dano infligido pelos monstros (`canSimulateMonsters = !p2p.roomId || p2p.isHost`).
+      - **Streaming de Estado dos Monstros:** 20 vezes por segundo, o Host transmite `monster_sync` com a lista completa de monstros ativos contendo `idx`, `id`, `name`, `prefix`, `tier`, posição (`x`, `y`), `hp`, `maxHp`, `barrierHp`, `scale`, `state`, `facingLeft`, `affixes`, `isMiniBoss` e `isBoss`.
+      - **Recepção e Adaptação dos Clientes:** O método `applyRemoteMonstersSync()` no Client redimensiona o `monsterPool` dinamicamente para espelhar a contagem exata do Host e atualiza cada atributo em tempo real, mantendo zero alocações de memória.
+      - **Dano Causado por Clientes:** Quando um jogador conectado atinge um monstro, o Client envia um pacote `monster_damage` para o Host. O Host valida o dano e atualiza a vida do monstro com autoridade, refletindo no próximo tick de `monster_sync`.
+    - **Sincronização em Tempo Real de Jogadores:**
+      - Envio contínuo de `player_sync` com posição (`x`, `y`), classe, vida, estado de animação e orientação do herói.
       - **Renderização e Y-Sorting:** Heróis remotos (`item.type === 'peer'`) são ordenados dinamicamente no `ySortList` com profundidade correta, sprite da classe, nome em ciano `#67e8f9` e barra de vida superior.
     - **Correção de Vazamento de Teclas nos Menus (`GameEngine.ts` linhas 1978 a 2045):**
-      - **Causa do Bug:** Atalhos de jogo como `P`, `I`, `K`, `M`, `B` e o fallback genérico do `Escape` (`this.activeView = 'game'`) não checavam se o jogador estava em um menu inicial (`title`, `character_select`, `character_create`, `lobby`). Apertar essas teclas durante os menus forçava a troca imediata para a tela de jogo sem carregar o herói.
-      - **Solução Implementada:** Trava estrita de escopo (`inGameViews.includes(this.activeView)`). Atalhos de habilidades, poções, painéis e retorno do Escape agora são ignorados completamente se o jogador estiver fora de uma partida.
+      - Trava estrita de escopo (`inGameViews.includes(this.activeView)`). Atalhos de habilidades, poções, painéis e retorno do Escape agora são ignorados completamente se o jogador estiver fora de uma partida.
 
 
 
