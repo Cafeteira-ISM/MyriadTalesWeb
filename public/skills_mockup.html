@@ -116,6 +116,8 @@
     .skills-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
+      grid-auto-rows: max-content;
+      align-content: start;
       gap: 8px;
       background: #0a0c12;
       border: 2px solid #27272a;
@@ -146,6 +148,9 @@
       display: flex;
       flex-direction: column;
       gap: 5px;
+      height: 180px;
+      max-height: 180px;
+      box-sizing: border-box;
       transition: all 0.15s;
       cursor: pointer;
     }
@@ -605,6 +610,7 @@
         <button class="class-btn" data-class="mage">MAGE</button>
         <button class="class-btn" data-class="hunter">HUNTER</button>
         <button class="class-btn" data-class="rogue">ROGUE</button>
+        <button class="class-btn" data-class="passives" style="border-color: #f59e0b; color: #fef08a;">PASSIVES & KEYSTONES</button>
       </div>
       <button class="sync-btn" onclick="openSyncModal()">EXPORTAR / IMPORTAR (JSON)</button>
     </div>
@@ -767,6 +773,9 @@
         { id: 'adrenaline', name: 'ADRENALINE', short: 'ADRN', mp: 15, cd: 16.0, type: 'PHYSICAL', color: '#f1f5f9', mult: 40, targetTag: 'self_buff', effect: '+40% ATK/MV / RECOVER 30MP', desc: 'Surge of adrenaline granting sudden bursts of speed and mana recovery.' },
         { id: 'blade_flurry', name: 'BLADE FLURRY', short: 'FLUR', mp: 32, cd: 7.5, type: 'PHYSICAL', color: '#f1f5f9', mult: 360, targetTag: 'cone_directional', effect: '6 RAPID PIERCING STABS', desc: 'Furious rapid barrage of 6 lightning-fast piercing thrusts.' },
         { id: 'shadow_clone', name: 'SHADOW CLONE', short: 'CLON', mp: 50, cd: 25.0, type: 'CHAOS', color: '#c084fc', mult: 70, targetTag: 'summon_totem', effect: 'SHADOW DUPLICATE (7.0S)', desc: 'Autonomous shadowy apparition mirroring combat strikes in the arena.' }
+      ],
+      passives: [
+        { id: 'thors_wrath_shockwave', name: "THOR'S WRATH SHOCKWAVE", short: 'THOR', mp: 0, cd: 0.8, type: 'PHYSICAL', color: '#f59e0b', mult: 160, targetTag: 'circle_ground', effect: 'SEISMIC RUPTURE (110PX)', desc: 'Massive seismic ground rupture detonating with thunder sparks on melee impact (The Colossus Keystone).' }
       ]
     };
 
@@ -1113,6 +1122,15 @@
         fps: 12,
         loaded: false,
         img: null
+      },
+      thors_wrath_shockwave: {
+        url: '/assets/passives/thors_wrath_shockwave.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
       }
     };
 
@@ -1157,16 +1175,17 @@
     }
 
     function initDefaultSlots(cls) {
-      const skills = ALL_SKILLS[cls];
-      equippedSlots[0] = skills[0].id;
-      equippedSlots[1] = skills[1].id;
-      equippedSlots[2] = skills[2].id;
-      equippedSlots[3] = skills[3].id;
-      slotCooldowns = [0, 0, 0, 0];
-      if (!selectedSkillId || !skills.find(s => s.id === selectedSkillId)) {
-        selectedSkillId = skills[0].id;
+      const skills = ALL_SKILLS[cls] || [];
+      for (let s = 0; s < 4; s++) {
+        equippedSlots[s] = skills[s] ? skills[s].id : null;
       }
-      selectSkillForInspect(selectedSkillId);
+      slotCooldowns = [0, 0, 0, 0];
+      if (skills.length > 0) {
+        if (!selectedSkillId || !skills.find(s => s.id === selectedSkillId)) {
+          selectedSkillId = skills[0].id;
+        }
+        selectSkillForInspect(selectedSkillId);
+      }
     }
 
     function renderSkills() {

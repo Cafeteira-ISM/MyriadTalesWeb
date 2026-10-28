@@ -1088,7 +1088,10 @@
       - Envio de mensagens de chat processado por `sendLobbyChatMessage()` (linhas 10325 a 10350).
       - Criacao e confirmacao de salas processadas por `confirmCreateRoom()` (linhas 10350 a 10375).
 
-67. **Multiplayer P2P Cooperativo WebRTC (`src/MultiplayerP2PManager.ts` & `GameEngine.ts` - v0.1.033 ALPHA):**
+67. **Multiplayer P2P Cooperativo WebRTC (`src/MultiplayerP2PManager.ts` & `GameEngine.ts` - v0.1.034 ALPHA):**
+    - **Recompensas Compartilhadas de Abate (Shared Kill Rewards):**
+      - Jogadores que estiverem na mesma sala e zona (`zoneId`) compartilham automaticamente a experiência (`addExperience`) e o ouro (`gold`) ao abater monstros (`kill_reward`).
+      - Quando um Boss ou Mini-Boss é derrotado por qualquer jogador na zona, a conclusão de área (`isZoneCleared`), o desbloqueio no mapa-múndi (`markZoneCleared`), o avanço de fragmentos (`handleZoneCleared`) e o banner de vitória com áudio triunfal (`area_clear`) são disparados simultaneamente para todos os membros presentes na instância.
     - **Sinalização WebRTC via Supabase (Handshake):**
       - Criação e adesão à sala acionam `MultiplayerP2PManager.getInstance().initSession(roomId, userId, isHost, targetHostId)`.
       - O Host e os Clients trocam ofertas SDP (`offer`), respostas (`answer`) e candidatos ICE (`candidate`) pelo canal privado `p2p_room_[roomId]` no Supabase.
@@ -1096,7 +1099,7 @@
     - **Canal de Dados P2P Direto (WebRTC DataChannel) & Fallback em Tempo Real:**
       - Conexão ponto a ponto direta entre os navegadores via RTCDataChannel não confiável (`ordered: false, maxRetransmits: 0`), minimizando latência e jitter.
       - STUN gratuito do Google (`stun:stun.l.google.com:19302`) configurado para travessia de NAT.
-      - **Fallback Híbrido Supabase Broadcast:** Caso o canal WebRTC DataChannel esteja em fase de conexão ou seja bloqueado por NATs simétricos/firewalls corporativos restritivos, o método `broadcastPacket()` transmite os pacotes do jogo (`player_sync`, `monster_sync`, `monster_damage`) automaticamente pelo canal de broadcast do Supabase (`p2p_room_[roomId]`), garantindo 100% de visibilidade e sincronização imediata entre os jogadores em qualquer rede.
+      - **Fallback Híbrido Supabase Broadcast:** Caso o canal WebRTC DataChannel esteja em fase de conexão ou seja bloqueado por NATs simétricos/firewalls corporativos restritivos, o método `broadcastPacket()` transmite os pacotes do jogo (`player_sync`, `monster_sync`, `monster_damage`, `kill_reward`) automaticamente pelo canal de broadcast do Supabase (`p2p_room_[roomId]`), garantindo 100% de visibilidade e sincronização imediata entre os jogadores em qualquer rede.
     - **Remoção de Pausas (Continuous Real-Time Loop):**
       - O motor de jogo não congela o mundo quando o jogador abre Árvore de Passivas (`P`), Mapa (`M`), Ascendências (`K`), Spellbook (`B`), Configurações (`Esc`) ou Inventário (`I`). O loop principal continua executando `update(dt)` continuamente para todas as `inGameViews`, mantendo regeneração, cooldowns, perseguição de monstros e sincronização multiplayer ativos.
     - **Instâncias Autônomas e Adoção Suave de Instância (Zero Resets de Monstros):**
@@ -1110,6 +1113,16 @@
       - Quando jogadores compartilham a mesma zona, o Host coordena a IA e transmite `monster_sync` 20 vezes por segundo com vida, afixos e estados, enquanto danos causados por clientes são validados pelo Host via `monster_damage`.
     - **Correção de Vazamento de Teclas nos Menus (`GameEngine.ts` linhas 1978 a 2045):**
       - Trava estrita de escopo (`inGameViews.includes(this.activeView)`). Atalhos de habilidades, poções, painéis e retorno do Escape agora são ignorados completamente se o jogador estiver fora de uma partida.
+
+68. **Revisão e Mecânicas Reais da Árvore de Passivas (`src/PassiveTree.ts` - v0.1.036 ALPHA):**
+    - **Ajuste na Keystone Heart of the Titan (`The Colossus`):**
+      - Removido o descritor de "Hits cannot be Evaded", alinhando o design com a regra de que o combate não utiliza mecânica de precisão ou erro aleatório (miss/evasion) para ataques regulares do jogador.
+      - Efeitos ativos consolidados e 100% funcionais em `recalculateStats()`: **+250 Vida Máxima** (`maxLife`) e **-40% Mana Máxima** (`manaMult: 0.6`).
+    - **Implementação Completa da Keystone Thor's Wrath (`The Colossus`):**
+      - **Atributos Reais de Combate:** Concede **-20% de Velocidade de Ataque** (`atkSpeedMult: 0.8` aplicado em `recalculateStats`) e **+30% de Duração de Stun/Hurt** nos monstros (`stunDuration: 0.3` aplicado no `hurtTimer` dos inimigos).
+      - **Mecânica da Onda Sísmica (Seismic Shockwave):** Golpes corpo a corpo desferidos com a Keystone alocada disparam uma fratura sísmica no solo (`thors_wrath_shockwave`), causando 55% de dano em área radial aos monstros ao redor com áudio estrondoso de terremoto (`earthquake`).
+      - **Spritesheet 16-bit com Margem de Segurança Antiderrapante (Anti-Clipping):** Gerada em `public/assets/passives/thors_wrath_shockwave.png` (384x64 px, 6 frames de 64x64) com folga garantida de 2 a 3 pixels de cada borda para prevenir qualquer corte de sprite durante a renderização.
+      - **Central de Animações Geral no Sandbox (`public/skills_mockup.html`):** Adicionada a aba `PASSIVES & KEYSTONES`, permitindo inspecionar, testar e sincronizar efeitos visuais e animações da árvore astral e outros módulos do jogo.
 
 
 

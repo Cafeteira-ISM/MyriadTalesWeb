@@ -728,7 +728,7 @@ export class PassiveTree {
         x: -540,
         y: -20,
         connections: [103, 106],
-        description: 'Increases Maximum Life by 250. Reduces Maximum Mana by 40%. Hits cannot be Evaded.',
+        description: 'Increases Maximum Life by 250. Reduces Maximum Mana by 40%.',
         stats: { maxLife: 250, manaMult: 0.6 }
       },
       {
@@ -742,7 +742,7 @@ export class PassiveTree {
         y: -80,
         connections: [104, 105],
         description: 'Melee hits create massive seismic shockwaves. 30% More Stun Duration. -20% Attack Speed.',
-        stats: { stunDuration: 0.3, moreAoe: 0.25 }
+        stats: { thorsWrath: 1.0, stunDuration: 0.3, atkSpeedMult: 0.8, moreAoe: 0.25 }
       },
 
       // =========================================================================

@@ -847,6 +847,21 @@ export class GameEngine {
             this.applyMonsterDamage(targetMonster, packet.damage, false, null as any, true);
           }
         }
+      } else if (packet.type === 'kill_reward') {
+        // Shared kill rewards for players co-oping in the same zone
+        if (packet.zoneId === this.currentZone.id) {
+          this.player.gold += packet.gold;
+          this.addExperience(packet.xp);
+          audio.play('coin', 0.7, 0.08);
+
+          if (packet.isMiniBoss || packet.isBoss) {
+            audio.play('area_clear', 1.0);
+            this.isZoneCleared = true;
+            this.worldMap.markZoneCleared(this.currentZone.id);
+            this.handleZoneCleared(this.currentZone.id);
+            this.victoryBannerTimer = 5.0;
+          }
+        }
       }
     };
 
@@ -1412,6 +1427,7 @@ export class GameEngine {
     if (passiveTotals['blockChance']) blockChance += passiveTotals['blockChance'];
     if (passiveTotals['moveSpeed']) baseSpeed += (baseSpeed * (passiveTotals['moveSpeed'] / 100.0));
     if (passiveTotals['atkSpeed']) atkSpeed += (atkSpeed * passiveTotals['atkSpeed']);
+    if (passiveTotals['atkSpeedMult']) atkSpeed *= passiveTotals['atkSpeedMult'];
     if (passiveTotals['critChance']) critChance += passiveTotals['critChance'];
     if (passiveTotals['spellCritMulti']) critMulti += (passiveTotals['spellCritMulti'] * 100.0);
 
@@ -1659,6 +1675,8 @@ export class GameEngine {
       ['skill_smoke_screen', '/assets/skills/rogue/smoke_screen.png'],
       ['skill_adrenaline', '/assets/skills/rogue/adrenaline.png'],
       ['skill_blade_flurry', '/assets/skills/rogue/blade_flurry.png'],
+      // Passive & Keystone FX Sprites
+      ['skill_thors_wrath_shockwave', '/assets/passives/thors_wrath_shockwave.png'],
       // Forge Materials
       ['mat_scrap', '/textures/items/materials/iron_scraps.png'],
       ['mat_arcane_dust', '/textures/items/materials/arcane_dust.png'],
@@ -3411,8 +3429,37 @@ export class GameEngine {
           // Play Hurt animation briefly if not attacking or already dying
           if (!m.state.startsWith('Attack') && !m.isBoss) {
             m.state = 'Hurt';
-            m.hurtTimer = 0.22 * (1.0 - m.ccTenacity);
+            const stunMult = 1.0 + (this.passiveTree.getTotalPassiveStats()['stunDuration'] || 0.0);
+            m.hurtTimer = 0.22 * (1.0 - m.ccTenacity) * stunMult;
             m.animTimer = 0;
+          }
+        }
+
+        // Thor's Wrath Keystone: Melee hits unleash a massive seismic shockwave
+        const passiveTotals = this.passiveTree.getTotalPassiveStats();
+        if (passiveTotals['thorsWrath'] && (currentClassId === 'warrior' || currentClassId === 'rogue')) {
+          const shockwaveFx = this.skillEffectPool.get();
+          shockwaveFx.skillId = 'thors_wrath_shockwave';
+          shockwaveFx.x = m.x;
+          shockwaveFx.y = m.y;
+          shockwaveFx.duration = 0.50; // 6 frames at 12 fps = 0.5s
+          shockwaveFx.maxDuration = 0.50;
+          shockwaveFx.radius = 110.0 * (1.0 + (passiveTotals['moreAoe'] || 0.0));
+          shockwaveFx.isOneShotAnim = true;
+          shockwaveFx.renderAbovePlayer = false; // Renders directly on arena ground
+
+          audio.play('earthquake', 0.85, 0.05);
+
+          // Deal AoE damage to other surrounding monsters
+          const shockwaveDmg = Math.max(1, Math.round(rawPlayerDmg * 0.55));
+          for (let sIdx = 0; sIdx < this.monsterPool.count; sIdx++) {
+            if (sIdx === i) continue; // Original target was already hit
+            const nearbyMob = this.monsterPool.getActive(sIdx);
+            if (nearbyMob.state === 'Death' || nearbyMob.hp <= 0) continue;
+            const shockDist = Math.hypot(nearbyMob.x - m.x, nearbyMob.y - m.y);
+            if (shockDist <= shockwaveFx.radius) {
+              this.applyMonsterDamage(nearbyMob, shockwaveDmg, isCrit, null as any);
+            }
           }
         }
       }
@@ -3909,6 +3956,19 @@ export class GameEngine {
       const xpGained = m.isBoss ? 450 : (m.isMiniBoss ? 180 : 35);
       this.addExperience(xpGained);
 
+      // Multiplayer Broadcast: share kill rewards (XP, Gold, Zone Clear) with party members in the same zone
+      const p2p = MultiplayerP2PManager.getInstance();
+      if (p2p.roomId && !fromRemote) {
+        p2p.broadcastPacket({
+          type: 'kill_reward',
+          xp: xpGained,
+          gold: m.isMiniBoss ? 250 : 45,
+          zoneId: this.currentZone.id,
+          isMiniBoss: !!m.isMiniBoss,
+          isBoss: !!m.isBoss
+        });
+      }
+
       const emptySlot = this.inventory.slice(0, 20).findIndex(slot => slot === null);
       if (emptySlot !== -1 && (m.isMiniBoss || Math.random() < 0.4)) {
         const dropRarity = m.isBoss ? 'Unique' : (m.isMiniBoss ? 'Rare' : undefined);
@@ -3933,7 +3993,8 @@ export class GameEngine {
     } else {
       if (!m.state.startsWith('Attack')) {
         m.state = 'Hurt';
-        m.hurtTimer = 0.22;
+        const stunMult = 1.0 + (this.passiveTree.getTotalPassiveStats()['stunDuration'] || 0.0);
+        m.hurtTimer = 0.22 * (1.0 - m.ccTenacity) * stunMult;
         m.animTimer = 0;
       }
     }

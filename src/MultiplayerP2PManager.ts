@@ -41,6 +41,7 @@ export type NetworkPacket =
   | { type: 'skill_cast'; peerId: string; skillId: string; x: number; y: number; targetX: number; targetY: number }
   | { type: 'monster_sync'; monsters: PeerMonsterState[]; act: number; zoneId: string }
   | { type: 'monster_damage'; monsterIdx: number; damage: number; attackerPeerId: string; zoneId: string }
+  | { type: 'kill_reward'; xp: number; gold: number; zoneId: string; isMiniBoss: boolean; isBoss: boolean }
   | { type: 'drop_awarded'; peerId: string; item: any };
 
 export class MultiplayerP2PManager {
