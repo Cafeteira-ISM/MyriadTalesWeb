@@ -776,7 +776,8 @@
       ],
       passives: [
         { id: 'thors_wrath_shockwave', name: "THOR'S WRATH SHOCKWAVE", short: 'THOR', mp: 0, cd: 0.8, type: 'PHYSICAL', color: '#f59e0b', mult: 160, targetTag: 'circle_ground', effect: 'SEISMIC RUPTURE (110PX)', desc: 'Massive seismic ground rupture detonating with thunder sparks on melee impact (The Colossus Keystone).' },
-        { id: 'solar_corona', name: 'SOLAR CORONA AURA', short: 'SOLR', mp: 0, cd: 0.5, type: 'FIRE', color: '#f97316', mult: 40, targetTag: 'continuous_self', effect: 'SOLAR BLOW (90PX)', desc: 'Blazing solar corona radiating from ignited foes dealing 40% burning damage to adjacent foes.' }
+        { id: 'solar_corona', name: 'SOLAR CORONA AURA', short: 'SOLR', mp: 0, cd: 0.5, type: 'FIRE', color: '#f97316', mult: 40, targetTag: 'continuous_self', effect: 'SOLAR BLOW (90PX)', desc: 'Blazing solar corona radiating from ignited foes dealing 40% burning damage to adjacent foes.' },
+        { id: 'stormcaller_shock', name: 'STORMCALLER APEX SHOCK', short: 'APEX', mp: 0, cd: 0.6, type: 'LIGHTNING', color: '#facc15', mult: 50, targetTag: 'target_unit', effect: 'SHOCK (+50% DMG TAKEN)', desc: 'Electric plasma bolts crackling over shocked enemies increasing damage taken by up to 50% (The Storm Falcon Keystone).' }
       ]
     };
 
@@ -1135,6 +1136,15 @@
       },
       solar_corona: {
         url: '/assets/passives/solar_corona.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      stormcaller_shock: {
+        url: '/assets/passives/stormcaller_shock.png',
         frameW: 64,
         frameH: 64,
         frames: 6,

@@ -889,7 +889,7 @@ export class PassiveTree {
         y: -430,
         connections: [303, 306],
         description: '+40% Critical Strike Multiplier for Spells. Shock increases damage taken by up to 50%.',
-        stats: { spellCritMulti: 0.4 }
+        stats: { stormcallerApex: 1.0, spellCritMulti: 0.4, maxShockEffect: 0.5 }
       },
       {
         id: 306,

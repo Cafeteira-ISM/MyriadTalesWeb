@@ -187,6 +187,10 @@ export class Monster {
   public burnDps: number = 0.0;
   public burnTickTimer: number = 0.0;
   public solarCoronaTickTimer: number = 0.0;
+
+  // Shock Status & Stormcaller Apex Keystone
+  public shockTimer: number = 0.0;
+  public shockEffect: number = 0.20; // Default +20% damage taken, up to +50% with Stormcaller Apex
 }
 
 // -------------------------------------------------------------
@@ -818,6 +822,8 @@ export class GameEngine {
       m.burnDps = 0.0;
       m.burnTickTimer = 0.0;
       m.solarCoronaTickTimer = 0.0;
+      m.shockTimer = 0.0;
+      m.shockEffect = 0.20;
     });
     this.projectilePool = new ObjectPool<Projectile>(128, () => new Projectile(), (p) => {
       p.active = true;
@@ -1705,6 +1711,7 @@ export class GameEngine {
       // Passive & Keystone FX Sprites
       ['skill_thors_wrath_shockwave', '/assets/passives/thors_wrath_shockwave.png'],
       ['skill_solar_corona', '/assets/passives/solar_corona.png'],
+      ['skill_stormcaller_shock', '/assets/passives/stormcaller_shock.png'],
       // Forge Materials
       ['mat_scrap', '/textures/items/materials/iron_scraps.png'],
       ['mat_arcane_dust', '/textures/items/materials/arcane_dust.png'],
@@ -3952,7 +3959,9 @@ export class GameEngine {
   }
 
   private applyMonsterDamage(m: Monster, rawDamage: number, isCrit: boolean, skill?: ActiveSkillDefinition, fromRemote: boolean = false) {
-    const finalDmg = Math.max(1, Math.round(rawDamage * (1.0 + (Math.random() * 0.2 - 0.1))));
+    // Shock Damage Amplification: Shocked monsters take +20% (up to +50% with Stormcaller Apex) increased damage
+    const shockMultiplier = m.shockTimer > 0 ? (1.0 + m.shockEffect) : 1.0;
+    const finalDmg = Math.max(1, Math.round(rawDamage * (1.0 + (Math.random() * 0.2 - 0.1)) * shockMultiplier));
     const p2p = MultiplayerP2PManager.getInstance();
 
     // If client in multiplayer room hits a monster, send monster_damage packet to Host
@@ -3988,6 +3997,8 @@ export class GameEngine {
 
     if (!isCrit && isFireHit) {
       dmgColor = '#f97316'; // Avatar of Flame blazing fire text
+    } else if (!isCrit && m.shockTimer > 0) {
+      dmgColor = '#facc15'; // Electric yellow if struck while shocked
     }
     dn.color = dmgColor;
 
@@ -4002,6 +4013,24 @@ export class GameEngine {
         if (calculatedBurnDps > m.burnDps || m.burnTimer <= 0) {
           m.burnDps = calculatedBurnDps;
         }
+      }
+    }
+
+    // Shock Application: Lightning hits (Chain Lightning or Lightning damage skills) or critical spells apply Shock
+    const isLightningHit = skill && skill.damageType === 'LIGHTNING';
+    if (isLightningHit || (isCrit && skill && skill.damageType !== 'PHYSICAL')) {
+      const shockChance = (passiveTotals['shockChance'] || 0.0) + (isLightningHit ? 60.0 : 0.0) + (isCrit ? 100.0 : 0.0);
+      if (Math.random() * 100.0 < shockChance) {
+        m.shockTimer = 3.5;
+        // Stormcaller Apex Keystone: Shock increases damage taken by up to 50% (default 20%)
+        const maxShock = passiveTotals['stormcallerApex'] ? 0.50 : 0.20;
+        // Scale shock effect proportionally to hit severity (up to maxShock)
+        const hitRatio = Math.min(1.0, finalDmg / Math.max(10, m.maxHp * 0.15));
+        const appliedShock = Math.max(0.20, maxShock * hitRatio);
+        if (appliedShock > m.shockEffect || m.shockTimer <= 0) {
+          m.shockEffect = appliedShock;
+        }
+        audio.play('lightning', 0.8, 0.08);
       }
     }
 
@@ -4371,6 +4400,8 @@ export class GameEngine {
             m.burnDps = 0.0;
             m.burnTickTimer = 0.0;
             m.solarCoronaTickTimer = 0.0;
+            m.shockTimer = 0.0;
+            m.shockEffect = 0.20;
           }
         }
         continue;
@@ -4471,6 +4502,11 @@ export class GameEngine {
             }
           }
         }
+      }
+
+      // Monster Shock Status Timer
+      if (m.shockTimer > 0) {
+        m.shockTimer = Math.max(0.0, m.shockTimer - dt);
       }
 
       // If monster is hurt, process hurt animation timer
@@ -5351,6 +5387,23 @@ export class GameEngine {
                 this.ctx.fillText(affixStr, m.x, barY - 8.2);
               }
               this.ctx.restore();
+            }
+
+            // Active Debuff Icons Row right above/below HP bar
+            let iconOffset = (m.tier !== 'common') ? 9.0 : 0.0;
+            if (m.burnTimer > 0) {
+              const burnTex = this.textures.get('tex_debuff_burn');
+              if (burnTex && burnTex.complete && burnTex.naturalWidth > 0) {
+                this.ctx.drawImage(burnTex, m.x - barW / 2 + iconOffset, barY + barH + 1.5, 6.0, 6.0);
+                iconOffset += 7.5;
+              }
+            }
+            if (m.shockTimer > 0) {
+              const shockTex = this.textures.get('tex_debuff_shock');
+              if (shockTex && shockTex.complete && shockTex.naturalWidth > 0) {
+                this.ctx.drawImage(shockTex, m.x - barW / 2 + iconOffset, barY + barH + 1.5, 6.0, 6.0);
+                iconOffset += 7.5;
+              }
             }
           }
         }

@@ -1135,6 +1135,12 @@
       - **Padronização Sistêmica de Área (AoE & Radius Engine-Wide):** Estendido para todo o sistema de combate: todas as habilidades em área (cones, círculos de impacto no chão, tempestades persistentes e auras corporais) calculam o alcance e raio via `areaRadiusMult` (`1.0 + areaRadius + incAoe + moreAoe`) e escalonam proporcionalmente as dimensões de desenho das spritesheets no renderizador para que a hitbox física e a animação visual permaneçam sempre em sincronia 1:1.
       - **Spritesheet 16-bit com Margem de Segurança Antiderrapante (Anti-Clipping):** Gerada em `public/assets/passives/solar_corona.png` (384x64 px, 6 frames de 64x64) com folga garantida de 2 pixels em todas as bordas para evitar cortes indesejados.
       - **Integração no Sandbox de Animações (`skills_mockup.html`):** Adicionada a habilidade de aura passiva `solar_corona` na aba `PASSIVES & KEYSTONES` com renderização contínua de partículas solares.
+    - **Implementação Completa da Keystone Stormcaller Apex (`The Storm Falcon` - v0.1.039 ALPHA):**
+      - **Multiplicador Crítico para Magias:** Concede **+40% Critical Strike Multiplier for Spells** (`spellCritMulti: 0.4`), somando diretamente aos atributos de combate em `recalculateStats()`.
+      - **Mecânica de Choque (Shock) nos Monstros:** Habilidades elétricas (como Chain Lightning) e acertos críticos mágicos aplicam o debuff de Choque nos inimigos (`shockTimer` de 3.5s). Monstros chocados recebem dano amplificado de todas as fontes.
+      - **Amplificação Máxima de Choque:** Com a Keystone ativa, a eficácia do Choque escala dinamicamente até **+50% de dano sofrido** (`1.0 + m.shockEffect`), com números flutuantes de impacto elétrico em amarelo choque (`#facc15`).
+      - **Feedback Visual & Ícone de Debuff:** O status de Choque é indicado diretamente pelo ícone canônico `tex_debuff_shock` na barra de vida do monstro (mantendo a tela e o monstro limpos de ruído visual desnecessário) acompanhado de números de dano amplificado em amarelo choque (`#facc15`).
+      - **Integração no Sandbox de Animações (`skills_mockup.html`):** Registrado `stormcaller_shock` com visualização de arcos de choque e dano aumentado na aba `PASSIVES & KEYSTONES`.
 
 
 
