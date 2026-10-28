@@ -833,9 +833,10 @@ export class GameEngine {
     // Setup network packet listener for Multiplayer sync
     const p2p = MultiplayerP2PManager.getInstance();
     p2p.onPacketReceived = (packet, _fromPeerId) => {
-      if (packet.type === 'monster_sync' && !p2p.isHost) {
-        // Only apply monster state if this sync packet belongs to the client's current zone
-        if (packet.zoneId === this.currentZone.id) {
+      if (packet.type === 'monster_sync') {
+        // If not host, or if host just arrived in a zone with zero local monsters:
+        const shouldApplySync = !p2p.isHost || this.monsterPool.count === 0;
+        if (shouldApplySync && packet.zoneId === this.currentZone.id) {
           this.applyRemoteMonstersSync(packet.monsters);
         }
       } else if (packet.type === 'monster_damage' && p2p.isHost) {
@@ -1171,18 +1172,31 @@ export class GameEngine {
     this.activeTownNPCs = [];
 
     // Only spawn monsters if NOT in a safe town; otherwise spawn designated town NPCs
-    // In multiplayer rooms, the Host spawns monsters, OR if the Host is in a different zone,
-    // the first player to enter this dungeon instance spawns and simulates the instance
+    // In multiplayer rooms, whichever player enters the zone first initializes the instance
     const p2p = MultiplayerP2PManager.getInstance();
     if (!this.currentZone.isTown) {
-      if (!p2p.roomId || p2p.isHost) {
+      if (!p2p.roomId) {
         this.spawnMonsters();
+      } else if (p2p.isHost) {
+        // If Host enters zone, check if a client peer is already present and active in this zone
+        let peerAlreadyInZone = false;
+        for (const peer of p2p.remotePlayers.values()) {
+          if (peer.zoneId === this.currentZone.id) {
+            peerAlreadyInZone = true;
+            break;
+          }
+        }
+        if (!peerAlreadyInZone) {
+          // Host is first to enter: spawn authoritative monsters
+          this.spawnMonsters();
+        }
+        // If peer was already in zone, Host will adopt the instance via peer sync without wiping monsters
       } else {
-        // Client enters: check if host is currently in this same zone
+        // Client enters: check if host (or another peer) is currently in this same zone
         const hostPeer = p2p.remotePlayers.get(p2p.hostPeerId);
         const hostIsInSameZone = hostPeer && hostPeer.zoneId === this.currentZone.id;
         if (!hostIsInSameZone) {
-          // Host is in another zone/town! This client generates and runs this zone instance
+          // Host is elsewhere: client initializes this instance
           this.spawnMonsters();
         }
       }
@@ -4475,8 +4489,12 @@ export class GameEngine {
           }
         });
 
-        // If Host, synchronize active monsters to connected peers
-        if (p2p.isHost && this.monsterPool.count > 0) {
+        // Synchronize active monsters:
+        // Host broadcasts, OR client broadcasts if host is in another zone (so when host arrives, host adopts current state)
+        const hostPeer = p2p.remotePlayers.get(p2p.hostPeerId);
+        const isInstanceMaster = p2p.isHost || (hostPeer && hostPeer.zoneId !== this.currentZone.id);
+
+        if (isInstanceMaster && this.monsterPool.count > 0 && !this.currentZone.isTown) {
           const syncList: PeerMonsterState[] = [];
           for (let mIdx = 0; mIdx < this.monsterPool.count; mIdx++) {
             const m = this.monsterPool.getActive(mIdx);

@@ -1088,7 +1088,7 @@
       - Envio de mensagens de chat processado por `sendLobbyChatMessage()` (linhas 10325 a 10350).
       - Criacao e confirmacao de salas processadas por `confirmCreateRoom()` (linhas 10350 a 10375).
 
-67. **Multiplayer P2P Cooperativo WebRTC (`src/MultiplayerP2PManager.ts` & `GameEngine.ts` - v0.1.032 ALPHA):**
+67. **Multiplayer P2P Cooperativo WebRTC (`src/MultiplayerP2PManager.ts` & `GameEngine.ts` - v0.1.033 ALPHA):**
     - **Sinalização WebRTC via Supabase (Handshake):**
       - Criação e adesão à sala acionam `MultiplayerP2PManager.getInstance().initSession(roomId, userId, isHost, targetHostId)`.
       - O Host e os Clients trocam ofertas SDP (`offer`), respostas (`answer`) e candidatos ICE (`candidate`) pelo canal privado `p2p_room_[roomId]` no Supabase.
@@ -1099,8 +1099,8 @@
       - **Fallback Híbrido Supabase Broadcast:** Caso o canal WebRTC DataChannel esteja em fase de conexão ou seja bloqueado por NATs simétricos/firewalls corporativos restritivos, o método `broadcastPacket()` transmite os pacotes do jogo (`player_sync`, `monster_sync`, `monster_damage`) automaticamente pelo canal de broadcast do Supabase (`p2p_room_[roomId]`), garantindo 100% de visibilidade e sincronização imediata entre os jogadores em qualquer rede.
     - **Remoção de Pausas (Continuous Real-Time Loop):**
       - O motor de jogo não congela o mundo quando o jogador abre Árvore de Passivas (`P`), Mapa (`M`), Ascendências (`K`), Spellbook (`B`), Configurações (`Esc`) ou Inventário (`I`). O loop principal continua executando `update(dt)` continuamente para todas as `inGameViews`, mantendo regeneração, cooldowns, perseguição de monstros e sincronização multiplayer ativos.
-    - **Instâncias Autônomas e Isolamento Estrito de Zonas:**
-      - **Instâncias Independentes:** Caso um jogador entre em uma masmorra/mapa e o Host esteja em outra área (ou na cidade), a instância é inicializada e gerida autonomamente por esse jogador. O mapa nunca fica vazio; os monstros são spawnados e simulados normalmente.
+    - **Instâncias Autônomas e Adoção Suave de Instância (Zero Resets de Monstros):**
+      - **Entrada do Host em Instância Ocupada:** Quando o Client entra primeiro em uma masmorra/mapa, ele gera e simula a instância como mestre local. Se o Host decidir entrar no mesmo mapa posteriormente, o Host detecta a presença do Client e **não executa novo spawnMonsters()**, adotando imediatamente o estado dos monstros já vivos e feridos via `applyRemoteMonstersSync()`. Isso elimina 100% o bug onde os monstros resetavam ou renasciam ao Host chegar.
       - **Isolamento de Jogadores Remotos:** Cada pacote `player_sync` carrega o `zoneId` atual do jogador. O `ySortList` do renderizador filtra os heróis remotos, exibindo apenas aliados que estejam fisicamente na mesma zona/instância (`!peer.zoneId || peer.zoneId === this.currentZone.id`).
       - **Isolamento de Monstros:** Clientes só recebem e renderizam `monster_sync` e transmitem `monster_damage` para a zona em que estão atualmente (`packet.zoneId === this.currentZone.id`). Caso o Host mude de zona (ou morra e retorne para a cidade), o cliente que permaneceu na masmorra continua em sua instância sem ser puxado involuntariamente para a cidade.
     - **Eliminação de Botões Fantasmas e Isolamento de Cliques do Header:**
