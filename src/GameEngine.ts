@@ -181,6 +181,12 @@ export class Monster {
   public isStaggered: boolean = false;
   public staggerTimer: number = 0;
   public nextPhaseIndex: number = 0; // 0: 75%, 1: 50%, 2: 25%
+
+  // Burn / Ignite Status & Solar Corona Keystone
+  public burnTimer: number = 0.0;
+  public burnDps: number = 0.0;
+  public burnTickTimer: number = 0.0;
+  public solarCoronaTickTimer: number = 0.0;
 }
 
 // -------------------------------------------------------------
@@ -808,6 +814,10 @@ export class GameEngine {
       m.blinkCooldown = 0;
       m.hurtTimer = 0;
       m.state = 'Idle';
+      m.burnTimer = 0.0;
+      m.burnDps = 0.0;
+      m.burnTickTimer = 0.0;
+      m.solarCoronaTickTimer = 0.0;
     });
     this.projectilePool = new ObjectPool<Projectile>(128, () => new Projectile(), (p) => {
       p.active = true;
@@ -1460,6 +1470,23 @@ export class GameEngine {
     if (passiveTotals['chaosResist']) resistChaos += passiveTotals['chaosResist'];
 
     // Keystones special modifiers
+    if (passiveTotals['avatarOfFlame']) {
+      // 50% of Physical and Cold converted to Fire:
+      // Half of physical damage bonuses convert to Fire
+      const physBonusToConvert = bonusDamagePct * 0.5;
+      bonusDamagePct -= physBonusToConvert;
+      incFirePct += physBonusToConvert;
+
+      const coldBonusToConvert = incColdPct * 0.5;
+      incColdPct -= coldBonusToConvert;
+      incFirePct += coldBonusToConvert;
+
+      // 35% More Fire Damage multiplier
+      incFirePct = ((100.0 + incFirePct) * 1.35) - 100.0;
+
+      // Deal no Cosmic (Chaos) damage
+      incChaosPct = -100.0;
+    }
     if (passiveTotals['bloodMagic']) {
       baseMaxMana = 0;
     }
@@ -1677,6 +1704,7 @@ export class GameEngine {
       ['skill_blade_flurry', '/assets/skills/rogue/blade_flurry.png'],
       // Passive & Keystone FX Sprites
       ['skill_thors_wrath_shockwave', '/assets/passives/thors_wrath_shockwave.png'],
+      ['skill_solar_corona', '/assets/passives/solar_corona.png'],
       // Forge Materials
       ['mat_scrap', '/textures/items/materials/iron_scraps.png'],
       ['mat_arcane_dust', '/textures/items/materials/arcane_dust.png'],
@@ -3239,8 +3267,9 @@ export class GameEngine {
     this.player.attackCooldown = attackInterval;
     this.player.animTimer = 0;
 
-    // Play attack sound based on class
-    if (currentClassId === 'mage') {
+    // Play attack sound based on class and Avatar of Flame
+    const passiveTotals = this.passiveTree.getTotalPassiveStats();
+    if (passiveTotals['avatarOfFlame'] || currentClassId === 'mage') {
       audio.play('fireball', 0.85, 0.1);
     } else if (currentClassId === 'hunter') {
       audio.play('arrow_shot', 0.85, 0.1);
@@ -3515,12 +3544,26 @@ export class GameEngine {
     const isCrit = Math.random() < ((this.player.critChance || 5.0) / 100.0);
     const critMultiplier = isCrit ? ((this.player.critMultiplier || 150.0) / 100.0) : 1.0;
     const skillMultiplier = (skill.multiplier || 100.0) / 100.0;
-    const rawPlayerDmg = rolledDmg * affinity * critMultiplier * skillMultiplier;
+    let rawPlayerDmg = rolledDmg * affinity * critMultiplier * skillMultiplier;
+
+    // Avatar of Flame: Deal no Cosmic (Chaos) damage
+    const passiveTotals = this.passiveTree.getTotalPassiveStats();
+    if (passiveTotals['avatarOfFlame']) {
+      if (skill.damageType === 'CHAOS') {
+        rawPlayerDmg = 0; // Deal no Cosmic damage
+      } else if (skill.damageType === 'PHYSICAL' || skill.damageType === 'COLD') {
+        // Converted to Fire: receives the fire scaling multiplier (+35% more fire damage)
+        rawPlayerDmg *= 1.35;
+      }
+    }
 
     // World Target Coordinates
     const targetX = this.screenToWorldX(this.mouseX);
     const targetY = this.screenToWorldY(this.mouseY);
     const angleToTarget = Math.atan2(targetY - this.player.y, targetX - this.player.x);
+
+    // Global Area of Effect (AoE) Radius Multiplier from Passives and Gear
+    const areaRadiusMult = 1.0 + (passiveTotals['areaRadius'] || 0.0) + (passiveTotals['incAoe'] || 0.0) + (passiveTotals['moreAoe'] || 0.0);
 
     // Mechanics Dispatch by TargetingShape
     switch (skill.targetShape) {
@@ -3582,7 +3625,7 @@ export class GameEngine {
         } else {
           // Directional Sweeping Cone Hitbox (Cleave, Ground Slam, Blade Flurry)
           // Positioned strictly in front of the player
-          const coneRange = skill.range || 120.0;
+          const coneRange = (skill.range || 120.0) * areaRadiusMult;
           const coneHalfAngle = (skill.coneAngle || Math.PI * 0.5) / 2.0;
           const forwardOffset = 42.0;
 
@@ -3632,7 +3675,7 @@ export class GameEngine {
           fx.y = this.player.y;
           fx.duration = 0.45;
           fx.maxDuration = 0.45;
-          fx.radius = 50;
+          fx.radius = 50 * areaRadiusMult;
           fx.renderAbovePlayer = false;
         } else if (skill.id === 'leap_slam') {
           // Leap Slam jumps to location
@@ -3649,13 +3692,13 @@ export class GameEngine {
           fx.y = this.player.y;
           fx.duration = 0.55;
           fx.maxDuration = 0.55;
-          fx.radius = skill.radius || 90.0;
+          fx.radius = (skill.radius || 90.0) * areaRadiusMult;
           fx.renderAbovePlayer = false;
 
           this.dealAreaDamage(this.player.x, this.player.y, fx.radius, rawPlayerDmg, isCrit, skill);
         } else if (skill.id === 'chain_lightning') {
           // Chain Lightning Ground Circle: strikes up to 4 random monsters inside cursor circle
-          const radius = skill.radius || 140.0;
+          const radius = (skill.radius || 140.0) * areaRadiusMult;
           const fx = this.skillEffectPool.get();
           fx.skillId = skill.id;
           fx.skillDef = skill;
@@ -3699,6 +3742,7 @@ export class GameEngine {
             subFx.y = targetMob.y - 10;
             subFx.duration = 0.45;
             subFx.maxDuration = 0.45;
+            subFx.radius = 40;
             subFx.renderAbovePlayer = false;
           }
         } else if (skill.id === 'blizzard') {
@@ -3712,7 +3756,7 @@ export class GameEngine {
           fx.maxDuration = fx.duration;
           fx.tickRate = skill.tickRate || 0.5;
           fx.tickTimer = 0.0;
-          fx.radius = skill.radius || 160.0;
+          fx.radius = (skill.radius || 160.0) * areaRadiusMult;
           fx.damage = rawPlayerDmg * 0.35;
           fx.isCrit = isCrit;
           fx.renderAbovePlayer = false;
@@ -3725,7 +3769,7 @@ export class GameEngine {
           fx.y = targetY;
           fx.duration = skill.duration || 0.75;
           fx.maxDuration = fx.duration;
-          fx.radius = skill.radius || 110.0;
+          fx.radius = (skill.radius || 110.0) * areaRadiusMult;
           fx.damage = rawPlayerDmg;
           fx.isCrit = isCrit;
           fx.renderAbovePlayer = false;
@@ -3746,7 +3790,7 @@ export class GameEngine {
         fx.maxDuration = fx.duration;
         fx.tickRate = skill.tickRate || 0.5;
         fx.tickTimer = 0.0;
-        fx.radius = skill.radius || 130.0;
+        fx.radius = (skill.radius || 130.0) * areaRadiusMult;
         fx.damage = rawPlayerDmg * 0.35; // Per-tick damage
         fx.isCrit = isCrit;
         fx.renderAbovePlayer = false;
@@ -3764,7 +3808,7 @@ export class GameEngine {
         fx.maxDuration = fx.duration;
         fx.tickRate = skill.tickRate || 0.4;
         fx.tickTimer = 0.0;
-        fx.radius = skill.radius || 100.0;
+        fx.radius = (skill.radius || 100.0) * areaRadiusMult;
         fx.damage = rawPlayerDmg * 0.4;
         fx.isCrit = isCrit;
         fx.followPlayer = true;
@@ -3782,7 +3826,7 @@ export class GameEngine {
         fx.y = this.player.y;
         fx.duration = 0.55;
         fx.maxDuration = 0.55;
-        fx.radius = skill.radius || 120.0;
+        fx.radius = (skill.radius || 120.0) * areaRadiusMult;
         fx.damage = rawPlayerDmg;
         fx.isCrit = isCrit;
         fx.followPlayer = true;
@@ -3935,7 +3979,31 @@ export class GameEngine {
     dn.x = m.x;
     dn.y = m.y - 25;
     dn.amount = finalDmg;
-    dn.color = isCrit ? '#ffd60a' : (skill ? skill.typeColor : '#ffffff');
+
+    // Avatar of Flame: If active and skill is Physical or Cold, color turns into fire orange (#f97316)
+    const passiveTotals = this.passiveTree.getTotalPassiveStats();
+    let dmgColor = isCrit ? '#ffd60a' : (skill ? skill.typeColor : '#ffffff');
+    const isFireHit = (skill && skill.damageType === 'FIRE') || 
+                      (passiveTotals['avatarOfFlame'] && (!skill || skill.damageType === 'PHYSICAL' || skill.damageType === 'COLD' || skill.damageType === 'FIRE'));
+
+    if (!isCrit && isFireHit) {
+      dmgColor = '#f97316'; // Avatar of Flame blazing fire text
+    }
+    dn.color = dmgColor;
+
+    // Ignite Application: Fire damage (or converted fire) has high chance to ignite
+    if (isFireHit) {
+      const igniteChance = (passiveTotals['igniteChance'] || 0.0) + (isCrit ? 100.0 : 40.0);
+      if (Math.random() * 100.0 < igniteChance) {
+        m.burnTimer = 3.5;
+        // Burning deals 30% of hit damage per second over 3.5s
+        const calculatedBurnDps = Math.max(6.0, finalDmg * 0.30);
+        // Retain highest burn DPS if already burning
+        if (calculatedBurnDps > m.burnDps || m.burnTimer <= 0) {
+          m.burnDps = calculatedBurnDps;
+        }
+      }
+    }
 
     if (isCrit) {
       audio.play('crit_hit', 1.0, 0.05);
@@ -4299,6 +4367,10 @@ export class GameEngine {
             m.deathExplosionTimer = 0;
             m.blinkCooldown = 0;
             m.hitFlash = 0;
+            m.burnTimer = 0.0;
+            m.burnDps = 0.0;
+            m.burnTickTimer = 0.0;
+            m.solarCoronaTickTimer = 0.0;
           }
         }
         continue;
@@ -4342,6 +4414,61 @@ export class GameEngine {
             this.configureMonster(minion, baseMinion, 'common', this.currentZone.levelReq || 1, this.currentZone.act || 1);
             minion.x = m.x + (Math.random() * 160 - 80);
             minion.y = m.y + (Math.random() * 160 - 80);
+          }
+        }
+      }
+
+      // Monster Burn / Ignite DoT Ticking
+      if (m.burnTimer > 0) {
+        m.burnTimer = Math.max(0.0, m.burnTimer - dt);
+        m.burnTickTimer += dt;
+        if (m.burnTickTimer >= 0.5) {
+          m.burnTickTimer = 0.0;
+          const tickDmg = Math.max(1, Math.round(m.burnDps * 0.5));
+          m.hp = Math.max(0, m.hp - tickDmg);
+          m.hitFlash = 0.12;
+
+          const dnBurn = this.damageNumberPool.get();
+          dnBurn.x = m.x + (Math.random() * 16 - 8);
+          dnBurn.y = m.y - 28;
+          dnBurn.amount = tickDmg;
+          dnBurn.color = '#f97316'; // Burn orange
+
+          if (m.hp <= 0) {
+            this.applyMonsterDamage(m, 0, false);
+            continue;
+          }
+        }
+
+        // Solar Corona Keystone: Ignited enemies radiate a blazing solar aura dealing 40% burning damage to nearby foes (90px)
+        const passiveTotals = this.passiveTree.getTotalPassiveStats();
+        if (passiveTotals['solarCoronaAura']) {
+          m.solarCoronaTickTimer += dt;
+          if (m.solarCoronaTickTimer >= 0.5) {
+            m.solarCoronaTickTimer = 0.0;
+            const coronaDmg = Math.max(1, Math.round(m.burnDps * 0.5 * (passiveTotals['solarCoronaAura'] || 0.4)));
+            const areaRadiusMult = 1.0 + (passiveTotals['areaRadius'] || 0.0);
+            const auraRadius = 90.0 * areaRadiusMult;
+
+            for (let targetIdx = 0; targetIdx < this.monsterPool.count; targetIdx++) {
+              const otherM = this.monsterPool.getActive(targetIdx);
+              if (otherM === m || otherM.state === 'Death' || otherM.hp <= 0) continue;
+              const distToOther = Math.hypot(otherM.x - m.x, otherM.y - m.y);
+              if (distToOther <= auraRadius) {
+                otherM.hp = Math.max(0, otherM.hp - coronaDmg);
+                otherM.hitFlash = 0.12;
+
+                const dnCorona = this.damageNumberPool.get();
+                dnCorona.x = otherM.x + (Math.random() * 14 - 7);
+                dnCorona.y = otherM.y - 26;
+                dnCorona.amount = coronaDmg;
+                dnCorona.color = '#fbbf24'; // Golden solar aura fire
+
+                if (otherM.hp <= 0) {
+                  this.applyMonsterDamage(otherM, 0, false);
+                }
+              }
+            }
           }
         }
       }
@@ -5060,6 +5187,36 @@ export class GameEngine {
           this.ctx.restore();
         }
 
+        // Solar Corona Keystone: Blazing coronal aura radiating around ignited enemies
+        if (m.burnTimer > 0 && m.state !== 'Death') {
+          const passiveTotals = this.passiveTree.getTotalPassiveStats();
+          if (passiveTotals['solarCoronaAura']) {
+            const coronaTex = this.textures.get('skill_solar_corona');
+            if (coronaTex && coronaTex.complete && coronaTex.naturalWidth > 0) {
+              const frameSize = 64;
+              const totalFrames = 6;
+              const currentFrame = Math.floor(m.animTimer * 1.5) % totalFrames;
+              // Fixed standard world radius (independent of monster scale)
+              // Ready for future area of effect / radius modifiers
+              const areaRadiusMult = 1.0 + (passiveTotals['areaRadius'] || 0.0);
+              const coronaScale = 2.8 * areaRadiusMult;
+              const drawW = frameSize * coronaScale;
+              const drawH = frameSize * coronaScale;
+
+              this.ctx.save();
+              this.ctx.imageSmoothingEnabled = false;
+              this.ctx.translate(m.x, m.y - 12);
+              this.ctx.drawImage(
+                coronaTex,
+                currentFrame * frameSize, 0, frameSize, frameSize,
+                -drawW / 2, -drawH / 2,
+                drawW, drawH
+              );
+              this.ctx.restore();
+            }
+          }
+        }
+
 
         const key = `${m.animPrefix}_${m.state.toLowerCase()}`;
         const tex = this.textures.get(key) || this.textures.get(`${m.animPrefix}_idle`);
@@ -5212,7 +5369,10 @@ export class GameEngine {
         const currentFrame = fx.isOneShotAnim 
           ? Math.min(totalFrames - 1, Math.floor(fx.animTimer))
           : Math.floor(fx.animTimer) % totalFrames;
-        const drawSize = frameSize;
+        // Scale sprite dynamically if skill has an area radius modifier
+        const baseRadius = fx.skillDef?.radius || (fx.skillId === 'thors_wrath_shockwave' ? 110.0 : 64.0);
+        const radiusScale = (fx.radius > 0 && baseRadius > 0) ? (fx.radius / baseRadius) : 1.0;
+        const drawSize = frameSize * radiusScale;
         this.ctx.save();
         this.ctx.translate(fx.x, fx.y + (fx.offsetY || 0));
         if (fx.facingLeft) {
@@ -5235,7 +5395,9 @@ export class GameEngine {
         const currentFrame = fx.isOneShotAnim 
           ? Math.min(totalFrames - 1, Math.floor(fx.animTimer))
           : Math.floor(fx.animTimer) % totalFrames;
-        const drawSize = frameSize;
+        const baseRadius = fx.skillDef?.radius || 64.0;
+        const radiusScale = (fx.radius > 0 && baseRadius > 0) ? (fx.radius / baseRadius) : 1.0;
+        const drawSize = frameSize * radiusScale;
         this.ctx.save();
         this.ctx.translate(fx.x, fx.y + (fx.offsetY || 0));
         if (fx.facingLeft) {

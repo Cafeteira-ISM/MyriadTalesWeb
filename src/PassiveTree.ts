@@ -808,8 +808,8 @@ export class PassiveTree {
         x: -360,
         y: -430,
         connections: [203, 206],
-        description: '50% of Physical and Cold converted to Fire. 35% More Fire Damage. Deal no Chaos damage.',
-        stats: { fireConvert: 0.5, moreFire: 0.35 }
+        description: '50% of Physical and Cold converted to Fire. 35% More Fire Damage. Deal no Cosmic damage.',
+        stats: { avatarOfFlame: 1.0, fireConvert: 0.5, moreFire: 0.35 }
       },
       {
         id: 206,

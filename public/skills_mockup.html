@@ -775,7 +775,8 @@
         { id: 'shadow_clone', name: 'SHADOW CLONE', short: 'CLON', mp: 50, cd: 25.0, type: 'CHAOS', color: '#c084fc', mult: 70, targetTag: 'summon_totem', effect: 'SHADOW DUPLICATE (7.0S)', desc: 'Autonomous shadowy apparition mirroring combat strikes in the arena.' }
       ],
       passives: [
-        { id: 'thors_wrath_shockwave', name: "THOR'S WRATH SHOCKWAVE", short: 'THOR', mp: 0, cd: 0.8, type: 'PHYSICAL', color: '#f59e0b', mult: 160, targetTag: 'circle_ground', effect: 'SEISMIC RUPTURE (110PX)', desc: 'Massive seismic ground rupture detonating with thunder sparks on melee impact (The Colossus Keystone).' }
+        { id: 'thors_wrath_shockwave', name: "THOR'S WRATH SHOCKWAVE", short: 'THOR', mp: 0, cd: 0.8, type: 'PHYSICAL', color: '#f59e0b', mult: 160, targetTag: 'circle_ground', effect: 'SEISMIC RUPTURE (110PX)', desc: 'Massive seismic ground rupture detonating with thunder sparks on melee impact (The Colossus Keystone).' },
+        { id: 'solar_corona', name: 'SOLAR CORONA AURA', short: 'SOLR', mp: 0, cd: 0.5, type: 'FIRE', color: '#f97316', mult: 40, targetTag: 'continuous_self', effect: 'SOLAR BLOW (90PX)', desc: 'Blazing solar corona radiating from ignited foes dealing 40% burning damage to adjacent foes.' }
       ]
     };
 
@@ -1125,6 +1126,15 @@
       },
       thors_wrath_shockwave: {
         url: '/assets/passives/thors_wrath_shockwave.png',
+        frameW: 64,
+        frameH: 64,
+        frames: 6,
+        fps: 12,
+        loaded: false,
+        img: null
+      },
+      solar_corona: {
+        url: '/assets/passives/solar_corona.png',
         frameW: 64,
         frameH: 64,
         frames: 6,

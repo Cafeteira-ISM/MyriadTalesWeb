@@ -1123,6 +1123,18 @@
       - **Mecânica da Onda Sísmica (Seismic Shockwave):** Golpes corpo a corpo desferidos com a Keystone alocada disparam uma fratura sísmica no solo (`thors_wrath_shockwave`), causando 55% de dano em área radial aos monstros ao redor com áudio estrondoso de terremoto (`earthquake`).
       - **Spritesheet 16-bit com Margem de Segurança Antiderrapante (Anti-Clipping):** Gerada em `public/assets/passives/thors_wrath_shockwave.png` (384x64 px, 6 frames de 64x64) com folga garantida de 2 a 3 pixels de cada borda para prevenir qualquer corte de sprite durante a renderização.
       - **Central de Animações Geral no Sandbox (`public/skills_mockup.html`):** Adicionada a aba `PASSIVES & KEYSTONES`, permitindo inspecionar, testar e sincronizar efeitos visuais e animações da árvore astral e outros módulos do jogo.
+    - **Implementação Completa da Keystone Avatar of Flame (`The Solar Phoenix` - v0.1.037 ALPHA):**
+      - **Texto e Nomenclatura Atualizada:** Ajustada a descrição para refletir a terminologia oficial de dano Cósmico: *"50% of Physical and Cold converted to Fire. 35% More Fire Damage. Deal no Cosmic damage."*
+      - **Conversão de Dano Real em `recalculateStats()`:** 50% dos bônus de dano Físico e 50% dos bônus de dano de Gelo são convertidos e somados diretamente ao dano de Fogo (`incFirePct`).
+      - **Multiplicador More Fire Damage:** Aplica o multiplicador não-linear de **+35% More Fire Damage** sobre todo o dano ígneo consolidado.
+      - **Supressão Total de Dano Cósmico:** Zera e bloqueia dano Cósmico (`incChaosPct = -100.0` e `rawPlayerDmg = 0` para skills de dano Cósmico).
+      - **Implementação Completa da Keystone Solar Corona (`The Solar Phoenix` - v0.1.038 ALPHA):**
+      - **Mecânica de Incêndio (Ignite) nos Monstros:** Golpes e habilidades de fogo (ou convertidas por Avatar of Flame) aplicam o status de Ignite nos monstros (`burnTimer` de 3.5s), com dano de queima por segundo de 30% do impacto com precisão float e zero alocação de lixo em loop.
+      - **Aura Solar Radiante (Solar Corona Aura):** Quando a Keystone está ativa, todo inimigo em chamas projeta uma aura coronal em expansão causando a cada 0.5s 40% do dano de queima para todos os inimigos em um raio fixo no mundo de 90px com números flutuantes de ouro solar (`#fbbf24`).
+      - **Desacoplamento de Escala do Monstro e Suporte a Radius:** A escala da sprite da aura foi completamente desacoplada do multiplicador de tamanho do monstro (`m.scale`), mantendo seu raio canônico constante tanto em monstros normais quanto em bosses e minibosses gigantes, além de já suportar multiplicadores de `areaRadius`.
+      - **Padronização Sistêmica de Área (AoE & Radius Engine-Wide):** Estendido para todo o sistema de combate: todas as habilidades em área (cones, círculos de impacto no chão, tempestades persistentes e auras corporais) calculam o alcance e raio via `areaRadiusMult` (`1.0 + areaRadius + incAoe + moreAoe`) e escalonam proporcionalmente as dimensões de desenho das spritesheets no renderizador para que a hitbox física e a animação visual permaneçam sempre em sincronia 1:1.
+      - **Spritesheet 16-bit com Margem de Segurança Antiderrapante (Anti-Clipping):** Gerada em `public/assets/passives/solar_corona.png` (384x64 px, 6 frames de 64x64) com folga garantida de 2 pixels em todas as bordas para evitar cortes indesejados.
+      - **Integração no Sandbox de Animações (`skills_mockup.html`):** Adicionada a habilidade de aura passiva `solar_corona` na aba `PASSIVES & KEYSTONES` com renderização contínua de partículas solares.
 
 
 
