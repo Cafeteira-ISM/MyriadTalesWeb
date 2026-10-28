@@ -834,12 +834,22 @@ export class GameEngine {
     const p2p = MultiplayerP2PManager.getInstance();
     p2p.onPacketReceived = (packet, _fromPeerId) => {
       if (packet.type === 'monster_sync' && !p2p.isHost) {
-        this.applyRemoteMonstersSync(packet.monsters);
+        // Only apply monster state if client is in the same zone/instance as the host
+        if (packet.zoneId === this.currentZone.id) {
+          this.applyRemoteMonstersSync(packet.monsters);
+        } else {
+          // Client is in a different zone/town - clear any stale monsters
+          for (let i = this.monsterPool.count - 1; i >= 0; i--) {
+            this.monsterPool.release(i);
+          }
+        }
       } else if (packet.type === 'monster_damage' && p2p.isHost) {
-        // Host applies damage requested by peer
-        const targetMonster = this.monsterPool.getActive(packet.monsterIdx);
-        if (targetMonster && targetMonster.state !== 'Death') {
-          this.applyMonsterDamage(targetMonster, packet.damage, false, null as any, true);
+        // Host applies damage requested by peer ONLY if peer is in the same zone
+        if (packet.zoneId === this.currentZone.id) {
+          const targetMonster = this.monsterPool.getActive(packet.monsterIdx);
+          if (targetMonster && targetMonster.state !== 'Death') {
+            this.applyMonsterDamage(targetMonster, packet.damage, false, null as any, true);
+          }
         }
       }
     };
@@ -3844,7 +3854,8 @@ export class GameEngine {
             type: 'monster_damage',
             monsterIdx: i,
             damage: finalDmg,
-            attackerPeerId: p2p.localPeerId
+            attackerPeerId: p2p.localPeerId,
+            zoneId: this.currentZone.id
           });
           break;
         }
@@ -3940,9 +3951,13 @@ export class GameEngine {
     if (this.isLoadingScreen) {
       this.updateLoadingScreen(dt);
     } else {
-      if (this.activeView === 'game') {
+      const inGameViews = ['game', 'tree', 'inventory', 'ascendancy', 'map', 'settings', 'spellbook'];
+      if (inGameViews.includes(this.activeView)) {
+        // Continuous real-time world tick (monsters, multiplayer sync, cooldowns, regen)
         this.update(dt);
-      } else if (this.activeView === 'tree') {
+      }
+
+      if (this.activeView === 'tree') {
         this.passiveTree.update(dt);
       } else if (this.activeView === 'map') {
         this.worldMap.update(dt);
@@ -4447,7 +4462,8 @@ export class GameEngine {
             maxHp: Math.round(this.player.maxHp),
             facingLeft: this.player.facingLeft,
             state: this.player.state,
-            animTimer: this.player.animTimer
+            animTimer: this.player.animTimer,
+            zoneId: this.currentZone.id
           }
         });
 
@@ -4797,9 +4813,11 @@ export class GameEngine {
     // Add Hero
     this.ySortList.push({ type: 'hero', y: this.player.y, index: 0 });
 
-    // Add Remote Multiplayer Peers
+    // Add Remote Multiplayer Peers (Only render peers present in the same zone/instance)
     for (const [peerId, peer] of MultiplayerP2PManager.getInstance().remotePlayers) {
-      this.ySortList.push({ type: 'peer', y: peer.y, index: 0, peerKey: peerId });
+      if (!peer.zoneId || peer.zoneId === this.currentZone.id) {
+        this.ySortList.push({ type: 'peer', y: peer.y, index: 0, peerKey: peerId });
+      }
     }
 
     // Sort by Y ascending (entities higher up are drawn first, lower down are drawn in front)

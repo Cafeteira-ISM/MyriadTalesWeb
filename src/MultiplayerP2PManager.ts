@@ -13,6 +13,7 @@ export interface PeerPlayerState {
   facingLeft: boolean;
   state: string;
   animTimer: number;
+  zoneId?: string;
 }
 
 export interface PeerMonsterState {
@@ -39,7 +40,7 @@ export type NetworkPacket =
   | { type: 'player_sync'; player: PeerPlayerState }
   | { type: 'skill_cast'; peerId: string; skillId: string; x: number; y: number; targetX: number; targetY: number }
   | { type: 'monster_sync'; monsters: PeerMonsterState[]; act: number; zoneId: string }
-  | { type: 'monster_damage'; monsterIdx: number; damage: number; attackerPeerId: string }
+  | { type: 'monster_damage'; monsterIdx: number; damage: number; attackerPeerId: string; zoneId: string }
   | { type: 'drop_awarded'; peerId: string; item: any };
 
 export class MultiplayerP2PManager {
