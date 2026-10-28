@@ -9,6 +9,8 @@ import {
   ALL_SKILLS_BY_ID 
 } from './SkillDatabase';
 import { CloudSaveManager, type PlayerSaveData } from './CloudSaveManager';
+import { LobbyNetworkManager, type LobbyRoom, type LobbyChatMessage } from './LobbyNetworkManager';
+import { MultiplayerP2PManager } from './MultiplayerP2PManager';
 import { FULL_GAME_VERSION } from './version';
 
 export type SpellbookSkill = ActiveSkillDefinition;
@@ -218,8 +220,8 @@ export class GameEngine {
   public ornateSheet: HTMLImageElement | null = null;
 
   // Active Screen state
-  public activeView: 'title' | 'character_select' | 'character_create' | 'game' | 'tree' | 'inventory' | 'ascendancy' | 'map' | 'settings' | 'spellbook' = 'title';
-  public settingsReturnView: 'title' | 'character_select' | 'game' = 'title';
+  public activeView: 'title' | 'character_select' | 'character_create' | 'lobby' | 'game' | 'tree' | 'inventory' | 'ascendancy' | 'map' | 'settings' | 'spellbook' = 'title';
+  public settingsReturnView: 'title' | 'character_select' | 'lobby' | 'game' = 'title';
   public settingsTab: 'graphics' | 'audio' | 'devtools' | 'general' = 'graphics';
   public vitalsTab: 'overview' | 'offense' | 'defense' = 'overview';
   public satchelTab: 'bag' | 'materials' = 'bag';
@@ -378,7 +380,7 @@ export class GameEngine {
   public loadingState: 'fade_in' | 'loading' | 'fade_out' = 'fade_in';
   public loadingTipIndex: number = 0;
   public loadingPendingZoneId: string | null = null;
-  public loadingTargetView: 'title' | 'character_select' | 'character_create' | 'game' | 'tree' | 'inventory' | 'ascendancy' | 'map' | 'settings' | 'spellbook' | null = null;
+  public loadingTargetView: 'title' | 'character_select' | 'character_create' | 'lobby' | 'game' | 'tree' | 'inventory' | 'ascendancy' | 'map' | 'settings' | 'spellbook' | null = null;
   public loadingCallback: (() => void) | null = null;
   public loadingIconFrame: number = 0;
   public loadingIconTimer: number = 0;
@@ -403,7 +405,7 @@ export class GameEngine {
   }[] = [];
 
   // Zero-Allocation Y-Sort Render List
-  private ySortList: { type: 'hero' | 'monster' | 'npc'; y: number; index: number }[] = [];
+  private ySortList: { type: 'hero' | 'monster' | 'npc' | 'peer'; y: number; index: number; peerKey?: string }[] = [];
 
   // Classes & Ascendancies
   public characterClasses: CharacterClass[] = [
@@ -732,6 +734,30 @@ export class GameEngine {
   public forgeStatusMessage: string = '';
   public forgeStatusColor: string = '#f87171';
   public forgeStatusTimer: number = 0;
+
+  // Lobby State (Multiplayer & Global Chat)
+  public lobbyChatMessages: { sender: string; text: string; time: string; color?: string }[] = [
+    { sender: 'SYSTEM', text: 'Welcome to Myriad Tales Online Realm!', time: '12:00', color: '#fef08a' }
+  ];
+  public lobbyChatInput: string = '';
+  public lobbyRooms: LobbyRoom[] = [];
+  public lobbySelectedRoomId: string | null = null;
+  public lobbyStatusMessage: string = '';
+  public lobbyStatusColor: string = '#94a3b8';
+
+  // Create Room Modal State
+  public lobbyCreateModalOpen: boolean = false;
+  public lobbyCreateRoomName: string = '';
+  public lobbyCreatePassword: string = '';
+  public lobbyCreateAct: number = 1; // 1, 2, or 3
+  public lobbyCreateMaxPlayers: number = 4; // default 4 players
+  public lobbyCreateFocusedField: 'name' | 'password' = 'name';
+
+  // Join Room Password Prompt Modal State
+  public lobbyJoinPasswordModalOpen: boolean = false;
+  public lobbyJoinPasswordInput: string = '';
+  public lobbyTargetJoinRoom: LobbyRoom | null = null;
+
   public playerMaterials: Record<string, number> = {
     scrap: 0,
     arcane_dust: 0,
@@ -746,6 +772,7 @@ export class GameEngine {
   public readonly potionMaxCooldown: number = 2.0; // 2.0s cooldown per potion
   public autoSaveTimer: number = 0.0;
   public readonly autoSaveInterval: number = 180.0; // Auto-save to cloud every 3 minutes
+  public networkSyncTimer: number = 0.0;
 
   private lastTime: number = 0;
   private keys: Set<string> = new Set();
@@ -1055,7 +1082,7 @@ export class GameEngine {
   public startLoadingTransition(options: {
     duration?: number;
     pendingZoneId?: string | null;
-    targetView?: 'title' | 'character_select' | 'character_create' | 'game' | 'tree' | 'inventory' | 'ascendancy' | 'map' | 'settings' | 'spellbook' | null;
+    targetView?: 'title' | 'character_select' | 'character_create' | 'lobby' | 'game' | 'tree' | 'inventory' | 'ascendancy' | 'map' | 'settings' | 'spellbook' | null;
     onMiddle?: () => void;
   }): void {
     this.isLoadingScreen = true;
@@ -1828,6 +1855,102 @@ export class GameEngine {
         return;
       }
 
+      // Handle text input during Lobby Chat or Modals
+      if (this.activeView === 'lobby') {
+        // 1. Create Room Modal Input
+        if (this.lobbyCreateModalOpen) {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            this.lobbyCreateModalOpen = false;
+            return;
+          }
+          if (e.key === 'Tab') {
+            e.preventDefault();
+            this.lobbyCreateFocusedField = this.lobbyCreateFocusedField === 'name' ? 'password' : 'name';
+            return;
+          }
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            this.confirmCreateRoom();
+            return;
+          }
+          if (e.key === 'Backspace') {
+            e.preventDefault();
+            if (this.lobbyCreateFocusedField === 'name') {
+              if (this.lobbyCreateRoomName.length > 0) this.lobbyCreateRoomName = this.lobbyCreateRoomName.slice(0, -1);
+            } else {
+              if (this.lobbyCreatePassword.length > 0) this.lobbyCreatePassword = this.lobbyCreatePassword.slice(0, -1);
+            }
+            return;
+          }
+          if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+            e.preventDefault();
+            if (this.lobbyCreateFocusedField === 'name') {
+              if (this.lobbyCreateRoomName.length < 24) this.lobbyCreateRoomName += e.key;
+            } else {
+              if (this.lobbyCreatePassword.length < 16) this.lobbyCreatePassword += e.key;
+            }
+            return;
+          }
+          return;
+        }
+
+        // 2. Join Room Password Prompt Modal Input
+        if (this.lobbyJoinPasswordModalOpen) {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            this.lobbyJoinPasswordModalOpen = false;
+            this.lobbyTargetJoinRoom = null;
+            return;
+          }
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            this.confirmJoinRoomWithPassword();
+            return;
+          }
+          if (e.key === 'Backspace') {
+            e.preventDefault();
+            if (this.lobbyJoinPasswordInput.length > 0) {
+              this.lobbyJoinPasswordInput = this.lobbyJoinPasswordInput.slice(0, -1);
+            }
+            return;
+          }
+          if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+            e.preventDefault();
+            if (this.lobbyJoinPasswordInput.length < 16) {
+              this.lobbyJoinPasswordInput += e.key;
+            }
+            return;
+          }
+          return;
+        }
+
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          LobbyNetworkManager.getInstance().leaveLobby();
+          this.activeView = 'character_select';
+          return;
+        }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          this.sendLobbyChatMessage();
+          return;
+        }
+        if (e.key === 'Backspace') {
+          e.preventDefault();
+          this.lobbyChatInput = this.lobbyChatInput.slice(0, -1);
+          return;
+        }
+        if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+          e.preventDefault();
+          if (this.lobbyChatInput.length < 80) {
+            this.lobbyChatInput += e.key;
+          }
+          return;
+        }
+        return;
+      }
+
       // Handle Escape in Character Select to logout/return to title
       if (this.activeView === 'character_select') {
         if (e.key === 'Escape') {
@@ -2050,6 +2173,13 @@ export class GameEngine {
       if (this.activeView === 'character_create') {
         if (e.button === 0) {
           this.handleCharacterCreateClick(this.mouseX, this.mouseY);
+        }
+        return;
+      }
+
+      if (this.activeView === 'lobby') {
+        if (e.button === 0) {
+          this.handleLobbyClick(this.mouseX, this.mouseY);
         }
         return;
       }
@@ -4199,6 +4329,53 @@ export class GameEngine {
       this.victoryBannerTimer = Math.max(0, this.victoryBannerTimer - dt);
     }
 
+    // Multiplayer Real-Time Sync (20 ticks per second: Unreliable DataChannel stream)
+    this.networkSyncTimer += dt;
+    if (this.networkSyncTimer >= 0.05) {
+      this.networkSyncTimer = 0.0;
+      const p2p = MultiplayerP2PManager.getInstance();
+      if (p2p.roomId) {
+        const activeChar = this.accountSaveData?.characters.find(c => c.id === this.activeCharacterId);
+        p2p.broadcastPacket({
+          type: 'player_sync',
+          player: {
+            id: p2p.localPeerId,
+            name: activeChar?.name || 'Hero',
+            classIndex: this.selectedClassIndex,
+            level: this.player.level,
+            x: Math.round(this.player.x),
+            y: Math.round(this.player.y),
+            hp: Math.round(this.player.hp),
+            maxHp: Math.round(this.player.maxHp),
+            facingLeft: this.player.facingLeft,
+            state: this.player.state,
+            animTimer: this.player.animTimer
+          }
+        });
+
+        // If Host, synchronize active monsters to connected peers
+        if (p2p.isHost && this.monsterPool.count > 0) {
+          const syncList = [];
+          for (let mIdx = 0; mIdx < this.monsterPool.count; mIdx++) {
+            const m = this.monsterPool.getActive(mIdx);
+            syncList.push({
+              id: mIdx,
+              x: Math.round(m.x),
+              y: Math.round(m.y),
+              hp: Math.round(m.hp),
+              maxHp: Math.round(m.maxHp),
+              state: m.state,
+              facingLeft: m.facingLeft
+            });
+          }
+          p2p.broadcastPacket({
+            type: 'monster_sync',
+            monsters: syncList
+          });
+        }
+      }
+    }
+
     // Update clamped camera position
     this.updateCamera();
   }
@@ -4384,6 +4561,12 @@ export class GameEngine {
       return;
     }
 
+    if (this.activeView === 'lobby') {
+      this.drawLobbyScreen();
+      if (this.isLoadingScreen) this.drawLoadingScreen();
+      return;
+    }
+
     if (this.activeView === 'tree') {
       const node = this.passiveTree.getNodeAt(this.mouseX, this.mouseY, this.canvas.width, this.canvas.height);
       this.passiveTree.draw(this.ctx, this.canvas.width, this.canvas.height, node?.id, this.mouseX, this.mouseY, this.isMouseDown);
@@ -4504,6 +4687,11 @@ export class GameEngine {
     // Add Hero
     this.ySortList.push({ type: 'hero', y: this.player.y, index: 0 });
 
+    // Add Remote Multiplayer Peers
+    for (const [peerId, peer] of MultiplayerP2PManager.getInstance().remotePlayers) {
+      this.ySortList.push({ type: 'peer', y: peer.y, index: 0, peerKey: peerId });
+    }
+
     // Sort by Y ascending (entities higher up are drawn first, lower down are drawn in front)
     this.ySortList.sort((a, b) => a.y - b.y);
 
@@ -4593,9 +4781,51 @@ export class GameEngine {
             this.ctx.restore();
           }
         }
+      } else if (item.type === 'peer') {
+        // Draw Remote Multiplayer Peer Hero
+        const peer = item.peerKey ? MultiplayerP2PManager.getInstance().remotePlayers.get(item.peerKey) : null;
+        if (peer) {
+          const peerClassId = (this.characterClasses[peer.classIndex]?.id || 'warrior').toLowerCase();
+          const peerStateKey = `${peerClassId}_${(peer.state || 'idle').toLowerCase()}`;
+          const peerTex = this.textures.get(peerStateKey)
+            || this.textures.get(`${peerClassId}_idle`)
+            || this.textures.get('hero_idle');
+
+          if (peerTex) {
+            const frameSize = peerTex.height;
+            const totalFrames = this.textureValidFrames.get(peerStateKey) || Math.max(1, Math.floor(peerTex.width / frameSize));
+            const currentFrame = Math.floor(peer.animTimer || 0) % totalFrames;
+
+            this.ctx.save();
+            this.ctx.translate(peer.x, peer.y);
+            if (peer.facingLeft) this.ctx.scale(-1, 1);
+            this.ctx.drawImage(peerTex, currentFrame * frameSize, 0, frameSize, frameSize, -40, -48, 80, 80);
+            this.ctx.restore();
+
+            // Nameplate & Health Bar for Ally
+            this.ctx.save();
+            this.ctx.font = this.getFont(6);
+            this.ctx.textAlign = 'center';
+            this.ctx.fillStyle = '#000000';
+            this.ctx.fillText(peer.name.toUpperCase(), peer.x + 1, peer.y - 48);
+            this.ctx.fillStyle = '#67e8f9'; // Cyan for co-op allies
+            this.ctx.fillText(peer.name.toUpperCase(), peer.x, peer.y - 49);
+
+            // Health Bar
+            const barW = 40;
+            const barH = 4;
+            const barY = peer.y - 44;
+            this.ctx.fillStyle = '#0f172a';
+            this.ctx.fillRect(peer.x - barW / 2, barY, barW, barH);
+            this.ctx.fillStyle = '#4ade80';
+            const allyHpW = Math.max(0, (barW * peer.hp) / (peer.maxHp || 1));
+            this.ctx.fillRect(peer.x - barW / 2, barY, allyHpW, barH);
+            this.ctx.restore();
+          }
+        }
       } else {
         // Draw Monster
-        const m = this.monsterPool.getActive(item.index);
+        const m = this.monsterPool.getActive(typeof item.index === 'number' ? item.index : 0);
         const scale = m.scale || 1.0;
 
         // Volatile explosion telegraph warning circle under dying monster
@@ -7945,6 +8175,11 @@ export class GameEngine {
         audio.play('ui_click', 0.6);
         this.saveActiveCharacterData();
         this.activeCharacterId = null;
+
+        // Cleanup Multiplayer and Lobby sessions
+        LobbyNetworkManager.getInstance().leaveLobby();
+        MultiplayerP2PManager.getInstance().cleanup();
+
         this.startLoadingTransition({
           duration: 1.5,
           targetView: 'character_select'
@@ -9353,14 +9588,14 @@ export class GameEngine {
       const char = chars[i];
 
       if (char) {
-        // 1. Check ENTER Button
+        // 1. Check ENTER Button -> Enters the Online Lobby with chosen character
         const enterBtnW = 200;
         const enterBtnH = 42;
         const enterBtnX = cardX + Math.floor((cardW - enterBtnW) / 2);
         const enterBtnY = cardY + 330;
         if (mx >= enterBtnX && mx <= enterBtnX + enterBtnW && my >= enterBtnY && my <= enterBtnY + enterBtnH) {
           audio.play('ui_click', 0.6);
-          this.enterGameWithCharacter(char);
+          this.enterLobbyWithCharacter(char);
           return;
         }
 
@@ -9552,13 +9787,13 @@ export class GameEngine {
     this.accountSaveData.activeCharacterId = newChar.id;
 
     await CloudSaveManager.saveAccount(this.accountSaveData);
-    this.enterGameWithCharacter(newChar);
+    this.enterLobbyWithCharacter(newChar);
   }
 
   // -------------------------------------------------------------
-  // ENTER REALM WITH CHOSEN CHARACTER
+  // LOAD CHARACTER DATA INTO MEMORY
   // -------------------------------------------------------------
-  public enterGameWithCharacter(char: import('./CloudSaveManager').CharacterSaveData): void {
+  public loadCharacterData(char: import('./CloudSaveManager').CharacterSaveData): void {
     this.activeCharacterId = char.id;
     this.selectedClassIndex = char.characterClassIndex;
     this.player.level = char.level;
@@ -9619,7 +9854,43 @@ export class GameEngine {
     this.recalculateStats();
     this.player.hp = this.player.maxHp;
     this.player.mana = this.player.maxMana;
+  }
 
+  // -------------------------------------------------------------
+  // ENTER LOBBY WITH CHOSEN CHARACTER
+  // -------------------------------------------------------------
+  public enterLobbyWithCharacter(char: import('./CloudSaveManager').CharacterSaveData): void {
+    this.loadCharacterData(char);
+
+    // Initialize Realtime Lobby Network (Presence & Broadcast)
+    const userId = this.authenticatedUser?.id || CloudSaveManager.getOrCreateUserId();
+    LobbyNetworkManager.getInstance().init(
+      userId,
+      (updatedRooms) => {
+        this.lobbyRooms = updatedRooms;
+        if (this.lobbySelectedRoomId && !this.lobbyRooms.some(r => r.id === this.lobbySelectedRoomId)) {
+          this.lobbySelectedRoomId = null;
+        }
+      },
+      (newMsg) => {
+        this.lobbyChatMessages.push(newMsg);
+        if (this.lobbyChatMessages.length > 60) {
+          this.lobbyChatMessages.shift();
+        }
+      }
+    );
+
+    this.startLoadingTransition({
+      duration: 1.2,
+      targetView: 'lobby'
+    });
+  }
+
+  // -------------------------------------------------------------
+  // ENTER REALM WITH CHOSEN CHARACTER
+  // -------------------------------------------------------------
+  public enterGameWithCharacter(char: import('./CloudSaveManager').CharacterSaveData): void {
+    this.loadCharacterData(char);
     const startZone = char.currentZoneId || 'act1_stage1';
     this.travelToZone(startZone, false);
   }
@@ -9702,6 +9973,779 @@ export class GameEngine {
     const hours = String(d.getHours()).padStart(2, '0');
     const mins = String(d.getMinutes()).padStart(2, '0');
     return `${day}/${month} ${hours}:${mins}`;
+  }
+
+  // -------------------------------------------------------------
+  // ONLINE LOBBY SCREEN (CHAT ON LEFT, ROOMS ON RIGHT)
+  // -------------------------------------------------------------
+  public drawLobbyScreen(): void {
+    // 0. Dark void backdrop
+    this.ctx.fillStyle = '#0a0a0f';
+    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+    const bgTex = this.textures.get('loading_bg_act1');
+    if (bgTex) {
+      this.ctx.save();
+      this.ctx.globalAlpha = 0.15;
+      this.ctx.drawImage(bgTex, 0, 0, this.canvas.width, this.canvas.height);
+      this.ctx.restore();
+    }
+
+    const startY = 30;
+    const modalX = 40;
+    const modalW = this.canvas.width - 80;
+    const modalH = this.canvas.height - 60;
+
+    // Single unified ornate frame
+    this.draw9Slice('mainPanel9-Slice', modalX, startY, modalW, modalH);
+
+    // 1. Header: Title & Back Button
+    this.ctx.textAlign = 'left';
+    this.ctx.font = this.getFont(14);
+    this.ctx.fillStyle = '#fef08a';
+    this.ctx.fillText('LOBBY', modalX + 32, startY + 44);
+
+    // BACK Button [TOP-RIGHT]
+    const backBtnW = 110;
+    const backBtnH = 32;
+    const backBtnX = modalX + modalW - backBtnW - 32;
+    const backBtnY = startY + 24;
+    const isBackHover = this.mouseX >= backBtnX && this.mouseX <= backBtnX + backBtnW && this.mouseY >= backBtnY && this.mouseY <= backBtnY + backBtnH;
+    this.draw9Slice(isBackHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', backBtnX, backBtnY, backBtnW, backBtnH);
+    this.ctx.textAlign = 'center';
+    this.ctx.font = this.getFont(8);
+    this.ctx.fillStyle = isBackHover ? '#f87171' : '#cbd5e1';
+    this.ctx.fillText('BACK', backBtnX + backBtnW / 2, backBtnY + 21);
+
+    // Top Header Divider
+    this.drawOrnateSprite('dividerMiddle', modalX + 24, startY + 66, modalW - 48, 8);
+
+    // =========================================================================
+    // 2-COLUMN SPLIT LAYOUT:
+    // LEFT: GLOBAL CHAT (58% width)
+    // RIGHT: ROOMS & HOSTING (42% width)
+    // =========================================================================
+    const contentY = startY + 84;
+    const contentH = modalH - 106;
+    const colGap = 24;
+    const leftColW = Math.floor((modalW - 64 - colGap) * 0.58);
+    const rightColW = (modalW - 64 - colGap) - leftColW;
+    const leftColX = modalX + 32;
+    const rightColX = leftColX + leftColW + colGap;
+
+    // -------------------------------------------------------------
+    // LEFT COLUMN: GLOBAL CHAT
+    // -------------------------------------------------------------
+    this.ctx.textAlign = 'left';
+    this.ctx.font = this.getFont(10);
+    this.ctx.fillStyle = '#fef08a';
+    this.ctx.fillText('GLOBAL CHAT', leftColX, contentY + 16);
+
+    const chatBoxY = contentY + 28;
+    const chatInputH = 38;
+    const chatLogH = contentH - 28 - chatInputH - 12;
+
+    // Chat Log Frame
+    this.draw9Slice('panelFrame9-Slice', leftColX, chatBoxY, leftColW, chatLogH);
+    this.ctx.fillStyle = '#060608';
+    this.ctx.fillRect(leftColX + 4, chatBoxY + 4, leftColW - 8, chatLogH - 8);
+
+    // Render Chat Messages (Latest on bottom, no timestamp)
+    const maxVisibleMessages = Math.floor((chatLogH - 24) / 22);
+    const visibleMessages = this.lobbyChatMessages.slice(-maxVisibleMessages);
+    let msgY = chatBoxY + 24;
+
+    for (const msg of visibleMessages) {
+      this.ctx.font = this.getFont(7);
+      this.ctx.fillStyle = msg.color || '#fef08a';
+      this.ctx.fillText(`${msg.sender}:`, leftColX + 16, msgY);
+
+      const senderWidth = this.ctx.measureText(`${msg.sender}:`).width;
+      this.ctx.fillStyle = '#e2e8f0';
+      this.ctx.fillText(msg.text, leftColX + 22 + senderWidth, msgY);
+
+      msgY += 22;
+    }
+
+    // Chat Input Box & Send Button
+    const chatInputY = chatBoxY + chatLogH + 10;
+    const sendBtnW = 90;
+    const chatInputW = leftColW - sendBtnW - 10;
+
+    this.draw9Slice('buttonPressed9-Slice', leftColX, chatInputY, chatInputW, chatInputH);
+    this.ctx.fillStyle = '#0b0c10';
+    this.ctx.fillRect(leftColX + 4, chatInputY + 4, chatInputW - 8, chatInputH - 8);
+
+    this.ctx.font = this.getFont(8);
+    this.ctx.fillStyle = this.lobbyChatInput ? '#ffffff' : '#475569';
+    const cursor = (Math.floor(Date.now() / 500) % 2 === 0) ? '|' : '';
+    const chatDisplayText = this.lobbyChatInput || 'Click here or press Enter to chat...';
+    this.ctx.fillText(chatDisplayText + (this.lobbyChatInput ? cursor : ''), leftColX + 14, chatInputY + 24);
+
+    // SEND BUTTON
+    const sendBtnX = leftColX + chatInputW + 10;
+    const isSendHover = this.mouseX >= sendBtnX && this.mouseX <= sendBtnX + sendBtnW && this.mouseY >= chatInputY && this.mouseY <= chatInputY + chatInputH;
+    this.draw9Slice(isSendHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', sendBtnX, chatInputY, sendBtnW, chatInputH);
+    this.ctx.textAlign = 'center';
+    this.ctx.font = this.getFont(8);
+    this.ctx.fillStyle = isSendHover ? '#fef08a' : '#ffffff';
+    this.ctx.fillText('SEND', sendBtnX + sendBtnW / 2, chatInputY + 24);
+
+    // -------------------------------------------------------------
+    // RIGHT COLUMN: ROOMS
+    // -------------------------------------------------------------
+    this.ctx.textAlign = 'center';
+    this.ctx.font = this.getFont(10);
+    this.ctx.fillStyle = '#fef08a';
+    this.ctx.fillText('ROOMS', rightColX + rightColW / 2, contentY + 16);
+    this.ctx.textAlign = 'left';
+
+    // Rooms List Container
+    const roomsListY = contentY + 28;
+    const roomsActionH = 32;
+    const roomsListH = contentH - 28 - roomsActionH - 12;
+
+    this.draw9Slice('panelFrame9-Slice', rightColX, roomsListY, rightColW, roomsListH);
+    this.ctx.fillStyle = '#060608';
+    this.ctx.fillRect(rightColX + 4, roomsListY + 4, rightColW - 8, roomsListH - 8);
+
+    // Render Room Cards
+    let roomY = roomsListY + 10;
+    const roomCardH = 50;
+
+    if (this.lobbyRooms.length === 0) {
+      this.ctx.textAlign = 'center';
+      this.ctx.font = this.getFont(8);
+      this.ctx.fillStyle = '#64748b';
+      this.ctx.fillText('No open rooms found. Create one below!', rightColX + rightColW / 2, roomsListY + 80);
+    } else {
+      for (const room of this.lobbyRooms) {
+        const isSelected = this.lobbySelectedRoomId === room.id;
+        const isHover = this.mouseX >= rightColX + 8 && this.mouseX <= rightColX + rightColW - 8 && this.mouseY >= roomY && this.mouseY <= roomY + roomCardH;
+
+        this.draw9Slice(isSelected ? 'buttonPressed9-Slice' : (isHover ? 'buttonHovered9-Slice' : 'panelFrame9-Slice'), rightColX + 8, roomY, rightColW - 16, roomCardH);
+
+        this.ctx.textAlign = 'left';
+        this.ctx.font = this.getFont(8);
+        this.ctx.fillStyle = isSelected ? '#fef08a' : '#ffffff';
+        this.ctx.fillText(room.name, rightColX + 22, roomY + 21);
+
+        this.ctx.font = this.getFont(7);
+        this.ctx.fillStyle = '#94a3b8';
+        const lockText = room.hasPassword ? ' • [LOCKED]' : '';
+        this.ctx.fillText(`Host: ${room.host} • Act ${room.act}${lockText}`, rightColX + 22, roomY + 38);
+
+        // Player count badge [X/4]
+        const isFull = room.players >= room.maxPlayers;
+        this.ctx.textAlign = 'right';
+        this.ctx.font = this.getFont(8);
+        this.ctx.fillStyle = isFull ? '#ef4444' : '#4ade80';
+        this.ctx.fillText(`[${room.players}/${room.maxPlayers}]`, rightColX + rightColW - 24, roomY + 30);
+
+        roomY += roomCardH + 6;
+      }
+    }
+
+    // Bottom Action Buttons: [REFRESH], [CREATE ROOM], [JOIN ROOM] (Moved to bottom right, compact)
+    const actionBtnY = roomsListY + roomsListH + 10;
+    const refreshBtnW = 90;
+    const createBtnW = 120;
+    const joinBtnW = 110;
+    const btnGap = 8;
+    const totalButtonsW = refreshBtnW + createBtnW + joinBtnW + btnGap * 2;
+    const refreshBtnX = rightColX + rightColW - totalButtonsW;
+    const createRoomBtnX = refreshBtnX + refreshBtnW + btnGap;
+    const joinRoomBtnX = createRoomBtnX + createBtnW + btnGap;
+
+    // 1. REFRESH Button
+    const isRefreshHover = this.mouseX >= refreshBtnX && this.mouseX <= refreshBtnX + refreshBtnW && this.mouseY >= actionBtnY && this.mouseY <= actionBtnY + roomsActionH;
+    this.draw9Slice(isRefreshHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', refreshBtnX, actionBtnY, refreshBtnW, roomsActionH);
+    this.ctx.textAlign = 'center';
+    this.ctx.font = this.getFont(7);
+    this.ctx.fillStyle = isRefreshHover ? '#fef08a' : '#cbd5e1';
+    this.ctx.fillText('REFRESH', refreshBtnX + refreshBtnW / 2, actionBtnY + 21);
+
+    // 2. CREATE ROOM Button
+    const isCreateHover = this.mouseX >= createRoomBtnX && this.mouseX <= createRoomBtnX + createBtnW && this.mouseY >= actionBtnY && this.mouseY <= actionBtnY + roomsActionH;
+    this.draw9Slice(isCreateHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', createRoomBtnX, actionBtnY, createBtnW, roomsActionH);
+    this.ctx.textAlign = 'center';
+    this.ctx.font = this.getFont(7);
+    this.ctx.fillStyle = isCreateHover ? '#fef08a' : '#38bdf8';
+    this.ctx.fillText('CREATE ROOM', createRoomBtnX + createBtnW / 2, actionBtnY + 21);
+
+    // 3. JOIN ROOM Button
+    const canJoin = !!this.lobbySelectedRoomId;
+    const isJoinHover = canJoin && this.mouseX >= joinRoomBtnX && this.mouseX <= joinRoomBtnX + joinBtnW && this.mouseY >= actionBtnY && this.mouseY <= actionBtnY + roomsActionH;
+    this.draw9Slice(isJoinHover ? 'buttonHovered9-Slice' : (canJoin ? 'buttonNormal9-Slice' : 'buttonPressed9-Slice'), joinRoomBtnX, actionBtnY, joinBtnW, roomsActionH);
+    this.ctx.fillStyle = canJoin ? (isJoinHover ? '#fef08a' : '#4ade80') : '#64748b';
+    this.ctx.fillText('JOIN ROOM', joinRoomBtnX + joinBtnW / 2, actionBtnY + 21);
+
+    // Status Feedback
+    if (this.lobbyStatusMessage) {
+      this.ctx.textAlign = 'left';
+      this.ctx.font = this.getFont(7);
+      this.ctx.fillStyle = this.lobbyStatusColor;
+      this.ctx.fillText(this.lobbyStatusMessage, rightColX, actionBtnY + 21);
+    }
+    this.ctx.textAlign = 'left';
+
+    // ---------------------------------------------------------
+    // CREATE ROOM MODAL (Overlay)
+    // ---------------------------------------------------------
+    if (this.lobbyCreateModalOpen) {
+      this.drawCreateRoomModal();
+    }
+
+    // ---------------------------------------------------------
+    // JOIN ROOM PASSWORD MODAL (Overlay)
+    // ---------------------------------------------------------
+    if (this.lobbyJoinPasswordModalOpen) {
+      this.drawJoinPasswordModal();
+    }
+  }
+
+  // -------------------------------------------------------------
+  // DRAW CREATE ROOM MODAL
+  // -------------------------------------------------------------
+  private drawCreateRoomModal(): void {
+    const overlayW = this.canvas.width;
+    const overlayH = this.canvas.height;
+
+    // Dark backdrop
+    this.ctx.fillStyle = 'rgba(2, 6, 23, 0.78)';
+    this.ctx.fillRect(0, 0, overlayW, overlayH);
+
+    // Modal Box (380px wide x 330px high)
+    const modalW = 380;
+    const modalH = 320;
+    const modalX = Math.round((overlayW - modalW) / 2);
+    const modalY = Math.round((overlayH - modalH) / 2);
+
+    this.draw9Slice('panel9-Slice', modalX, modalY, modalW, modalH);
+
+    // Modal Title
+    this.ctx.textAlign = 'center';
+    this.ctx.font = this.getFont(10);
+    this.ctx.fillStyle = '#fef08a';
+    this.ctx.fillText('CREATE ROOM', modalX + modalW / 2, modalY + 28);
+
+    // Field 1: Room Name
+    const fieldX = modalX + 24;
+    const fieldW = modalW - 48;
+    const nameY = modalY + 54;
+
+    this.ctx.textAlign = 'left';
+    this.ctx.font = this.getFont(7);
+    this.ctx.fillStyle = '#94a3b8';
+    this.ctx.fillText('ROOM NAME:', fieldX, nameY);
+
+    const inputH = 30;
+    const nameInputY = nameY + 6;
+    this.draw9Slice('buttonPressed9-Slice', fieldX, nameInputY, fieldW, inputH);
+
+    const displayName = this.lobbyCreateRoomName || 'Enter room name...';
+    const isNameFocused = this.lobbyCreateFocusedField === 'name';
+    const nameCursor = isNameFocused && Math.floor(Date.now() / 400) % 2 === 0 ? '_' : '';
+
+    this.ctx.font = this.getFont(7);
+    this.ctx.fillStyle = this.lobbyCreateRoomName ? '#f8fafc' : '#64748b';
+    this.ctx.fillText(`${displayName}${nameCursor}`, fieldX + 10, nameInputY + 19);
+
+    // Field 2: Password (Optional)
+    const passY = nameInputY + inputH + 12;
+    this.ctx.fillStyle = '#94a3b8';
+    this.ctx.fillText('PASSWORD (LEAVE BLANK FOR PUBLIC):', fieldX, passY);
+
+    const passInputY = passY + 6;
+    this.draw9Slice('buttonPressed9-Slice', fieldX, passInputY, fieldW, inputH);
+
+    const isPassFocused = this.lobbyCreateFocusedField === 'password';
+    const passCursor = isPassFocused && Math.floor(Date.now() / 400) % 2 === 0 ? '_' : '';
+    const displayPass = this.lobbyCreatePassword ? '•'.repeat(this.lobbyCreatePassword.length) : 'No password (Open room)';
+
+    this.ctx.fillStyle = this.lobbyCreatePassword ? '#f8fafc' : '#64748b';
+    this.ctx.fillText(`${displayPass}${passCursor}`, fieldX + 10, passInputY + 19);
+
+    // Field 3: Starting Act Selector (Filtered by character's cleared progression)
+    const actY = passInputY + inputH + 12;
+    this.ctx.fillStyle = '#94a3b8';
+    this.ctx.fillText('STARTING ACT:', fieldX, actY);
+
+    const actBtnsY = actY + 6;
+    const actBtnH = 28;
+
+    // Check unlocked acts for current character
+    const isAct2Unlocked = this.worldMap.clearedWaypoints.has('act1_stage8') || this.worldMap.clearedWaypoints.has('act2_stage1');
+    const isAct3Unlocked = isAct2Unlocked && (this.worldMap.clearedWaypoints.has('act2_stage8') || this.worldMap.clearedWaypoints.has('act3_stage1'));
+    const maxUnlockedAct = isAct3Unlocked ? 3 : (isAct2Unlocked ? 2 : 1);
+
+    const actBtnW = Math.round((fieldW - (maxUnlockedAct - 1) * 8) / maxUnlockedAct);
+
+    for (let act = 1; act <= maxUnlockedAct; act++) {
+      const btnX = fieldX + (act - 1) * (actBtnW + 8);
+      const isSelected = this.lobbyCreateAct === act;
+      const isHover = this.mouseX >= btnX && this.mouseX <= btnX + actBtnW && this.mouseY >= actBtnsY && this.mouseY <= actBtnsY + actBtnH;
+
+      this.draw9Slice(isSelected ? 'buttonHovered9-Slice' : (isHover ? 'buttonNormal9-Slice' : 'buttonPressed9-Slice'), btnX, actBtnsY, actBtnW, actBtnH);
+      this.ctx.textAlign = 'center';
+      this.ctx.font = this.getFont(7);
+      this.ctx.fillStyle = isSelected ? '#fef08a' : (isHover ? '#ffffff' : '#94a3b8');
+      this.ctx.fillText(`ACT ${act}`, btnX + actBtnW / 2, actBtnsY + 18);
+    }
+
+    // Bottom Action Buttons: [CANCEL] and [CONFIRM]
+    const bottomBtnY = modalY + modalH - 44;
+    const cancelW = 100;
+    const confirmW = 130;
+    const cancelX = modalX + 24;
+    const confirmX = modalX + modalW - confirmW - 24;
+    const btnH = 32;
+
+    // CANCEL
+    const isCancelHover = this.mouseX >= cancelX && this.mouseX <= cancelX + cancelW && this.mouseY >= bottomBtnY && this.mouseY <= bottomBtnY + btnH;
+    this.draw9Slice(isCancelHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', cancelX, bottomBtnY, cancelW, btnH);
+    this.ctx.textAlign = 'center';
+    this.ctx.font = this.getFont(7);
+    this.ctx.fillStyle = isCancelHover ? '#fef08a' : '#cbd5e1';
+    this.ctx.fillText('CANCEL', cancelX + cancelW / 2, bottomBtnY + 20);
+
+    // CONFIRM
+    const isConfirmHover = this.mouseX >= confirmX && this.mouseX <= confirmX + confirmW && this.mouseY >= bottomBtnY && this.mouseY <= bottomBtnY + btnH;
+    this.draw9Slice(isConfirmHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', confirmX, bottomBtnY, confirmW, btnH);
+    this.ctx.fillStyle = isConfirmHover ? '#fef08a' : '#4ade80';
+    this.ctx.fillText('CONFIRM', confirmX + confirmW / 2, bottomBtnY + 20);
+    this.ctx.textAlign = 'left';
+  }
+
+  // -------------------------------------------------------------
+  // DRAW JOIN PASSWORD PROMPT MODAL
+  // -------------------------------------------------------------
+  private drawJoinPasswordModal(): void {
+    const overlayW = this.canvas.width;
+    const overlayH = this.canvas.height;
+
+    // Dark backdrop
+    this.ctx.fillStyle = 'rgba(2, 6, 23, 0.78)';
+    this.ctx.fillRect(0, 0, overlayW, overlayH);
+
+    // Modal Box (340px wide x 190px high)
+    const modalW = 340;
+    const modalH = 190;
+    const modalX = Math.round((overlayW - modalW) / 2);
+    const modalY = Math.round((overlayH - modalH) / 2);
+
+    this.draw9Slice('panel9-Slice', modalX, modalY, modalW, modalH);
+
+    // Title
+    this.ctx.textAlign = 'center';
+    this.ctx.font = this.getFont(9);
+    this.ctx.fillStyle = '#fef08a';
+    this.ctx.fillText('PRIVATE ROOM', modalX + modalW / 2, modalY + 28);
+
+    const fieldX = modalX + 24;
+    const fieldW = modalW - 48;
+    const passY = modalY + 50;
+
+    this.ctx.textAlign = 'left';
+    this.ctx.font = this.getFont(7);
+    this.ctx.fillStyle = '#94a3b8';
+    this.ctx.fillText('ENTER ROOM PASSWORD:', fieldX, passY);
+
+    const inputH = 30;
+    const passInputY = passY + 6;
+    this.draw9Slice('buttonPressed9-Slice', fieldX, passInputY, fieldW, inputH);
+
+    const passCursor = Math.floor(Date.now() / 400) % 2 === 0 ? '_' : '';
+    const displayPass = this.lobbyJoinPasswordInput ? '•'.repeat(this.lobbyJoinPasswordInput.length) : 'Type password...';
+
+    this.ctx.fillStyle = this.lobbyJoinPasswordInput ? '#f8fafc' : '#64748b';
+    this.ctx.fillText(`${displayPass}${passCursor}`, fieldX + 10, passInputY + 19);
+
+    // Bottom Action Buttons: [CANCEL] and [JOIN]
+    const bottomBtnY = modalY + modalH - 44;
+    const cancelW = 90;
+    const joinW = 110;
+    const cancelX = modalX + 24;
+    const joinX = modalX + modalW - joinW - 24;
+    const btnH = 30;
+
+    // CANCEL
+    const isCancelHover = this.mouseX >= cancelX && this.mouseX <= cancelX + cancelW && this.mouseY >= bottomBtnY && this.mouseY <= bottomBtnY + btnH;
+    this.draw9Slice(isCancelHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', cancelX, bottomBtnY, cancelW, btnH);
+    this.ctx.textAlign = 'center';
+    this.ctx.font = this.getFont(7);
+    this.ctx.fillStyle = isCancelHover ? '#fef08a' : '#cbd5e1';
+    this.ctx.fillText('CANCEL', cancelX + cancelW / 2, bottomBtnY + 19);
+
+    // JOIN
+    const isJoinHover = this.mouseX >= joinX && this.mouseX <= joinX + joinW && this.mouseY >= bottomBtnY && this.mouseY <= bottomBtnY + btnH;
+    this.draw9Slice(isJoinHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', joinX, bottomBtnY, joinW, btnH);
+    this.ctx.fillStyle = isJoinHover ? '#fef08a' : '#4ade80';
+    this.ctx.fillText('JOIN', joinX + joinW / 2, bottomBtnY + 19);
+    this.ctx.textAlign = 'left';
+  }
+
+  // -------------------------------------------------------------
+  // LOBBY CLICK HANDLER
+  // -------------------------------------------------------------
+  public handleLobbyClick(mx: number, my: number): void {
+    // If Create Room Modal is open, intercept clicks
+    if (this.lobbyCreateModalOpen) {
+      const overlayW = this.canvas.width;
+      const overlayH = this.canvas.height;
+      const modalW = 380;
+      const modalH = 320;
+      const modalX = Math.round((overlayW - modalW) / 2);
+      const modalY = Math.round((overlayH - modalH) / 2);
+
+      // Field 1: Room Name Input
+      const fieldX = modalX + 24;
+      const fieldW = modalW - 48;
+      const nameY = modalY + 54;
+      const inputH = 30;
+      const nameInputY = nameY + 6;
+      if (mx >= fieldX && mx <= fieldX + fieldW && my >= nameInputY && my <= nameInputY + inputH) {
+        audio.play('ui_click', 0.5);
+        this.lobbyCreateFocusedField = 'name';
+        return;
+      }
+
+      // Field 2: Room Password Input
+      const passY = nameInputY + inputH + 12;
+      const passInputY = passY + 6;
+      if (mx >= fieldX && mx <= fieldX + fieldW && my >= passInputY && my <= passInputY + inputH) {
+        audio.play('ui_click', 0.5);
+        this.lobbyCreateFocusedField = 'password';
+        return;
+      }
+
+      // Field 3: Starting Act Selector (Filtered by character's cleared progression)
+      const actY = passInputY + inputH + 12;
+      const actBtnsY = actY + 6;
+      const actBtnH = 28;
+
+      const isAct2Unlocked = this.worldMap.clearedWaypoints.has('act1_stage8') || this.worldMap.clearedWaypoints.has('act2_stage1');
+      const isAct3Unlocked = isAct2Unlocked && (this.worldMap.clearedWaypoints.has('act2_stage8') || this.worldMap.clearedWaypoints.has('act3_stage1'));
+      const maxUnlockedAct = isAct3Unlocked ? 3 : (isAct2Unlocked ? 2 : 1);
+
+      const actBtnW = Math.round((fieldW - (maxUnlockedAct - 1) * 8) / maxUnlockedAct);
+
+      for (let act = 1; act <= maxUnlockedAct; act++) {
+        const btnX = fieldX + (act - 1) * (actBtnW + 8);
+        if (mx >= btnX && mx <= btnX + actBtnW && my >= actBtnsY && my <= actBtnsY + actBtnH) {
+          audio.play('ui_click', 0.6);
+          this.lobbyCreateAct = act;
+          return;
+        }
+      }
+
+      // Bottom Action Buttons: [CANCEL] and [CONFIRM]
+      const bottomBtnY = modalY + modalH - 44;
+      const cancelW = 100;
+      const confirmW = 130;
+      const cancelX = modalX + 24;
+      const confirmX = modalX + modalW - confirmW - 24;
+      const btnH = 32;
+
+      // Cancel Button
+      if (mx >= cancelX && mx <= cancelX + cancelW && my >= bottomBtnY && my <= bottomBtnY + btnH) {
+        audio.play('ui_click', 0.6);
+        this.lobbyCreateModalOpen = false;
+        return;
+      }
+
+      // Confirm Button
+      if (mx >= confirmX && mx <= confirmX + confirmW && my >= bottomBtnY && my <= bottomBtnY + btnH) {
+        audio.play('ui_click', 0.6);
+        this.confirmCreateRoom();
+        return;
+      }
+
+      // Click outside modal closes it
+      if (mx < modalX || mx > modalX + modalW || my < modalY || my > modalY + modalH) {
+        this.lobbyCreateModalOpen = false;
+        return;
+      }
+      return;
+    }
+
+    // If Join Room Password Modal is open, intercept clicks
+    if (this.lobbyJoinPasswordModalOpen) {
+      const overlayW = this.canvas.width;
+      const overlayH = this.canvas.height;
+      const modalW = 340;
+      const modalH = 190;
+      const modalX = Math.round((overlayW - modalW) / 2);
+      const modalY = Math.round((overlayH - modalH) / 2);
+
+      const bottomBtnY = modalY + modalH - 44;
+      const cancelW = 90;
+      const joinW = 110;
+      const cancelX = modalX + 24;
+      const joinX = modalX + modalW - joinW - 24;
+      const btnH = 30;
+
+      // Cancel
+      if (mx >= cancelX && mx <= cancelX + cancelW && my >= bottomBtnY && my <= bottomBtnY + btnH) {
+        audio.play('ui_click', 0.6);
+        this.lobbyJoinPasswordModalOpen = false;
+        this.lobbyTargetJoinRoom = null;
+        return;
+      }
+
+      // Join
+      if (mx >= joinX && mx <= joinX + joinW && my >= bottomBtnY && my <= bottomBtnY + btnH) {
+        audio.play('ui_click', 0.6);
+        this.confirmJoinRoomWithPassword();
+        return;
+      }
+
+      if (mx < modalX || mx > modalX + modalW || my < modalY || my > modalY + modalH) {
+        this.lobbyJoinPasswordModalOpen = false;
+        this.lobbyTargetJoinRoom = null;
+        return;
+      }
+      return;
+    }
+
+    const startY = 30;
+    const modalX = 40;
+    const modalW = this.canvas.width - 80;
+    const modalH = this.canvas.height - 60;
+
+    // 1. Back Button
+    const backBtnW = 120;
+    const backBtnH = 34;
+    const backBtnX = modalX + modalW - backBtnW - 32;
+    const backBtnY = startY + 28;
+    if (mx >= backBtnX && mx <= backBtnX + backBtnW && my >= backBtnY && my <= backBtnY + backBtnH) {
+      audio.play('ui_click', 0.6);
+      LobbyNetworkManager.getInstance().leaveLobby();
+      this.startLoadingTransition({
+        duration: 1.0,
+        targetView: 'character_select'
+      });
+      return;
+    }
+
+    const contentY = startY + 98;
+    const contentH = modalH - 120;
+    const colGap = 24;
+    const leftColW = Math.floor((modalW - 64 - colGap) * 0.58);
+    const rightColW = (modalW - 64 - colGap) - leftColW;
+    const leftColX = modalX + 32;
+    const rightColX = leftColX + leftColW + colGap;
+
+    // 2. Chat Send Button
+    const chatBoxY = contentY + 28;
+    const chatInputH = 42;
+    const chatLogH = contentH - 28 - chatInputH - 12;
+    const chatInputY = chatBoxY + chatLogH + 10;
+    const sendBtnW = 100;
+    const chatInputW = leftColW - sendBtnW - 10;
+    const sendBtnX = leftColX + chatInputW + 10;
+
+    if (mx >= sendBtnX && mx <= sendBtnX + sendBtnW && my >= chatInputY && my <= chatInputY + chatInputH) {
+      this.sendLobbyChatMessage();
+      return;
+    }
+
+    // 3. Rooms List Selection
+    const roomsListY = contentY + 28;
+    const roomCardH = 50;
+    let rY = roomsListY + 10;
+    for (const room of this.lobbyRooms) {
+      if (mx >= rightColX + 8 && mx <= rightColX + rightColW - 8 && my >= rY && my <= rY + roomCardH) {
+        audio.play('ui_click', 0.6);
+        this.lobbySelectedRoomId = room.id;
+        return;
+      }
+      rY += roomCardH + 6;
+    }
+
+    // 4. Bottom Action Buttons: [REFRESH], [CREATE ROOM], [JOIN ROOM]
+    const roomsActionH = 32;
+    const roomsListH = contentH - 28 - roomsActionH - 12;
+    const actionBtnY = roomsListY + roomsListH + 10;
+    const refreshBtnW = 90;
+    const createBtnW = 120;
+    const joinBtnW = 110;
+    const btnGap = 8;
+    const totalButtonsW = refreshBtnW + createBtnW + joinBtnW + btnGap * 2;
+    const refreshBtnX = rightColX + rightColW - totalButtonsW;
+    const createRoomBtnX = refreshBtnX + refreshBtnW + btnGap;
+    const joinRoomBtnX = createRoomBtnX + createBtnW + btnGap;
+
+    // REFRESH
+    if (mx >= refreshBtnX && mx <= refreshBtnX + refreshBtnW && my >= actionBtnY && my <= actionBtnY + roomsActionH) {
+      audio.play('ui_click', 0.6);
+      this.lobbyStatusMessage = 'Refreshing rooms...';
+      this.lobbyStatusColor = '#67e8f9';
+      setTimeout(() => {
+        this.lobbyStatusMessage = 'Rooms refreshed.';
+        this.lobbyStatusColor = '#4ade80';
+      }, 400);
+      return;
+    }
+
+    // CREATE ROOM (Opens configuration modal)
+    if (mx >= createRoomBtnX && mx <= createRoomBtnX + createBtnW && my >= actionBtnY && my <= actionBtnY + roomsActionH) {
+      audio.play('ui_click', 0.6);
+      const activeChar = this.accountSaveData?.characters.find(c => c.id === this.activeCharacterId);
+      const hostName = activeChar?.name || 'Hero';
+      this.lobbyCreateRoomName = `${hostName}'s Party`;
+      this.lobbyCreatePassword = '';
+      this.lobbyCreateAct = 1;
+      this.lobbyCreateFocusedField = 'name';
+      this.lobbyCreateModalOpen = true;
+      return;
+    }
+
+    // JOIN ROOM
+    if (this.lobbySelectedRoomId && mx >= joinRoomBtnX && mx <= joinRoomBtnX + joinBtnW && my >= actionBtnY && my <= actionBtnY + roomsActionH) {
+      const room = this.lobbyRooms.find(r => r.id === this.lobbySelectedRoomId);
+      if (room) {
+        if (room.players >= room.maxPlayers) {
+          audio.play('ui_reject', 0.8);
+          this.lobbyStatusMessage = 'Room is full (4/4)!';
+          this.lobbyStatusColor = '#ef4444';
+          return;
+        }
+
+        // If room is password protected, prompt password modal
+        if (room.hasPassword) {
+          audio.play('ui_click', 0.6);
+          this.lobbyTargetJoinRoom = room;
+          this.lobbyJoinPasswordInput = '';
+          this.lobbyJoinPasswordModalOpen = true;
+          return;
+        }
+
+        // Public room: enter immediately
+        this.executeJoinRoom(room);
+      }
+    }
+  }
+
+  // -------------------------------------------------------------
+  // SEND LOBBY CHAT MESSAGE
+  // -------------------------------------------------------------
+  public sendLobbyChatMessage(): void {
+    const text = this.lobbyChatInput.trim();
+    if (!text) return;
+
+    const activeChar = this.accountSaveData?.characters.find(c => c.id === this.activeCharacterId);
+    const sender = activeChar?.name || this.authenticatedUser?.email?.split('@')[0] || 'Player';
+
+    const now = new Date();
+    const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+    const newMsg: LobbyChatMessage = {
+      sender,
+      text,
+      time,
+      color: '#cbd5e1'
+    };
+
+    // Add locally immediately
+    this.lobbyChatMessages.push(newMsg);
+    if (this.lobbyChatMessages.length > 60) {
+      this.lobbyChatMessages.shift();
+    }
+
+    // Broadcast in real-time to other players in the Lobby
+    LobbyNetworkManager.getInstance().sendChatMessage(newMsg);
+
+    this.lobbyChatInput = '';
+    audio.play('ui_click', 0.4);
+  }
+
+  // -------------------------------------------------------------
+  // CONFIRM CREATE ROOM (From Modal)
+  // -------------------------------------------------------------
+  public async confirmCreateRoom(): Promise<void> {
+    const activeChar = this.accountSaveData?.characters.find(c => c.id === this.activeCharacterId);
+    const hostName = activeChar?.name || 'Hero';
+    const userId = this.authenticatedUser?.id || CloudSaveManager.getOrCreateUserId();
+    const finalRoomName = this.lobbyCreateRoomName.trim() || `${hostName}'s Party`;
+    const finalPassword = this.lobbyCreatePassword.trim();
+
+    const newRoom: LobbyRoom = {
+      id: `room_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      name: finalRoomName,
+      host: hostName,
+      hostId: userId,
+      act: this.lobbyCreateAct,
+      players: 1,
+      maxPlayers: this.lobbyCreateMaxPlayers,
+      hasPassword: finalPassword.length > 0,
+      password: finalPassword || undefined,
+      updatedAt: Date.now()
+    };
+
+    // Track room via Presence so it exists as long as Host is in lobby
+    await LobbyNetworkManager.getInstance().createOrUpdateRoom(newRoom);
+
+    // Initialize Host WebRTC P2P session
+    MultiplayerP2PManager.getInstance().initSession(newRoom.id, userId, true);
+
+    // Keep locally in list immediately
+    if (!this.lobbyRooms.some(r => r.id === newRoom.id)) {
+      this.lobbyRooms.push(newRoom);
+    }
+    this.lobbySelectedRoomId = newRoom.id;
+    this.lobbyCreateModalOpen = false;
+    audio.play('ui_click', 0.8);
+
+    // Host enters the realm directly upon creating the room
+    const startZone = newRoom.act === 2 ? 'act2_stage1' : (newRoom.act === 3 ? 'act3_stage1' : 'act1_stage1');
+    this.startLoadingTransition({
+      duration: 1.5,
+      targetView: 'game',
+      pendingZoneId: startZone
+    });
+  }
+
+  // -------------------------------------------------------------
+  // EXECUTE JOIN ROOM
+  // -------------------------------------------------------------
+  public executeJoinRoom(room: LobbyRoom): void {
+    audio.play('ui_click', 0.6);
+    room.players++;
+    this.lobbyStatusMessage = `Connecting to ${room.name}...`;
+    this.lobbyStatusColor = '#4ade80';
+
+    // Connect WebRTC P2P DataChannel as client
+    const userId = this.authenticatedUser?.id || CloudSaveManager.getOrCreateUserId();
+    MultiplayerP2PManager.getInstance().initSession(room.id, userId, false);
+
+    // Transition from Lobby to the game realm
+    const startZone = room.act === 2 ? 'act2_stage1' : (room.act === 3 ? 'act3_stage1' : 'act1_stage1');
+    this.startLoadingTransition({
+      duration: 1.5,
+      targetView: 'game',
+      pendingZoneId: startZone
+    });
+  }
+
+  // -------------------------------------------------------------
+  // CONFIRM JOIN ROOM WITH PASSWORD
+  // -------------------------------------------------------------
+  public confirmJoinRoomWithPassword(): void {
+    if (!this.lobbyTargetJoinRoom) return;
+
+    if (this.lobbyTargetJoinRoom.password && this.lobbyJoinPasswordInput !== this.lobbyTargetJoinRoom.password) {
+      audio.play('ui_reject', 0.8);
+      this.lobbyStatusMessage = 'Incorrect room password!';
+      this.lobbyStatusColor = '#ef4444';
+      return;
+    }
+
+    const room = this.lobbyTargetJoinRoom;
+    this.lobbyJoinPasswordModalOpen = false;
+    this.lobbyTargetJoinRoom = null;
+    this.lobbyJoinPasswordInput = '';
+    this.executeJoinRoom(room);
   }
 }
 

@@ -1037,31 +1037,68 @@
       - Versão avançada para `v0.1.007 ALPHA`.
 
 62. **Aba GENERAL in-game e Retorno à Seleção de Personagens (`v0.1.008 ALPHA`):**
-    - **Nova Aba GENERAL nas Configurações:**
-      - Adicionada a aba `GENERAL` como última aba da tela de Configurações (`GRAPHICS`, `AUDIO`, `DEVTOOLS` [se admin], `GENERAL`).
-      - Visibilidade condicional estrita: a aba só é renderizada e manipulada quando as configurações são acessadas dentro do jogo (`in-game`), permanecendo oculta nas configurações acessadas pela tela inicial (`Title Screen`).
-    - **Botão de Retorno à Seleção de Personagens (`RETURN TO CHARACTER SELECTION`):**
-      - Localizado dentro da aba `GENERAL`, possui estilo 9-slice interativo com efeito hover e título explicativo (`CHARACTER & SESSION MANAGEMENT`).
-      - Ao ser clicado, invoca o método de persistência assíncrona `saveActiveCharacterData()`:
-        - Sincroniza o estado atual do personagem (nível, XP atual e necessária, ouro, sangue, ascendências, zona atual, materiais de forja, habilidades equipadas, nós alocados na árvore de passivas, pontos passivos disponíveis, equipamentos equipados, itens do inventário e waypoints desbloqueados).
-        - Atualiza a conta ativa e envia os dados consolidados para o Supabase e LocalStorage (`CloudSaveManager.saveAccount()`).
-        - Limpa o identificador de personagem ativo (`activeCharacterId = null`) e redireciona de imediato para a tela de Seleção de Personagens (`activeView = 'character_select'`).
-    - Versão do projeto avançada para `v0.1.008 ALPHA`.
+64. **Hotbar Modular e Padronizacao UI (`v0.1.025 ALPHA`):**
+    - Substituicao da hotbar inferior por 3 modulos pixel art dedicados em `public/textures/ui/`: `hotbar_potions.png` (pocoes Q e E), `hotbar_skills.png` (skills 1 a 4) e `hotbar_passives.png` (passivas 5 a 8).
+    - Integracao de `action_slot.png` (42x44px) nos slots do Utility Hub (`P`, `K`, `B`, `I`).
+    - Isolamento de cliques de mouse para impedir vazamento atraves do modal de Spellbook para a hotbar inferior.
+    - Ocultacao das abas de classe do Spellbook ate o desbloqueio do 3º Fragmento Divino.
 
-63. **Transições Universais com Tela de Loading (`v0.1.009 ALPHA`):**
-    - **Método Flexível `startLoadingTransition`:**
-      - Criado o despachante central de transições com suporte a parâmetros: `{ duration, pendingZoneId, targetView, onMiddle }`.
-      - Executa o ciclo visual completo: `fade_in` -> `loading` (com barra de progresso, ícone de livro em rotação de frames e textos de lore rotativos) -> `fade_out` com cortina preta suave.
-    - **Renderização e Cobertura Global:**
-      - A tela de carregamento agora é desenhada no topo absoluto de todas as interfaces (`title`, `character_select`, `character_create`, `settings`, `tree`, `map`, `spellbook` e arena de combate `game`).
-      - Bloqueio estrito de cliques de mouse (`mousedown`) e comandos de teclado (`keydown`) durante o carregamento (`isLoadingScreen`) para prevenir ações prematuras ou duplas.
-    - **Transições Cobertas:**
-      - **Autenticação:** Login e Cadastro bem-sucedidos na tela de título entram na Seleção de Personagens via loading suave.
-      - **Entrada no Mundo:** Clicar em `ENTER` ou concluir a criação de um novo herói aciona a tela de carregamento para a zona do mundo.
-      - **Sessão Ativa:** Restauração de sessão autenticada ao abrir o navegador transiciona com loading.
-      - **Logout:** Sair da conta na Seleção de Personagens retorna com tela de loading para a Title Screen.
-      - **Retorno à Seleção de Personagens:** Botão na aba `GENERAL` das configurações salva a sessão e transiciona via loading para a Seleção de Personagens.
-    - Versão do projeto avançada para `v0.1.009 ALPHA`.
+65. **Rebalanceamento do Taint Forge (`v0.1.026 ALPHA`):**
+    - Localizado no ferreiro Blacksmith (`GameEngine.ts` linhas 7150 a 7350 e `ItemGenerator.ts` linhas 320 a 380).
+    - Substituicao de todas as mencoes a Chaos Damage por **Cosmic Damage**.
+    - 4 Desfechos Rebalanceados:
+      - 10.0% Eldritch Awakening: Masterwork +10, +35% All Stats, Cosmic Burst on Hit e travamento permanente contra refino (`isTainted = true`, `isRefineLocked = true`).
+      - 25.0% Twisted Mutation: Masterwork +10, +15% Cosmic Damage, travamento permanente contra refino (`isTainted = true`, `isRefineLocked = true`).
+      - 30.0% Corrupted Stasis: Reseta refino para +0. Item permanece forjavel e nao perde afixos nem fica travado.
+      - 35.0% Cosmic Surge: Reseta refino para +0 e rerrola 1 afixo aleatorio (prefixo ou sufixo). Item nao e destruido.
+    - Trava de seguranca ativa impedindo insercao de itens ja corrompidos ou travados no slot de alvo ou no refino.
+
+66. **Tela de Online Lobby & Multiplayer Rooms (`src/GameEngine.ts` - v0.1.027 ALPHA):**
+    - **Ponto de Acesso e Fluxo de Entrada:**
+      - Tela de selecao de personagens (`character_select`) possui botoes inferiores limpos: `LOGOUT` e `SETTINGS`.
+      - Clicar em **`ENTER`** no card de qualquer heroi ativo (ou concluir a criacao de um novo heroi) carrega os dados e inventario na memoria via `enterLobbyWithCharacter()` e navega diretamente para o **`lobby`** (`activeView === 'lobby'`).
+    - **Layout e Renderizacao (`drawLobbyScreen` - linhas 9770 a 10000):**
+      - **Cabecalho:** Titulo dourado `LOBBY` e botao `[BACK]` no canto superior direito para retornar a selecao de herois (comutavel com `Escape`).
+      - **Lado Esquerdo (58%): GLOBAL CHAT**
+        - Titulo dourado `#fef08a`.
+        - Caixa de mensagens sem timestamps, exibindo remetente colorido e mensagem com quebra de linha.
+        - Campo de digitacao com cursor pulsante e botao `[SEND]` (envio via `Enter` ou clique).
+      - **Lado Direito (42%): ROOMS**
+        - Titulo centralizado `ROOMS` em dourado `#fef08a` acima do modal de salas.
+        - Lista de salas com selecao de card, nome, host, Ato e contador `[X/4]`. Sem salas mock por padrao (lista vazia aguardando criacao ou busca real).
+        - Barra de acoes inferior com botoes compactos (altura 32px) alinhados a direita: `[REFRESH]` (90px), `[CREATE ROOM]` (120px) e `[JOIN ROOM]` (110px).
+    - **Modal de Criacao de Sala (`drawCreateRoomModal` - linhas 10200 a 10300):**
+      - Ao clicar em `[CREATE ROOM]`, abre overlay modal escuro (`380x320px`) centralizado.
+      - **Campo 1: Room Name:** Input de texto editável com cursor piscante (padrão: `[HeroName]'s Party`).
+      - **Campo 2: Password (Optional):** Input com máscara oculta (`•••`). Se deixado em branco, a sala é pública e livre; se preenchido, torna a sala privada.
+      - **Campo 3: Starting Act:** Seletores horizontais interativos filtrados estritamente pela progressao do personagem (`worldMap.clearedWaypoints`).
+      - **Navegacao e Acoes:** Alternância de foco entre os campos via clique ou tecla `Tab`. Botoes `[CANCEL]` e `[CONFIRM]` (também acionável por `Enter` ou cancelável por `Escape`).
+    - **Modal de Validação de Senha (`drawJoinPasswordModal` - linhas 10300 a 10385):**
+      - Ao tentar entrar em uma sala com badge `• [LOCKED]`, um popup modal solicita a senha da sala antes de permitir o acesso.
+      - Validação de senha local e imediata com rejeição sonora caso incorreta.
+    - **Supabase Realtime Network (`src/LobbyNetworkManager.ts`):**
+      - **Presence Sync (Salas Vivas):** Utiliza o canal `online_lobby` com Realtime Presence do Supabase (`channel.track({ userId, room })`). A sala criada pelo Host só existe e fica visível na lista enquanto o navegador do Host estiver conectado ao Lobby ou jogando na partida. Ao fechar a aba, clicar em `[BACK]`, pressionar `Escape` ou retornar à seleção de personagens pelo botão `RETURN TO CHARACTER SELECT` na aba General das configurações (`GameEngine.ts` linha 8130), o status da Presence e a sessão P2P são completamente encerrados (`leaveLobby()` e `cleanup()`), destruindo a sala e limpando a lista para todos os jogadores.
+      - **Broadcast Sync (Chat Global Real-Time):** Utiliza `broadcast` no canal `online_lobby` com evento `chat`. Toda mensagem enviada no chat do Lobby é transmitida para todos os jogadores online simultaneamente sem delay.
+    - **Entrada no Jogo:**
+      - **Host:** Ao clicar em `[CONFIRM]` no modal de criação, o Host entra diretamente na partida no Ato selecionado com tela de transição de loading (`pendingZoneId = startZone`), sem precisar selecionar a própria sala.
+      - **Client:** Clicar em `[JOIN ROOM]` conecta a sala selecionada e dispara a transição com tela de loading para a zona do mundo correspondente ao Ato da sala (`pendingZoneId = startZone`).
+    - **Manipulacao de Entradas:**
+      - Cliques de mouse gerenciados por `handleLobbyClick` (linhas 10125 a 10320) com intercepcao prioritaria quando o modal de criacao estiver aberto.
+      - Digitacao de texto e atalhos gerenciados no evento `keydown` (linhas 1845 a 1910).
+      - Envio de mensagens de chat processado por `sendLobbyChatMessage()` (linhas 10325 a 10350).
+      - Criacao e confirmacao de salas processadas por `confirmCreateRoom()` (linhas 10350 a 10375).
+
+67. **Multiplayer P2P Cooperativo WebRTC (`src/MultiplayerP2PManager.ts` & `GameEngine.ts` - v0.1.028 ALPHA):**
+    - **Sinalização WebRTC via Supabase (Handshake):**
+      - Criação e adesão à sala acionam `MultiplayerP2PManager.getInstance().initSession(roomId, userId, isHost)`.
+      - O Host e os Clients trocam ofertas SDP (`offer`), respostas (`answer`) e candidatos ICE (`candidate`) pelo canal privado `p2p_room_[roomId]` no Supabase.
+    - **Canal de Dados P2P Direto (WebRTC DataChannel):**
+      - Conexão ponto a ponto direta entre os navegadores via RTCDataChannel não confiável (`ordered: false, maxRetransmits: 0`), minimizando latência e jitter.
+      - STUN gratuito do Google (`stun:stun.l.google.com:19302`) configurado para travessia de NAT.
+    - **Sincronização em Tempo Real no Mapa (In-Game):**
+      - **Tick de Rede:** 20 atualizações por segundo (`networkSyncTimer >= 0.05s`) no loop principal de `update()` enviando pacote `player_sync` com posição (`x`, `y`), classe, vida, estado de animação e orientação do herói.
+      - **Autoridade de Monstros do Host:** Se o jogador for o Host, envia pacote `monster_sync` sincronizando monstros vivos para os clientes conectados.
+      - **Renderização e Y-Sorting:** Heróis remotos (`item.type === 'peer'`) são ordenados dinamicamente no `ySortList` com profundidade correta, sprite da classe, nome em ciano `#67e8f9` e barra de vida superior.
 
 
 

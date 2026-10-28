@@ -6,6 +6,22 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
 
 ## 1. Backlog de Tarefas Planejadas
 
+### [TASK-13] Tela de Lobby Online & Sistema de Salas Co-op (v0.1.027 ALPHA)
+- [x] **Fluxo Natural de Entrada via Herói:**
+  - O botão inferior solto `ONLINE LOBBY` foi removido, restaurando o layout limpo de 2 botões na barra inferior (`LOGOUT` e `SETTINGS`).
+  - Clicar no botão **`ENTER`** de qualquer card de personagem criado (ou finalizar a criação de um novo herói) carrega os dados e inventário do personagem selecionado e transporta o jogador diretamente para o **Online Lobby**.
+- [x] **Layout Dividido Invertido:**
+  - **Lado Esquerdo:** **GLOBAL CHAT** em tempo real com moldura 9-slice escura, histórico de mensagens com hora, remetente colorido por classe, campo de digitação interativo e botão `SEND` (ou tecla `Enter`).
+  - **Lado Direito:** **SALAS ABERTAS**
+    - Cabeçalho dourado `SALAS`.
+    - Botão `[ATUALIZAR]` posicionado diretamente abaixo do título `SALAS`.
+    - Lista de salas interativas com seleção de card, nome da sala, host, Ato atual e distintivo numérico de jogadores `[X/4]`.
+    - Botões inferiores de ação: `[CRIAR SALA]` e `[ENTRAR NA SALA]` (que leva o grupo diretamente para a zona do Ato correspondente).
+  - Botão `[BACK]` no canto superior direito para retornar à Seleção de Personagens com segurança (ou via tecla `Escape`).
+- [ ] **Sincronização Multiplayer Realtime:** Integração do canal Supabase Broadcast/Presence para chat global e WebRTC DataChannels para sincronização de jogo em salas de até 4 jogadores.
+
+---
+
 ### [TASK-01] Janela de Configurações (`SettingsModal` / Dedicated Screen)
 - [x] Implementar a tela dedicada de Configurações conectada ao botão `CFG` na barra superior e comutável com `Escape`.
 - [x] Ocultar cenário de combate, monstros e HUD inferior durante a exibição de configurações, mantendo unicamente a barra superior e uma única janela unificada esticada até as bordas (`width: canvas.width - 48px`, `height: canvas.height - 94px`).
