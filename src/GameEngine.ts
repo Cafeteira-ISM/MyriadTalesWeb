@@ -834,14 +834,9 @@ export class GameEngine {
     const p2p = MultiplayerP2PManager.getInstance();
     p2p.onPacketReceived = (packet, _fromPeerId) => {
       if (packet.type === 'monster_sync' && !p2p.isHost) {
-        // Only apply monster state if client is in the same zone/instance as the host
+        // Only apply monster state if this sync packet belongs to the client's current zone
         if (packet.zoneId === this.currentZone.id) {
           this.applyRemoteMonstersSync(packet.monsters);
-        } else {
-          // Client is in a different zone/town - clear any stale monsters
-          for (let i = this.monsterPool.count - 1; i >= 0; i--) {
-            this.monsterPool.release(i);
-          }
         }
       } else if (packet.type === 'monster_damage' && p2p.isHost) {
         // Host applies damage requested by peer ONLY if peer is in the same zone
@@ -1176,11 +1171,20 @@ export class GameEngine {
     this.activeTownNPCs = [];
 
     // Only spawn monsters if NOT in a safe town; otherwise spawn designated town NPCs
-    // In multiplayer rooms, only the Host spawns monsters (clients receive via sync)
+    // In multiplayer rooms, the Host spawns monsters, OR if the Host is in a different zone,
+    // the first player to enter this dungeon instance spawns and simulates the instance
     const p2p = MultiplayerP2PManager.getInstance();
     if (!this.currentZone.isTown) {
       if (!p2p.roomId || p2p.isHost) {
         this.spawnMonsters();
+      } else {
+        // Client enters: check if host is currently in this same zone
+        const hostPeer = p2p.remotePlayers.get(p2p.hostPeerId);
+        const hostIsInSameZone = hostPeer && hostPeer.zoneId === this.currentZone.id;
+        if (!hostIsInSameZone) {
+          // Host is in another zone/town! This client generates and runs this zone instance
+          this.spawnMonsters();
+        }
       }
     } else {
       this.setupTownNPCs();
@@ -2123,8 +2127,9 @@ export class GameEngine {
         this.contextMenu = null;
       }
 
-      // Check Top Header Navigation Tabs and Settings Button
-      if (this.mouseY >= 14 && this.mouseY <= 56) {
+      // Check Top Header Navigation Tabs and Settings Button (Only active when in-game)
+      const headerClickViews = ['game', 'inventory', 'tree', 'ascendancy', 'map', 'settings', 'spellbook'];
+      if (headerClickViews.includes(this.activeView) && this.mouseY >= 14 && this.mouseY <= 56) {
         // Settings Button (at far right of top bar: canvas.width - 38 - 28, only clickable outside settings/tree/ascendancy/spellbook)
         const hideCfgViews = ['settings', 'tree', 'ascendancy', 'spellbook'];
         if (!hideCfgViews.includes(this.activeView)) {
@@ -4164,9 +4169,12 @@ export class GameEngine {
       }
     }
 
-    // Only Host (or solo player) runs authoritative monster AI and state updates
+    // Authoritative monster AI simulation:
+    // Host simulates the monsters, OR if Host is in another zone, client simulates its own zone instance
     const p2p = MultiplayerP2PManager.getInstance();
-    const canSimulateMonsters = !p2p.roomId || p2p.isHost;
+    const hostPeer = p2p.remotePlayers.get(p2p.hostPeerId);
+    const hostIsInSameZone = hostPeer && hostPeer.zoneId === this.currentZone.id;
+    const canSimulateMonsters = !p2p.roomId || p2p.isHost || !hostIsInSameZone;
 
     if (canSimulateMonsters) {
       for (let i = this.monsterPool.count - 1; i >= 0; i--) {
@@ -9482,26 +9490,19 @@ export class GameEngine {
       this.ctx.fillText(this.charSelectStatusMessage, midX, startY + cardH + 34);
     }
 
-    // 5. Bottom Navigation Buttons: LOGOUT / BACK TO TITLE & SETTINGS
-    const navBtnW = 160;
+    // 5. Bottom Navigation Buttons: LOGOUT
+    const navBtnW = 180;
     const navBtnH = 38;
     const navY = startY + cardH + 54;
 
-    // Logout Button
-    const logoutBtnX = midX - navBtnW - 12;
+    // Logout Button (Centered)
+    const logoutBtnX = midX - Math.floor(navBtnW / 2);
     const isLogoutHover = this.mouseX >= logoutBtnX && this.mouseX <= logoutBtnX + navBtnW && this.mouseY >= navY && this.mouseY <= navY + navBtnH;
     this.draw9Slice(isLogoutHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', logoutBtnX, navY, navBtnW, navBtnH);
     this.ctx.textAlign = 'center';
     this.ctx.font = this.getFont(8);
     this.ctx.fillStyle = isLogoutHover ? '#f87171' : '#cbd5e1';
     this.ctx.fillText('LOGOUT', logoutBtnX + navBtnW / 2, navY + 24);
-
-    // Settings Button
-    const setBtnX = midX + 12;
-    const isSetHover = this.mouseX >= setBtnX && this.mouseX <= setBtnX + navBtnW && this.mouseY >= navY && this.mouseY <= navY + navBtnH;
-    this.draw9Slice(isSetHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', setBtnX, navY, navBtnW, navBtnH);
-    this.ctx.fillStyle = isSetHover ? '#fef08a' : '#cbd5e1';
-    this.ctx.fillText('SETTINGS', setBtnX + navBtnW / 2, navY + 24);
     this.ctx.textAlign = 'left';
   }
 
@@ -9779,13 +9780,12 @@ export class GameEngine {
       }
     }
 
-    // Bottom Navigation Buttons
-    const navBtnW = 160;
+    // Bottom Navigation Button: LOGOUT (Centered)
+    const navBtnW = 180;
     const navBtnH = 38;
     const navY = startY + cardH + 54;
+    const logoutBtnX = midX - Math.floor(navBtnW / 2);
 
-    // Logout Button
-    const logoutBtnX = midX - navBtnW - 12;
     if (mx >= logoutBtnX && mx <= logoutBtnX + navBtnW && my >= navY && my <= navY + navBtnH) {
       audio.play('ui_click', 0.6);
       if (this.activeCharacterId) {
@@ -9800,15 +9800,6 @@ export class GameEngine {
         duration: 1.5,
         targetView: 'title'
       });
-      return;
-    }
-
-    // Settings Button
-    const setBtnX = midX + 12;
-    if (mx >= setBtnX && mx <= setBtnX + navBtnW && my >= navY && my <= navY + navBtnH) {
-      audio.play('ui_click', 0.6);
-      this.settingsReturnView = 'character_select';
-      this.activeView = 'settings';
       return;
     }
   }

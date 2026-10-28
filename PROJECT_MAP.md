@@ -1088,7 +1088,7 @@
       - Envio de mensagens de chat processado por `sendLobbyChatMessage()` (linhas 10325 a 10350).
       - Criacao e confirmacao de salas processadas por `confirmCreateRoom()` (linhas 10350 a 10375).
 
-67. **Multiplayer P2P Cooperativo WebRTC (`src/MultiplayerP2PManager.ts` & `GameEngine.ts` - v0.1.031 ALPHA):**
+67. **Multiplayer P2P Cooperativo WebRTC (`src/MultiplayerP2PManager.ts` & `GameEngine.ts` - v0.1.032 ALPHA):**
     - **Sinalização WebRTC via Supabase (Handshake):**
       - Criação e adesão à sala acionam `MultiplayerP2PManager.getInstance().initSession(roomId, userId, isHost, targetHostId)`.
       - O Host e os Clients trocam ofertas SDP (`offer`), respostas (`answer`) e candidatos ICE (`candidate`) pelo canal privado `p2p_room_[roomId]` no Supabase.
@@ -1099,18 +1099,15 @@
       - **Fallback Híbrido Supabase Broadcast:** Caso o canal WebRTC DataChannel esteja em fase de conexão ou seja bloqueado por NATs simétricos/firewalls corporativos restritivos, o método `broadcastPacket()` transmite os pacotes do jogo (`player_sync`, `monster_sync`, `monster_damage`) automaticamente pelo canal de broadcast do Supabase (`p2p_room_[roomId]`), garantindo 100% de visibilidade e sincronização imediata entre os jogadores em qualquer rede.
     - **Remoção de Pausas (Continuous Real-Time Loop):**
       - O motor de jogo não congela o mundo quando o jogador abre Árvore de Passivas (`P`), Mapa (`M`), Ascendências (`K`), Spellbook (`B`), Configurações (`Esc`) ou Inventário (`I`). O loop principal continua executando `update(dt)` continuamente para todas as `inGameViews`, mantendo regeneração, cooldowns, perseguição de monstros e sincronização multiplayer ativos.
-    - **Isolamento Estrito de Instâncias e Zonas:**
+    - **Instâncias Autônomas e Isolamento Estrito de Zonas:**
+      - **Instâncias Independentes:** Caso um jogador entre em uma masmorra/mapa e o Host esteja em outra área (ou na cidade), a instância é inicializada e gerida autonomamente por esse jogador. O mapa nunca fica vazio; os monstros são spawnados e simulados normalmente.
       - **Isolamento de Jogadores Remotos:** Cada pacote `player_sync` carrega o `zoneId` atual do jogador. O `ySortList` do renderizador filtra os heróis remotos, exibindo apenas aliados que estejam fisicamente na mesma zona/instância (`!peer.zoneId || peer.zoneId === this.currentZone.id`).
-      - **Isolamento de Monstros:** Clientes só recebem e renderizam `monster_sync` e transmitem `monster_damage` para a zona em que estão atualmente (`packet.zoneId === this.currentZone.id`). Caso o Host mude de zona (ou morra e retorne para a cidade), o cliente que permaneceu na masmorra limpa o pool de monstros stale e não é puxado involuntariamente para a cidade.
-    - **Sincronização Autoritária de Monstros (Host-Authoritative Monster Sync):**
-      - **Spawning Exclusivo do Host:** Ao entrar em uma zona, apenas o Host (ou jogadores solo) executa `spawnMonsters()`. Os Clients conectados limpam seus monstros locais e recebem os monstros do Host via pacotes de rede.
-      - **Simulação da IA do Host:** Apenas o Host calcula perseguição, ataques, cooldowns de affixes e dano infligido pelos monstros (`canSimulateMonsters = !p2p.roomId || p2p.isHost`).
-      - **Streaming de Estado dos Monstros:** 20 vezes por segundo, o Host transmite `monster_sync` com a lista completa de monstros ativos contendo `idx`, `id`, `name`, `prefix`, `tier`, posição (`x`, `y`), `hp`, `maxHp`, `barrierHp`, `scale`, `state`, `facingLeft`, `affixes`, `isMiniBoss` e `isBoss`.
-      - **Recepção e Adaptação dos Clientes:** O método `applyRemoteMonstersSync()` no Client redimensiona o `monsterPool` dinamicamente para espelhar a contagem exata do Host e atualiza cada atributo em tempo real, mantendo zero alocações de memória.
-      - **Dano Causado por Clientes:** Quando um jogador conectado atinge um monstro, o Client envia um pacote `monster_damage` para o Host. O Host valida o dano e atualiza a vida do monstro com autoridade, refletindo no próximo tick de `monster_sync`.
-    - **Sincronização em Tempo Real de Jogadores:**
-      - Envio contínuo de `player_sync` com posição (`x`, `y`), classe, vida, estado de animação e orientação do herói.
-      - **Renderização e Y-Sorting:** Heróis remotos (`item.type === 'peer'`) são ordenados dinamicamente no `ySortList` com profundidade correta, sprite da classe, nome em ciano `#67e8f9` e barra de vida superior.
+      - **Isolamento de Monstros:** Clientes só recebem e renderizam `monster_sync` e transmitem `monster_damage` para a zona em que estão atualmente (`packet.zoneId === this.currentZone.id`). Caso o Host mude de zona (ou morra e retorne para a cidade), o cliente que permaneceu na masmorra continua em sua instância sem ser puxado involuntariamente para a cidade.
+    - **Eliminação de Botões Fantasmas e Isolamento de Cliques do Header:**
+      - **Remoção de Settings no Character Selection:** Removidos os botões de Settings da tela de seleção de personagens (tanto o botão inferior quanto a interceptação de cliques). O botão de LOGOUT foi centralizado na tela.
+      - **Isolamento de Cliques no Top Header:** Cliques na barra superior (abas e botão de engrenagem no canto superior direito) foram estritamente condicionados a visões ativas dentro do jogo (`inGameViews`), impedindo que cliques acidentais nos menus iniciais ou de seleção de personagens abram telas de configuração invisíveis.
+    - **Sincronização Autoritária de Monstros:**
+      - Quando jogadores compartilham a mesma zona, o Host coordena a IA e transmite `monster_sync` 20 vezes por segundo com vida, afixos e estados, enquanto danos causados por clientes são validados pelo Host via `monster_damage`.
     - **Correção de Vazamento de Teclas nos Menus (`GameEngine.ts` linhas 1978 a 2045):**
       - Trava estrita de escopo (`inGameViews.includes(this.activeView)`). Atalhos de habilidades, poções, painéis e retorno do Escape agora são ignorados completamente se o jogador estiver fora de uma partida.
 
