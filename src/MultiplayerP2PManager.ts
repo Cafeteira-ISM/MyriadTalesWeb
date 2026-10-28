@@ -30,6 +30,7 @@ export class MultiplayerP2PManager {
   public isHost: boolean = false;
   public roomId: string = '';
   public localPeerId: string = '';
+  public hostPeerId: string = '';
   public remotePlayers: Map<string, PeerPlayerState> = new Map();
 
   // Callbacks
@@ -50,19 +51,28 @@ export class MultiplayerP2PManager {
   }
 
   // Initialize room networking session
-  public initSession(roomId: string, localPeerId: string, isHost: boolean): void {
+  public initSession(roomId: string, localPeerId: string, isHost: boolean, targetHostId?: string): void {
     this.cleanup();
     this.roomId = roomId;
     this.localPeerId = localPeerId;
     this.isHost = isHost;
+    this.hostPeerId = isHost ? localPeerId : (targetHostId || '');
 
     if (!supabase) return;
 
     this.signalChannel = supabase.channel(`p2p_room_${roomId}`);
 
+    // Listen for WebRTC signaling messages
     this.signalChannel.on('broadcast', { event: 'signal' }, async (payload) => {
       const data = payload.payload;
-      if (!data || data.targetPeerId !== this.localPeerId) return;
+      if (!data) return;
+
+      // Host accepts signals intended for its localPeerId or generic 'host'
+      const isTarget = this.isHost
+        ? (data.targetPeerId === this.localPeerId || data.targetPeerId === 'host')
+        : (data.targetPeerId === this.localPeerId);
+
+      if (!isTarget) return;
 
       if (data.type === 'offer') {
         await this.handleReceiveOffer(data.senderPeerId, data.sdp);
@@ -70,6 +80,19 @@ export class MultiplayerP2PManager {
         await this.handleReceiveAnswer(data.senderPeerId, data.sdp);
       } else if (data.type === 'candidate') {
         await this.handleReceiveCandidate(data.senderPeerId, data.candidate);
+      }
+    });
+
+    // Listen for fallback game broadcast packets (ensures multiplayer sync even across strict NATs)
+    this.signalChannel.on('broadcast', { event: 'game_packet' }, (payload) => {
+      const { packet, senderPeerId } = payload.payload || {};
+      if (!packet || senderPeerId === this.localPeerId) return;
+
+      if (packet.type === 'player_sync') {
+        this.remotePlayers.set(packet.player.id, packet.player);
+      }
+      if (this.onPacketReceived) {
+        this.onPacketReceived(packet, senderPeerId);
       }
     });
 
@@ -83,9 +106,9 @@ export class MultiplayerP2PManager {
 
   // Client creates offer to connect to Host
   private async initiateConnectionToHost(): Promise<void> {
-    const pc = this.createPeerConnection('host');
+    const pc = this.createPeerConnection(this.hostPeerId || 'host');
     const dc = pc.createDataChannel('game_stream', { ordered: false, maxRetransmits: 0 }); // Unreliable for speed
-    this.setupDataChannel('host', dc);
+    this.setupDataChannel(this.hostPeerId || 'host', dc);
 
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
@@ -93,7 +116,7 @@ export class MultiplayerP2PManager {
     this.sendSignal({
       type: 'offer',
       senderPeerId: this.localPeerId,
-      targetPeerId: 'host',
+      targetPeerId: this.hostPeerId || 'host',
       sdp: offer
     });
   }
@@ -118,8 +141,8 @@ export class MultiplayerP2PManager {
   }
 
   // Handle incoming answer (Client side)
-  private async handleReceiveAnswer(_senderPeerId: string, sdp: RTCSessionDescriptionInit): Promise<void> {
-    const pc = this.peerConnections.get('host');
+  private async handleReceiveAnswer(senderPeerId: string, sdp: RTCSessionDescriptionInit): Promise<void> {
+    const pc = this.peerConnections.get(this.hostPeerId || 'host') || this.peerConnections.get(senderPeerId);
     if (pc) {
       await pc.setRemoteDescription(new RTCSessionDescription(sdp));
     }
@@ -127,7 +150,7 @@ export class MultiplayerP2PManager {
 
   // Handle ICE Candidates
   private async handleReceiveCandidate(senderPeerId: string, candidate: RTCIceCandidateInit): Promise<void> {
-    const pc = this.peerConnections.get(this.isHost ? senderPeerId : 'host');
+    const pc = this.peerConnections.get(this.isHost ? senderPeerId : (this.hostPeerId || 'host'));
     if (pc && candidate) {
       try {
         await pc.addIceCandidate(new RTCIceCandidate(candidate));
@@ -145,7 +168,7 @@ export class MultiplayerP2PManager {
         this.sendSignal({
           type: 'candidate',
           senderPeerId: this.localPeerId,
-          targetPeerId: this.isHost ? peerKey : 'host',
+          targetPeerId: this.isHost ? peerKey : (this.hostPeerId || 'host'),
           candidate: event.candidate.toJSON()
         });
       }
@@ -203,13 +226,28 @@ export class MultiplayerP2PManager {
     });
   }
 
-  // Broadcast packet to connected peers (Zero GC allocation friendly)
+  // Broadcast packet to connected peers (WebRTC DataChannel + Realtime fallback)
   public broadcastPacket(packet: NetworkPacket): void {
+    let sentViaDataChannel = false;
     const raw = JSON.stringify(packet);
+
     for (const dc of this.dataChannels.values()) {
       if (dc.readyState === 'open') {
         dc.send(raw);
+        sentViaDataChannel = true;
       }
+    }
+
+    // If DataChannel is still handshaking or blocked by strict NAT, fallback via Supabase Broadcast
+    if (!sentViaDataChannel && this.signalChannel) {
+      this.signalChannel.send({
+        type: 'broadcast',
+        event: 'game_packet',
+        payload: {
+          packet,
+          senderPeerId: this.localPeerId
+        }
+      });
     }
   }
 
@@ -230,6 +268,7 @@ export class MultiplayerP2PManager {
       this.signalChannel = null;
     }
     this.roomId = '';
+    this.hostPeerId = '';
     this.isHost = false;
   }
 }

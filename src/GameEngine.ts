@@ -1976,17 +1976,22 @@ export class GameEngine {
         return;
       }
 
+      // Only process in-game hotkeys and UI modals when activeView is 'game' or an in-game modal
+      const inGameViews = ['game', 'inventory', 'tree', 'ascendancy', 'map', 'spellbook', 'settings'];
+      if (!inGameViews.includes(this.activeView)) {
+        return;
+      }
+
       this.keys.add(e.code);
-      if (e.code === 'Digit1') this.castSkill(0);
-      if (e.code === 'Digit2') this.castSkill(1);
-      if (e.code === 'Digit3') this.castSkill(2);
-      if (e.code === 'Digit4') this.castSkill(3);
-      if (e.code === 'KeyQ') {
-        this.useHealthPotion();
+      if (this.activeView === 'game') {
+        if (e.code === 'Digit1') this.castSkill(0);
+        if (e.code === 'Digit2') this.castSkill(1);
+        if (e.code === 'Digit3') this.castSkill(2);
+        if (e.code === 'Digit4') this.castSkill(3);
+        if (e.code === 'KeyQ') this.useHealthPotion();
+        if (e.code === 'KeyE') this.useManaPotion();
       }
-      if (e.code === 'KeyE') {
-        this.useManaPotion();
-      }
+
       if (e.code === 'KeyB') {
         this.activeView = this.activeView === 'spellbook' ? 'game' : 'spellbook';
         audio.play('ui_click', 0.6);
@@ -2032,14 +2037,20 @@ export class GameEngine {
       if (e.code === 'Escape') {
         if (this.activeNPCId) {
           this.closeActiveNPCModal();
+          return;
         }
-        this.activeNPCBubble = null;
+        if (this.activeNPCBubble) {
+          this.activeNPCBubble = null;
+          return;
+        }
         if (this.activeView === 'settings') {
           this.activeView = this.settingsReturnView;
-        } else if (!this.authenticatedUser) {
-          this.activeView = 'title';
-        } else {
+          return;
+        }
+        // If an in-game modal is open, return to gameplay
+        if (['inventory', 'tree', 'ascendancy', 'map', 'spellbook'].includes(this.activeView)) {
           this.activeView = 'game';
+          return;
         }
       }
     });
@@ -10687,7 +10698,7 @@ export class GameEngine {
     await LobbyNetworkManager.getInstance().createOrUpdateRoom(newRoom);
 
     // Initialize Host WebRTC P2P session
-    MultiplayerP2PManager.getInstance().initSession(newRoom.id, userId, true);
+    MultiplayerP2PManager.getInstance().initSession(newRoom.id, userId, true, userId);
 
     // Keep locally in list immediately
     if (!this.lobbyRooms.some(r => r.id === newRoom.id)) {
@@ -10715,9 +10726,9 @@ export class GameEngine {
     this.lobbyStatusMessage = `Connecting to ${room.name}...`;
     this.lobbyStatusColor = '#4ade80';
 
-    // Connect WebRTC P2P DataChannel as client
+    // Connect WebRTC P2P DataChannel as client targeting the Host ID
     const userId = this.authenticatedUser?.id || CloudSaveManager.getOrCreateUserId();
-    MultiplayerP2PManager.getInstance().initSession(room.id, userId, false);
+    MultiplayerP2PManager.getInstance().initSession(room.id, userId, false, room.hostId);
 
     // Transition from Lobby to the game realm
     const startZone = room.act === 2 ? 'act2_stage1' : (room.act === 3 ? 'act3_stage1' : 'act1_stage1');
