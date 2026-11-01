@@ -806,6 +806,65 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
   - **Remoção de Poções do Catálogo do Mercador Shopkeeper:**
     - Removidas as vendas de poções de vida e mana do Barnaby (`refreshShopkeeperWares`), substituídas integralmente por 6 itens de equipamento dinâmicos escalados com o Ato ativo.
     - Título e saudação do NPC Barnaby atualizados para refletir armamentos e equipamentos raros.
-  - **Nova Ferramenta Devtools (+9 Refined Gear Spawner):**
-    - Adicionado o botão `SPAWN +9 REFINED GEAR` na Coluna 2 (Cheats & Spawner) do painel de desenvolvedor. Gera diretamente no inventário um equipamento Raro com nível de refino `+9` completo.
-  - Versão incrementada para `v0.1.025 ALPHA`.
+- [x] **[TASK-20] Expansão de Tilesets Procedurais dos Atos 1, 2 e 3 (v0.1.042 ALPHA):**
+  - **Criação de 12 Novos Sprites de Piso (Floor Tiles 16x16 Pixel Art):**
+    - Desenvolvidos com canal alfa RGBA puro, estilo 16-bit nítido sem anti-aliasing blur, organizados em `public/textures/maps/floors/`.
+    - **Ato 1 (The Forsaken Valley):**
+      - `mossy_cobblestone.png`: Pavimento de lajes de pedra escura com lodo e musgo verde rastejante (#15803d, #22c55e, #84cc16).
+      - `autumn_leaves.png`: Solo terroso florestal coberto por folhagens caídas de outono avermelhadas e âmbar (#b91c1c, #ea580c, #f59e0b).
+      - `ruined_tiles.png`: Azulejos ancestrais e lajotas arruinadas com rachaduras profundas e bordas chanfradas em pedra desgastada (#334155, #64748b, #94a3b8).
+      - `cemetery_soil.png`: Terra profanada fria com poeira tumular e fragmentos de ossos fossilizados (#27272a, #3f3f46, #cbd5e1, #ffffff).
+    - **Ato 2 (The Sunken Catacombs):**
+      - `toxic_mud.png`: Lamaçal lodoso e viscoso com bolsas de bioma fétido e bolhas ácidas luminescentes (#14532d, #16a34a, #84cc16, #d9f99d).
+      - `sunken_tiles.png`: Lajes submersas em tom cerúleo/petróleo com refração cáustica e trincas aquáticas bioluminescentes (#042f2e, #115e59, #14b8a6, #5eead4).
+      - `wet_pebbles.png`: Seixos e pedregulhos de rio encharcados com poças escuras abissais e brilho especular úmido (#0f172a, #334155, #64748b, #94a3b8, #f8fafc).
+      - `rotted_planks.png`: Tábuas de píer e madeira apodrecida encharcada com pregos enferrujados, desgaste por água e lodo aderente (#1c1917, #3e271e, #78350f, #9a3412, #14532d).
+    - **Ato 3 (The Molten Bastion):**
+      - `ash_ground.png`: Cinzas vulcânicas escuras e solo calcinado pontilhado por brasas e fagulhas incandescentes (#18181b, #27272a, #ea580c, #f97316, #fef08a).
+      - `metal_grate.png`: Grade industrial de ferro forjado sobre abismo vulcânico profundo com rebites de canto (#020617, #334155, #64748b, #94a3b8, #f1f5f9).
+      - `sulfur_crust.png`: Crosta mineral e cristais de enxofre geotérmico amarelo vivo sobre fissuras de basalto escuro (#451a03, #713f12, #ca8a04, #facc15, #fef08a).
+      - `molten_cracks.png`: Placas tectônicas de basalto e obsidiana partidas por fendas de magma vulcânico incandescente (#09090b, #18181b, #b91c1c, #ef4444, #facc15, #ffffff).
+  - **Script Gerador Reprodutível:** Implementado em `scripts/generate_new_map_tiles.cjs` utilizando rasterizador matricial `SimpleCanvas` nativo em Node.js com codificador PNG zlib sem dependências externas.
+  - Versão incrementada para `v0.1.042 ALPHA`.
+- [x] **[TASK-21] Expansão de Props e Doodads Procedurais dos Atos 1, 2 e 3 (v0.1.043 ALPHA):**
+  - **Criação de 12 Novos Sprites de Props Decorativos (16x16 e 16x24 Pixel Art):**
+    - Desenvolvidos com canal alfa transparente puro, estilo 16-bit sem anti-aliasing blur, organizados em `public/textures/maps/props/`.
+    - **Ato 1 (The Forsaken Valley):**
+      - `prop_torch_post.png` (16x24): Poste de madeira com suporte de ferro e tocha acesa com chamas incandescentes e fagulhas (#dc2626, #f97316, #facc15, #ffffff).
+      - `prop_crate_wood.png` (16x16): Caixote de suprimentos de carvalho reforçado com cantoneiras de ferro, travessas em X e rebites de aço (#78350f, #334155, #cbd5e1).
+      - `prop_hay_bale.png` (16x16): Fardo de feno dourado enrolado com amarras de corda e fibras de palha projetadas (#ca8a04, #eab308, #facc15, #78350f).
+      - `prop_shrine_stone.png` (16x24): Obelisco e altar ancestral em pedra de ardósia cinzenta entalhado com runa mística celestial ciano (#334155, #64748b, #22d3ee, #ffffff).
+    - **Ato 2 (The Sunken Catacombs / Docks):**
+      - `prop_dock_bollard.png` (16x16): Pilar de atracação portuário de madeira com voltas de corda de cânhamo e lodo aquático na base (#44403c, #b45309, #f59e0b, #16a34a).
+      - `prop_urn_sunken.png` (16x16): Ânfora e urna submersa em pátina cerúlea coberta por cracas calcificadas e algas esmeralda (#115e59, #14b8a6, #f8fafc, #22c55e).
+      - `prop_toxic_mushroom.png` (16x16): Aglomerado de cogumelos fúngicos bioluminescentes com esporos e pústulas verde-tóxico (#047857, #10b981, #84cc16, #d9f99d).
+      - `prop_ribcage_bones.png` (16x16): Arcada costelar e vértebras fossilizadas de criatura gigantesca erguendo-se do lamaçal fétido (#27272a, #f4f4f5, #ffffff, #14532d).
+    - **Ato 3 (The Molten Bastion / Forges):**
+      - `prop_anvil_iron.png` (16x16): Bigorna de ferro forjado pesado com ponta afiada montada sobre pedestal de basalto negro e faíscas de forja (#334155, #64748b, #27272a, #facc15).
+      - `prop_lava_geyser.png` (16x16): Cone vulcânico fumarola com magma borbulhante e pluma de cinzas com fagulhas (#27272a, #dc2626, #facc15, #71717a).
+      - `prop_crystal_sulfur.png` (16x16): Aglomerado de cristais prismáticos de enxofre amarelo-ouro sobre rocha vulcânica (#713f12, #ca8a04, #facc15, #ffffff).
+      - `prop_chain_spire.png` (16x24): Pináculo de ferro industrial gótico com cruzeta e pesadas correntes pendentes com gancho de ancoragem (#1e293b, #475569, #cbd5e1, #ea580c).
+  - **Script Gerador Reprodutível:** Criado em `scripts/generate_new_map_props.cjs` utilizando o rasterizador nativo `SimpleCanvas` e encoder PNG `zlib`.
+  - Versão incrementada para `v0.1.043 ALPHA`.
+- [x] **[TASK-22] Revisão Completa das Paredes 2.5D RotMG dos Atos 1, 2 e 3 (v0.1.044 ALPHA):**
+  - **Criação de 35 Texturas de Paredes Padronizadas (16x24 Pixel Art):**
+    - Desenvolvidas com estilo 16-bit nítido, perspectiva 2.5D com topo horizontal iluminado e queda vertical frontal (front face drop de 14px), sem anti-aliasing blur.
+    - Estrutura estrita de 5 peças por bioma (`north`, `south`, `east`, `west`, `pillar`):
+      - `north`: Topo iluminado horizontal amplo com transição chanfrada para o piso.
+      - `south`: Topo estreito com grande fachada vertical de alvenaria/madeiramento/placas de 14px com juntas escalonadas.
+      - `west`: Parede lateral com faixa externa de sombra à esquerda (x: 0..2).
+      - `east`: Parede lateral com faixa externa de sombra à direita (x: 13..15).
+      - `pillar`: Coluna estrutural 1x1 isolada centralizada com sombras em ambos os lados e detalhes emblemáticos.
+    - **Ato 1 (The Forsaken Valley - `public/textures/maps/walls/act1/`):**
+      - `fv_forest` (5 texturas): Lajes e tijolos de pedra cinza ardósia com musgo verde gótico rastejante (#64748b, #334155, #16a34a, #22c55e).
+      - `fv_town` (5 texturas): Alvenaria envelhecida de vila com reboco terroso e tijolos de terracota (#78716c, #44403c, #92400e, #292524).
+      - `fv_stone` (5 texturas): Cantaria escura talhada de masmorra e cripta com chanfros afiados e fendas (#52525b, #27272a, #18181b, #a1a1aa).
+    - **Ato 2 (The Sunken Catacombs - `public/textures/maps/walls/act2/`):**
+      - `sc_catacombs` (5 texturas): Tijolos submersos em tom petróleo com refração cáustica ciano, cracas e lodo marinho (#0d9488, #134e4a, #5eead4, #15803d).
+      - `sc_docks` (5 texturas): Vigamentos pesados de carvalho naval com pregos de ferro oxidados e algas de maré (#854d0e, #451a03, #64748b, #15803d).
+    - **Ato 3 (The Molten Bastion - `public/textures/maps/walls/act3/`):**
+      - `mb_forge` (5 texturas): Placas de ferro fundido antracite com rebites industriais e juntas de dilatação em brasa (#334155, #1e293b, #f97316, #facc15).
+      - `mb_lava` (5 texturas): Basalto negro vulcânico partido por fendas de magma incandescente e poça de lava (#18181b, #dc2626, #facc15, #ffffff).
+  - **Script Gerador Reprodutível:** Criado em `scripts/generate_all_walls.cjs` via Node.js nativo com Buffer e `zlib`.
+  - Versão incrementada para `v0.1.044 ALPHA`.
+

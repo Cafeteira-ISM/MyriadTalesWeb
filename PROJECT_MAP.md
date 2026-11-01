@@ -1155,5 +1155,45 @@
       - **Recarga Passiva:** O Energy Shield continua com sua recarga passiva determinística (20%/s após 4s sem gastar ES), garantindo uma reserva contínua de recursos para magias de alto custo.
       - **Reposicionamento Visual Dinâmico no HUD e Character Vitals:** Com a Keystone alocada (`hasEldritchBattery = true`), a camada celestial azul translúcida (`rgba(56, 189, 248, 0.65)`) migra automaticamente da barra de Vida (vermelha) para a barra de Mana (azul) tanto no HUD principal quanto no painel de Character Vitals, e o rótulo de texto exibe dinamicamente `MP / MaxMP | ES / MaxES`.
 
+69. **Expansão de Tilesets Procedurais dos Atos 1, 2 e 3 (`public/textures/maps/floors/` - v0.1.042 ALPHA):**
+    - **Geração e Padronização de Sprites de Piso (16x16 Pixel Art):**
+      - Criação e entrega de 12 novas texturas de piso em estilo 16-bit com canal alfa RGBA puro, perfeitamente integradas para montagem procedural nos mapas dos Atos:
+        - **Ato 1 (The Forsaken Valley):**
+          - `mossy_cobblestone.png`: Pavimento de lajes de pedra escura com lodo e musgo verde rastejante (#15803d, #22c55e, #84cc16).
+          - `autumn_leaves.png`: Solo terroso florestal coberto por folhagens caídas de outono avermelhadas e âmbar (#b91c1c, #ea580c, #f59e0b).
+          - `ruined_tiles.png`: Azulejos ancestrais e lajotas arruinadas com rachaduras profundas e bordas chanfradas em pedra desgastada (#334155, #64748b, #94a3b8).
+          - `cemetery_soil.png`: Terra profanada fria com poeira tumular e fragmentos de ossos fossilizados (#27272a, #3f3f46, #cbd5e1, #ffffff).
+        - **Ato 2 (The Sunken Catacombs):**
+          - `toxic_mud.png`: Lamaçal lodoso e viscoso com bolsas de bioma fétido e bolhas ácidas luminescentes (#14532d, #16a34a, #84cc16, #d9f99d).
+          - `sunken_tiles.png`: Lajes submersas em tom cerúleo/petróleo com refração cáustica e trincas aquáticas bioluminescentes (#042f2e, #115e59, #14b8a6, #5eead4).
+          - `wet_pebbles.png`: Seixos e pedregulhos de rio encharcados com poças escuras abissais e brilho especular úmido (#0f172a, #334155, #64748b, #94a3b8, #f8fafc).
+          - `rotted_planks.png`: Tábuas de píer e madeira apodrecida encharcada com pregos enferrujados, desgaste por água e lodo aderente (#1c1917, #3e271e, #78350f, #9a3412, #14532d).
+        - **Ato 3 (The Molten Bastion):**
+          - `ash_ground.png`: Cinzas vulcânicas escuras e solo calcinado pontilhado por brasas e fagulhas incandescentes (#18181b, #27272a, #ea580c, #f97316, #fef08a).
+          - `metal_grate.png`: Grade industrial de ferro forjado sobre abismo vulcânico profundo com rebites de canto (#020617, #334155, #64748b, #94a3b8, #f1f5f9).
+          - `sulfur_crust.png`: Crosta mineral e cristais de enxofre geotérmico amarelo vivo sobre fissuras de basalto escuro (#451a03, #713f12, #ca8a04, #facc15, #fef08a).
+          - `molten_cracks.png`: Placas tectônicas de basalto e obsidiana partidas por fendas de magma vulcânico incandescente (#09090b, #18181b, #b91c1c, #ef4444, #facc15, #ffffff).
+    - **Script Gerador Reprodutível:** Criado em `scripts/generate_new_map_tiles.cjs`, executável via Node.js nativo com encoder PNG baseado em `zlib`, garantindo reprodutibilidade matemática exata das matrizes de pixel art.
+
+70. **Expansão de Props Decorativos dos Atos 1, 2 e 3 (`public/textures/maps/props/` - v0.1.043 ALPHA):**
+    - **Criação de Doodads e Objetos de Cenário em Pixel Art (16x16 e 16x24):**
+      - Entrega de 12 novos props com canal alfa transparente puro para ambientação procedural de masmorras e cenários:
+        - **Ato 1 (The Forsaken Valley):** `prop_torch_post.png` (16x24), `prop_crate_wood.png` (16x16), `prop_hay_bale.png` (16x16), `prop_shrine_stone.png` (16x24).
+        - **Ato 2 (The Sunken Catacombs):** `prop_dock_bollard.png` (16x16), `prop_urn_sunken.png` (16x16), `prop_toxic_mushroom.png` (16x16), `prop_ribcage_bones.png` (16x16).
+        - **Ato 3 (The Molten Bastion):** `prop_anvil_iron.png` (16x16), `prop_lava_geyser.png` (16x16), `prop_crystal_sulfur.png` (16x16), `prop_chain_spire.png` (16x24).
+    - **Script Gerador Reprodutível:** Implementado em `scripts/generate_new_map_props.cjs` via Node.js nativo com Buffer e `zlib`, sem dependências de terceiros.
+
+71. **Padronização e Revisão Geral de Paredes 2.5D dos Atos 1, 2 e 3 (`public/textures/maps/walls/` - v0.1.044 ALPHA):**
+    - **Arquitetura de Walls em Pixel Art 16-bit (16x24):**
+      - Geração de 35 novas texturas distribuídas em 7 biomas oficiais cobrindo integralmente os 3 Atos do jogo:
+        - **Ato 1 (The Forsaken Valley - `act1/`):** `fv_forest` (5 peças), `fv_town` (5 peças), `fv_stone` (5 peças).
+        - **Ato 2 (The Sunken Catacombs - `act2/`):** `sc_catacombs` (5 peças), `sc_docks` (5 peças).
+        - **Ato 3 (The Molten Bastion - `act3/`):** `mb_forge` (5 peças), `mb_lava` (5 peças).
+      - Cada bioma contempla as 4 direções cardeais canônicas (`north`, `south`, `west`, `east`) e coluna isolada (`pillar`), com iluminação direcional 2.5D, queda frontal de 14px e detalhes temáticos calibrados (musgo, alvenaria, algas, rebites e magma).
+    - **Script Gerador Reprodutível:** Implementado em `scripts/generate_all_walls.cjs` com rasterizador nativo `SimpleCanvas` e compressão zlib PNG sem dependências externas.
+
+
+
+
 
 

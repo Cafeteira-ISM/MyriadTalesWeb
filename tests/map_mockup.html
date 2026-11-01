@@ -1,0 +1,3562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Map & Biome Sandbox (RotMG Style) - Myriad Tales</title>
+  <style>
+    @font-face {
+      font-family: 'Cozette';
+      src: url('/fonts/CozetteVector.ttf') format('truetype');
+    }
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+    body {
+      background: #050608;
+      color: #e2e8f0;
+      font-family: 'Cozette', monospace, sans-serif;
+      margin: 0;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      height: 100vh;
+      max-height: 100vh;
+      overflow: hidden;
+    }
+    header {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 16px;
+      background: #0f111a;
+      border: 2px solid #881337;
+      border-radius: 6px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.7);
+      margin-bottom: 8px;
+      flex-shrink: 0;
+    }
+    .title-group h1 {
+      margin: 0;
+      font-size: 15px;
+      color: #fef08a;
+      letter-spacing: 1px;
+    }
+    .title-group p {
+      margin: 3px 0 0;
+      font-size: 10px;
+      color: #94a3b8;
+    }
+    .header-actions {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+    .act-tabs {
+      display: flex;
+      gap: 6px;
+    }
+    .act-btn {
+      background: #1e1b4b;
+      border: 1px solid #4338ca;
+      color: #cbd5e1;
+      padding: 6px 14px;
+      font-family: 'Cozette', monospace;
+      font-size: 11px;
+      cursor: pointer;
+      border-radius: 4px;
+      transition: all 0.15s ease;
+    }
+    .act-btn:hover {
+      background: #312e81;
+      border-color: #6366f1;
+      color: #fff;
+    }
+    .act-btn.active {
+      background: #881337;
+      border-color: #f43f5e;
+      color: #fef08a;
+      box-shadow: 0 0 10px rgba(244, 63, 94, 0.4);
+    }
+
+    /* Sub-nav zones */
+    .zones-bar {
+      width: 100%;
+      display: flex;
+      gap: 6px;
+      padding: 6px 12px;
+      background: #090a10;
+      border: 1px solid #1e293b;
+      border-radius: 6px;
+      margin-bottom: 8px;
+      overflow-x: auto;
+      flex-shrink: 0;
+    }
+    .zone-btn {
+      background: #131722;
+      border: 1px solid #334155;
+      color: #94a3b8;
+      padding: 5px 10px;
+      font-family: 'Cozette', monospace;
+      font-size: 10px;
+      cursor: pointer;
+      border-radius: 4px;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .zone-btn:hover {
+      background: #1e293b;
+      color: #f1f5f9;
+      border-color: #64748b;
+    }
+    .zone-btn.active {
+      background: #3b0764;
+      border-color: #c084fc;
+      color: #fef08a;
+    }
+    .zone-btn.town {
+      border-color: #0284c7;
+    }
+    .zone-btn.town.active {
+      background: #0369a1;
+      border-color: #38bdf8;
+    }
+    .zone-btn.boss {
+      border-color: #b91c1c;
+    }
+    .zone-btn.boss.active {
+      background: #991b1b;
+      border-color: #f87171;
+    }
+
+    /* Main Sandbox Container */
+    .main-layout {
+      width: 100%;
+      display: flex;
+      gap: 12px;
+      flex: 1;
+      min-height: 0; /* Allows children flex elements to shrink and not force page scroll */
+      overflow: hidden;
+    }
+    .canvas-container {
+      flex: 1;
+      position: relative;
+      background: #000;
+      border: 2px solid #334155;
+      border-radius: 6px;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100%;
+    }
+    canvas {
+      display: block;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      cursor: crosshair;
+    }
+
+    /* Sidebar controls */
+    .sidebar {
+      width: 320px;
+      background: #0c0e17;
+      border: 1px solid #1e293b;
+      border-radius: 6px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      height: 100%;
+      overflow-y: auto; /* Internal scrolling within sidebar */
+      overflow-x: hidden;
+    }
+    .sidebar::-webkit-scrollbar {
+      width: 6px;
+    }
+    .sidebar::-webkit-scrollbar-track {
+      background: #090a10;
+      border-radius: 3px;
+    }
+    .sidebar::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+      border: 1px solid #475569;
+    }
+    .sidebar::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+    .panel-box {
+      background: #111422;
+      border: 1px solid #1e293b;
+      border-radius: 4px;
+      padding: 8px;
+      flex-shrink: 0;
+    }
+    .panel-box.scrollable-panel {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .panel-box h3 {
+      margin: 0 0 6px 0;
+      font-size: 11px;
+      color: #fef08a;
+      letter-spacing: 0.5px;
+      border-bottom: 1px solid #1e293b;
+      padding-bottom: 4px;
+      flex-shrink: 0;
+    }
+    .btn-row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .action-btn {
+      flex: 1;
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: #e2e8f0;
+      padding: 5px 8px;
+      font-family: 'Cozette', monospace;
+      font-size: 10px;
+      cursor: pointer;
+      border-radius: 4px;
+      transition: all 0.15s;
+      text-align: center;
+    }
+    .action-btn:hover {
+      background: #334155;
+      border-color: #94a3b8;
+      color: #fff;
+    }
+    .action-btn.primary {
+      background: #881337;
+      border-color: #f43f5e;
+      color: #fef08a;
+    }
+    .action-btn.primary:hover {
+      background: #9f1239;
+    }
+
+    /* Palette selection */
+    .palette-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+      margin-top: 4px;
+    }
+    .scrollable-grid {
+      overflow-y: auto;
+      padding-right: 4px;
+      flex: 1;
+      min-height: 0;
+    }
+    /* Retro Dark Scrollbar for Props */
+    .scrollable-grid::-webkit-scrollbar {
+      width: 6px;
+    }
+    .scrollable-grid::-webkit-scrollbar-track {
+      background: #090a10;
+      border-radius: 3px;
+    }
+    .scrollable-grid::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+      border: 1px solid #475569;
+    }
+    .scrollable-grid::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+
+    .palette-item {
+      aspect-ratio: 1;
+      background: #090a10;
+      border: 1px solid #334155;
+      border-radius: 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 8px;
+      color: #94a3b8;
+      padding: 2px;
+    }
+    .palette-item:hover {
+      border-color: #38bdf8;
+      color: #fff;
+    }
+    .palette-item.active {
+      border-color: #facc15;
+      background: #1e1b4b;
+      color: #fef08a;
+      box-shadow: 0 0 8px rgba(250, 204, 21, 0.3);
+    }
+    .palette-preview {
+      width: 28px;
+      height: 28px;
+      margin-bottom: 3px;
+      image-rendering: pixelated;
+    }
+
+    /* Info bar */
+    .info-line {
+      display: flex;
+      justify-content: space-between;
+      font-size: 9px;
+      color: #94a3b8;
+      margin: 4px 0;
+    }
+    .info-val {
+      color: #38bdf8;
+    }
+    .hud-overlay {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(5, 7, 12, 0.85);
+      border: 1px solid #334155;
+      border-radius: 4px;
+      padding: 6px 10px;
+      font-size: 10px;
+      color: #cbd5e1;
+      pointer-events: none;
+    }
+    .hud-overlay span {
+      color: #fef08a;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="title-group">
+      <h1>MAP & BIOME SANDBOX • REALM OF THE MAD GOD (RotMG) STYLE</h1>
+      <p>Procedural generator, RotMG grid tilesets, doodads, circular arenas & navigation testing</p>
+    </div>
+    <div class="header-actions">
+      <div class="act-tabs">
+        <button class="act-btn active" id="btnAct1" onclick="selectAct(1)">ACT I: THE FORSAKEN VALLEY</button>
+        <button class="act-btn" id="btnAct2" onclick="selectAct(2)">ACT II: THE SUNKEN CATACOMBS</button>
+        <button class="act-btn" id="btnAct3" onclick="selectAct(3)">ACT III: THE MOLTEN BASTION</button>
+      </div>
+      <button class="act-btn" id="btnPrefabsTab" style="background: #311042; border-color: #c084fc; color: #fef08a; font-weight: bold;" onclick="openPrefabsScreen()">PREFABS SHOWCASE</button>
+      <button class="act-btn" id="btnSpritesTab" style="background: #0f2e27; border-color: #34d399; color: #6ee7b7; font-weight: bold;" onclick="openSpritesScreen()">ALL SPRITES & DIRECTIONS</button>
+    </div>
+  </header>
+
+  <!-- Zones Sub-bar (8 zones per Act) -->
+  <div class="zones-bar" id="zonesBar"></div>
+
+  <!-- Normal World Map Layout -->
+  <div class="main-layout" id="mainLayout">
+    <!-- Main Render Canvas -->
+    <div class="canvas-container" id="canvasContainer">
+      <canvas id="mapCanvas" width="960" height="640"></canvas>
+      <div class="hud-overlay" id="hudOverlay">
+        Zone: <span id="hudZoneName">Whispering Woods</span> • Seed: <span id="hudSeed">1337</span> • Zoom: <span id="hudZoom">2.0x</span><br>
+        Controls: [WASD / Mouse Drag] Pan Camera • [Wheel] Zoom • [Space / Click] Paint Prop
+      </div>
+    </div>
+
+    <!-- Sidebar controls & Palette -->
+    <div class="sidebar" id="worldSidebar">
+      <!-- Zone & Generation Settings -->
+      <div class="panel-box">
+        <h3>ZONE GENERATOR</h3>
+        <div class="btn-row">
+          <button class="action-btn primary" onclick="regenerateMap()">GENERATE SEED</button>
+          <button class="action-btn" onclick="clearMap()">CLEAR ARENA</button>
+        </div>
+
+        <div class="info-line"><span>Grid Dimensions:</span> <span class="info-val">64 x 64 Tiles</span></div>
+        <div class="info-line"><span>Tile Resolution:</span> <span class="info-val">16 x 16 px</span></div>
+        <div class="info-line"><span>Arena Footprint:</span> <span class="info-val">1024 x 1024 px</span></div>
+      </div>
+
+      <!-- Camera & Diagnostics -->
+      <div class="panel-box">
+        <h3>VIEWPORT & CAMERA</h3>
+        <div class="btn-row">
+          <button class="action-btn" onclick="adjustZoom(-0.25)">ZOOM OUT (-)</button>
+          <button class="action-btn" onclick="adjustZoom(0.25)">ZOOM IN (+)</button>
+          <button class="action-btn" onclick="resetCamera()">RESET</button>
+        </div>
+        <div class="info-line"><span>Camera X/Y:</span> <span class="info-val" id="camPosText">0, 0</span></div>
+        <div class="info-line"><span>Hovered Tile:</span> <span class="info-val" id="hoverTileText">Tile (32, 32)</span></div>
+        <div class="info-line"><span>Style Profile:</span> <span class="info-val" id="styleProfileText">RotMG Pixel Art</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dedicated PREFABS GALLERY Layout (Visible when PREFABS SHOWCASE is active) -->
+  <div class="main-layout" id="prefabsLayout" style="display: none;">
+    <div class="canvas-container">
+      <canvas id="prefabCanvas" width="960" height="640"></canvas>
+      <div class="hud-overlay">
+        PREFAB: <span id="prefabNameText">Square Town House</span> • Dimensions: <span id="prefabDimText">10x8 Tiles</span> • Zoom: <span id="prefabZoomText">3.0x</span><br>
+        Controls: [Clique / Arraste] Pintar • [Botão Direito / Espaço+Drag] Pan • [Wheel] Zoom • [R] Girar 90°
+      </div>
+    </div>
+
+    <!-- Dedicated Prefab Sidebar -->
+    <div class="sidebar">
+      <div class="panel-box">
+        <h3>PREFAB CATALOG</h3>
+        <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 6px;">
+          <button class="action-btn" id="btnPf1" onclick="selectDedicatedPrefab(1)" style="text-align: left; padding: 7px 10px;">1. SQUARE HOUSE (10x8) • TOWN</button>
+          <button class="action-btn" id="btnPf2" onclick="selectDedicatedPrefab(2)" style="text-align: left; padding: 7px 10px;">2. CIRCULAR ARENA (R6) • BOSS / SANCTUARY</button>
+          <button class="action-btn" id="btnPf3" onclick="selectDedicatedPrefab(3)" style="text-align: left; padding: 7px 10px;">3. WOODEN BRIDGE • WATERWAY / HARBOR</button>
+          <button class="action-btn" id="btnPf4" onclick="selectDedicatedPrefab(4)" style="text-align: left; padding: 7px 10px;">4. CROSS CORRIDOR (+) • DUNGEON HALL</button>
+          <button class="action-btn" id="btnPf5" onclick="selectDedicatedPrefab(5)" style="text-align: left; padding: 7px 10px;">5. ANGULAR TRIANGLE BASTION (L-SHAPE)</button>
+        </div>
+      </div>
+
+      <div class="panel-box">
+        <h3>PREFAB ORIENTATION & ANGLE</h3>
+        <div class="btn-row">
+          <button class="action-btn primary" id="btnRotateAngle" onclick="rotatePrefabAngle(1)">ROTATE 90° (R)</button>
+          <button class="action-btn" onclick="rotatePrefabAngle(-1)">ROTATE -90°</button>
+        </div>
+        <div class="info-line"><span>Current Angle:</span> <span class="info-val" id="prefabAngleText">0° (South Face)</span></div>
+      </div>
+
+      <div class="panel-box">
+        <h3>PREFAB BIOME THEME</h3>
+        <div class="btn-row">
+          <button class="action-btn" onclick="setPrefabBiome('fv', 'town')">ACT 1: TOWN</button>
+          <button class="action-btn" onclick="setPrefabBiome('fv', 'forest')">ACT 1: FOREST</button>
+        </div>
+        <div class="btn-row">
+          <button class="action-btn" onclick="setPrefabBiome('sc', 'catacombs')">ACT 2: CATACOMBS</button>
+          <button class="action-btn" onclick="setPrefabBiome('sc', 'docks')">ACT 2: DOCKS</button>
+        </div>
+        <div class="btn-row">
+          <button class="action-btn" onclick="setPrefabBiome('mb', 'forge')">ACT 3: FORGE</button>
+          <button class="action-btn" onclick="setPrefabBiome('mb', 'lava')">ACT 3: LAVA</button>
+        </div>
+      </div>
+
+      <div class="panel-box">
+        <h3>ACTIVE BRUSH</h3>
+        <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 6px;">
+          <div id="activeBrushPreviewBox" style="width: 32px; height: 32px; background: #000; border: 1px solid #38bdf8; display: flex; align-items: center; justify-content: center;">
+            <img id="activeBrushImg" style="image-rendering: pixelated; width: 24px; height: 24px;">
+          </div>
+          <div style="font-size: 9px; line-height: 1.3;">
+            <div id="activeBrushName" style="color: #fef08a; font-weight: bold;">grass_light</div>
+            <div id="activeBrushType" style="color: #38bdf8;">Type: TILE (Floor)</div>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="action-btn" onclick="selectPrefabEraser()">ERASER (CLEAR TILE)</button>
+        </div>
+      </div>
+
+      <!-- Floor Tile Palette inside Prefabs -->
+      <div class="panel-box">
+        <h3>FLOOR TILE PALETTE (16x16)</h3>
+        <p style="font-size: 8px; color: #94a3b8; margin: 0 0 4px 0;">Clique em um piso para selecionar. O sprite ficará preso ao mouse para pintar no canvas.</p>
+        <div class="palette-grid" id="prefabFloorPalette"></div>
+      </div>
+
+      <!-- Props & Doodads inside Prefabs -->
+      <div class="panel-box scrollable-panel" style="max-height: 220px;">
+        <h3>PROPS & DOODADS</h3>
+        <p style="font-size: 8px; color: #94a3b8; margin: 0 0 4px 0;">Clique em uma parede ou prop para pintar na grade.</p>
+        <div class="palette-grid scrollable-grid" id="prefabPropPalette"></div>
+      </div>
+
+      <!-- Prefab Actions & Export to Chat -->
+      <div class="panel-box">
+        <h3>PREFAB ACTIONS & EXPORT</h3>
+        <div class="btn-row">
+          <button class="action-btn primary" onclick="exportPrefabLayoutJson()">EXPORT CURRENT PREFAB</button>
+          <button class="action-btn primary" onclick="exportAllPrefabsJson()" style="background:#059669; border-color:#34d399;">EXPORT ALL PREFABS (JSON)</button>
+        </div>
+        <div class="btn-row">
+          <button class="action-btn" onclick="clearPrefabGrid()">CLEAR CANVAS</button>
+          <button class="action-btn" onclick="resetActivePrefabTemplate()">RESET ACTIVE PREFAB</button>
+        </div>
+        <div class="btn-row">
+          <button class="action-btn" onclick="exportTileRulesJson()">COPY CONFIG (JSON)</button>
+          <button class="action-btn" onclick="resetTileRulesToDefault()">RESET DEFAULT</button>
+        </div>
+      </div>
+
+      <div class="panel-box">
+        <h3>PREFAB SPECIFICATIONS</h3>
+        <div id="prefabSpecText" style="font-size: 10px; color: #cbd5e1; line-height: 1.5; padding: 4px;"></div>
+      </div>
+
+      <div class="panel-box">
+        <h3>VIEWPORT & ZOOM</h3>
+        <div class="btn-row">
+          <button class="action-btn" onclick="adjustPrefabZoom(-0.5)">ZOOM (-)</button>
+          <button class="action-btn" onclick="adjustPrefabZoom(0.5)">ZOOM (+)</button>
+          <button class="action-btn" onclick="resetPrefabView()">CENTER (3.0x)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dedicated ALL SPRITES & DIRECTION EDITOR Layout (Visible when ALL SPRITES is active) -->
+  <div class="main-layout" id="spritesLayout" style="display: none; padding: 12px; gap: 12px;">
+    <!-- Left: Categorized Sprite Cards Gallery -->
+    <div style="flex: 1; min-width: 0; background: #0c0e17; border: 1px solid #1e293b; border-radius: 6px; padding: 12px; display: flex; flex-direction: column; overflow: hidden;">
+      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1e293b; padding-bottom: 8px; margin-bottom: 8px;">
+        <div>
+          <h2 style="font-size: 13px; color: #6ee7b7; margin: 0;">ALL DISCRETE 16x16 / 16x24 SPRITES GALLERY</h2>
+          <p style="font-size: 9px; color: #94a3b8; margin: 2px 0 0 0;">Cada sprite representa um tile isolado. Clique em um sprite ou use os seletores para mudar a direção atribuída.</p>
+        </div>
+        <div class="btn-row" style="margin: 0;">
+          <button class="action-btn" onclick="filterSpriteCategory('all')">ALL</button>
+          <button class="action-btn" onclick="filterSpriteCategory('walls')">WALLS</button>
+          <button class="action-btn" onclick="filterSpriteCategory('floors')">FLOORS</button>
+          <button class="action-btn" onclick="filterSpriteCategory('props')">PROPS</button>
+        </div>
+      </div>
+      <!-- Scrollable Sprites Grid -->
+      <div id="allSpritesGrid" class="scrollable-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; overflow-y: auto; flex: 1; padding-right: 6px;"></div>
+    </div>
+
+    <!-- Right: Direction Assignments and Export Panel -->
+    <div class="sidebar" style="width: 340px;">
+      <div class="panel-box">
+        <h3>ACTIVE DIRECTION MAPPING</h3>
+        <p style="font-size: 8px; color: #94a3b8; margin: 0 0 8px 0;">Associe cada direção lógica a um sprite específico. Ao alterar, os geradores e o mapa atualizam na hora.</p>
+        <div id="spritesDirectionTable" class="scrollable-grid" style="display: flex; flex-direction: column; gap: 5px; max-height: 280px; overflow-y: auto; padding-right: 4px;"></div>
+      </div>
+
+      <div class="panel-box">
+        <h3>EXPORT / IMPORT DIRECTION CONFIG</h3>
+        <p style="font-size: 8px; color: #cbd5e1; line-height: 1.4; margin: 0 0 8px 0;">Copie o JSON configurado para enviar no chat para o Cafe efetivar nos arquivos do projeto:</p>
+        <div class="btn-row">
+          <button class="action-btn primary" onclick="exportTileRulesJson()">COPY CONFIG JSON</button>
+          <button class="action-btn" onclick="resetTileRulesToDefault()">RESET DEFAULT</button>
+        </div>
+        <div class="btn-row">
+          <button class="action-btn" onclick="copySpritesSummaryList()">COPY SPRITE LIST</button>
+        </div>
+      </div>
+
+      <div class="panel-box scrollable-panel" style="max-height: 180px;">
+        <h3>SELECTED SPRITE INSPECTOR</h3>
+        <div id="selectedSpriteInspector" style="font-size: 9px; color: #cbd5e1; line-height: 1.5; padding: 4px;">
+          Selecione qualquer sprite à esquerda para ver suas dimensões, paleta de cores e atribuição de direção.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. ACTS AND 24 ZONES CONFIGURATION
+    // =========================================================================
+    const ACTS_DATA = {
+      1: {
+        name: 'Act I: The Forsaken Valley',
+        theme: 'forest_gothic',
+        zones: [
+          { id: 'act1_stage1', name: 'Oakhaven Town', type: 'town', biome: 'town_wood', desc: 'Village safe haven, wooden huts, paved roads.' },
+          { id: 'act1_stage2', name: 'Whispering Woods', type: 'field', biome: 'forest_grass', desc: 'RotMG pine forest, mossy rocks, scattered bones.' },
+          { id: 'act1_stage3', name: 'Old Iron Mine', type: 'dungeon', biome: 'cave_stone', desc: 'Collapsed mine shafts, dark gray rock, ore veins.' },
+          { id: 'act1_stage4', name: 'Forsaken Hamlet', type: 'field', biome: 'burned_village', desc: 'Charred ruins, muddy soil, purple cursed patches.' },
+          { id: 'act1_stage5', name: 'Windmill Farmlands', type: 'field', biome: 'autumn_fields', desc: 'Golden wheat grass, wooden fences, hay bales.' },
+          { id: 'act1_stage6', name: 'Highland Cemetery', type: 'dungeon', biome: 'cemetery_graves', desc: 'Dark stone slabs, white cross gravestones, mist.' },
+          { id: 'act1_stage7', name: 'Castle Steps', type: 'dungeon', biome: 'castle_stone', desc: 'Gray stone bricks, rampart walls, torches.' },
+          { id: 'act1_stage8', name: 'The Forsaken Keep', type: 'boss', biome: 'throne_keep', desc: 'Circular stone arena, red carpet, gothic pillars.' }
+        ]
+      },
+      2: {
+        name: 'Act II: The Sunken Catacombs',
+        theme: 'swamp_waterway',
+        zones: [
+          { id: 'act2_stage1', name: 'Port of Shadows', type: 'town', biome: 'stilt_harbor', desc: 'Smuggler outpost built on wooden stilts over dark water.' },
+          { id: 'act2_stage2', name: 'Sunken Docks', type: 'field', biome: 'wooden_docks', desc: 'RotMG wharf planks, dark blue water, rope coils.' },
+          { id: 'act2_stage3', name: 'Damp Grotto', type: 'dungeon', biome: 'flooded_cave', desc: 'Shallow water pools, glowing blue moss, wet pebbles.' },
+          { id: 'act2_stage4', name: 'Ruined Aqueduct', type: 'field', biome: 'aqueduct_brick', desc: 'Weathered red brick channels, water trenches.' },
+          { id: 'act2_stage5', name: 'Mire of the Lost', type: 'field', biome: 'toxic_swamp', desc: 'Dark emerald muck, dead cypress stumps, bubbles.' },
+          { id: 'act2_stage6', name: 'Drowned Sanctuary', type: 'dungeon', biome: 'sunken_temple', desc: 'Submerged stone mosaic floors, mossy statues.' },
+          { id: 'act2_stage7', name: 'Abyssal Sluice', type: 'dungeon', biome: 'deep_sluice', desc: 'Rushing black waterfalls, iron floodgates.' },
+          { id: 'act2_stage8', name: 'Sunken Cathedral', type: 'boss', biome: 'sunken_boss', desc: 'RotMG circular submerged cathedral dais.' }
+        ]
+      },
+      3: {
+        name: 'Act III: The Molten Bastion',
+        theme: 'volcanic_inferno',
+        zones: [
+          { id: 'act3_stage1', name: 'Iron Bastion', type: 'town', biome: 'forge_citadel', desc: 'Safe citadel of blackened iron, anvil forges.' },
+          { id: 'act3_stage2', name: 'Slag Heaps', type: 'field', biome: 'ash_wastes', desc: 'Dark gray ash beds, smoldering ember pits.' },
+          { id: 'act3_stage3', name: 'Obsidian Quarry', type: 'dungeon', biome: 'obsidian_rock', desc: 'Pitch-black glass stone, sharp purple reflections.' },
+          { id: 'act3_stage4', name: 'Foundry of the Damned', type: 'dungeon', biome: 'metal_foundry', desc: 'Cast iron grates, bubbling crucible channels.' },
+          { id: 'act3_stage5', name: 'Sulfur Trenches', type: 'field', biome: 'sulfur_vents', desc: 'Yellow-green sulfur crust, steaming geysers.' },
+          { id: 'act3_stage6', name: 'Magma Chambers', type: 'dungeon', biome: 'lava_hive', desc: 'RotMG glowing orange honeycomb lava cells.' },
+          { id: 'act3_stage7', name: 'Citadel Gates', type: 'dungeon', biome: 'infernal_ramparts', desc: 'Colossal black iron portcullis, lava moats.' },
+          { id: 'act3_stage8', name: 'The Core of the World', type: 'boss', biome: 'molten_core', desc: 'Circular floating obsidian platform surrounded by lava.' }
+        ]
+      }
+    };
+
+    // =========================================================================
+    // 2. PIXEL ART PROCEDURAL TILESETS & PROPS (RotMG Style 16x16)
+    // =========================================================================
+    const TILE_SIZE = 16;
+    const GRID_SIZE = 64; // 64x64 tiles = 1024x1024 arena
+    const TILE_CANVASES = {};
+    const PROP_CANVASES = {};
+
+    // Helper: generate 16x16 pixel art canvas programmatically or load from PNG
+    function createTileTexture(key, drawFn) {
+      const c = document.createElement('canvas');
+      c.width = TILE_SIZE;
+      c.height = TILE_SIZE;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      drawFn(ctx);
+      TILE_CANVASES[key] = c;
+      return c;
+    }
+
+    function createPropTexture(key, w, h, drawFn) {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      drawFn(ctx);
+      PROP_CANVASES[key] = c;
+      return c;
+    }
+
+    // Load actual PNG files from public/textures/maps and override in-memory canvases
+    async function loadMapSpritesFromFilesystem() {
+      try {
+        const res = await fetch('/textures/maps/maps_manifest.json');
+        if (!res.ok) {
+          console.warn('maps_manifest.json not found via HTTP, using fallback procedural canvases.');
+          return;
+        }
+        const manifest = await res.json();
+        console.log(`Loading ${manifest.floors.length} floors, ${manifest.props.length} props, ${manifest.walls.length} walls from /textures/maps/...`);
+
+        const loadPromises = [];
+
+        // 1. Floors
+        for (const item of manifest.floors) {
+          loadPromises.push(new Promise((resolve) => {
+            const img = new Image();
+            img.onload = () => {
+              const c = document.createElement('canvas');
+              c.width = item.width || 16;
+              c.height = item.height || 16;
+              const ctx = c.getContext('2d');
+              ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(img, 0, 0);
+              TILE_CANVASES[item.id] = c;
+              resolve();
+            };
+            img.onerror = () => resolve(); // Keep procedural fallback if individual image fails
+            img.src = '/' + item.path.replace(/^\//, '');
+          }));
+        }
+
+        // 2. Props & Walls
+        const allPropsAndWalls = [...manifest.props, ...manifest.walls];
+        for (const item of allPropsAndWalls) {
+          loadPromises.push(new Promise((resolve) => {
+            const img = new Image();
+            img.onload = () => {
+              const c = document.createElement('canvas');
+              c.width = item.width || 16;
+              c.height = item.height || 24;
+              const ctx = c.getContext('2d');
+              ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(img, 0, 0);
+              PROP_CANVASES[item.id] = c;
+              resolve();
+            };
+            img.onerror = () => resolve();
+            img.src = '/' + item.path.replace(/^\//, '');
+          }));
+        }
+
+        await Promise.all(loadPromises);
+        console.log('Successfully loaded map sprites from /textures/maps/ folder!');
+
+        // Refresh UI palettes and canvases with loaded PNG sprites
+        populatePalettes();
+        populatePrefabPalettes();
+        if (isPrefabsScreen) {
+          renderDedicatedPrefab();
+        } else if (isSpritesScreen) {
+          renderAllSpritesScreen();
+        }
+      } catch (err) {
+        console.warn('Could not load textures from filesystem:', err);
+      }
+    }
+
+    // Generate RotMG authentic tiles
+    function initTilesets() {
+      // --- GRASS TILES ---
+      createTileTexture('grass_light', ctx => {
+        ctx.fillStyle = '#8ea604';
+        ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#a2bd05';
+        // RotMG dither pattern
+        for (let y = 0; y < 16; y += 2) {
+          for (let x = (y % 4 === 0 ? 0 : 2); x < 16; x += 4) {
+            ctx.fillRect(x, y, 2, 2);
+          }
+        }
+        ctx.fillStyle = '#7a8e03';
+        ctx.fillRect(3, 4, 2, 2);
+        ctx.fillRect(11, 12, 2, 2);
+      });
+
+      createTileTexture('grass_dark', ctx => {
+        ctx.fillStyle = '#4f772d';
+        ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#5c8734';
+        for (let y = 0; y < 16; y += 2) {
+          for (let x = (y % 4 === 0 ? 0 : 2); x < 16; x += 4) {
+            ctx.fillRect(x, y, 2, 2);
+          }
+        }
+        ctx.fillStyle = '#3e5c22';
+        ctx.fillRect(7, 3, 2, 2);
+        ctx.fillRect(1, 11, 2, 2);
+      });
+
+      // --- DIRT / PATH TILES ---
+      createTileTexture('dirt_path', ctx => {
+        ctx.fillStyle = '#a68a56';
+        ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#bfa26b';
+        ctx.fillRect(2, 2, 4, 3);
+        ctx.fillRect(10, 8, 5, 4);
+        ctx.fillStyle = '#8c7343';
+        ctx.fillRect(1, 9, 2, 2);
+        ctx.fillRect(12, 3, 2, 2);
+      });
+
+      // --- STONE BRICK TILES (RotMG Dungeon & Castle) ---
+      createTileTexture('stone_dungeon', ctx => {
+        ctx.fillStyle = '#52525b';
+        ctx.fillRect(0, 0, 16, 16);
+        // Mortar lines
+        ctx.fillStyle = '#27272a';
+        ctx.fillRect(0, 7, 16, 1);
+        ctx.fillRect(0, 15, 16, 1);
+        ctx.fillRect(7, 0, 1, 7);
+        ctx.fillRect(12, 8, 1, 7);
+        // Highlights
+        ctx.fillStyle = '#71717a';
+        ctx.fillRect(1, 1, 6, 2);
+        ctx.fillRect(8, 1, 7, 2);
+        ctx.fillRect(1, 9, 10, 2);
+      });
+
+      createTileTexture('stone_circular', ctx => {
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(0, 0, 16, 16);
+        // Round cobbles
+        ctx.fillStyle = '#334155';
+        ctx.strokeRect(1.5, 1.5, 13, 13);
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(4, 4, 8, 8);
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(5, 5, 6, 6);
+      });
+
+      // --- WOODEN DOCKS TILES (Act 2) ---
+      createTileTexture('wood_planks', ctx => {
+        ctx.fillStyle = '#5c4033';
+        ctx.fillRect(0, 0, 16, 16);
+        // Planks separation
+        ctx.fillStyle = '#2b1d17';
+        ctx.fillRect(0, 5, 16, 1);
+        ctx.fillRect(0, 11, 16, 1);
+        // Nails
+        ctx.fillStyle = '#8b5a2b';
+        ctx.fillRect(2, 1, 12, 2);
+        ctx.fillRect(1, 7, 14, 2);
+        ctx.fillRect(3, 13, 11, 2);
+        ctx.fillStyle = '#1a110d';
+        ctx.fillRect(2, 2, 1, 1);
+        ctx.fillRect(13, 8, 1, 1);
+      });
+
+      // --- WATER TILES (Act 2) ---
+      createTileTexture('water_deep', ctx => {
+        ctx.fillStyle = '#1e3a8a';
+        ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#2563eb';
+        ctx.fillRect(2, 4, 6, 2);
+        ctx.fillRect(9, 11, 5, 2);
+        ctx.fillStyle = '#60a5fa';
+        ctx.fillRect(3, 4, 3, 1);
+        ctx.fillRect(10, 11, 2, 1);
+      });
+
+      // --- LAVA HONEYCOMB TILES (Act 3 - RotMG Hive style) ---
+      createTileTexture('lava_honeycomb', ctx => {
+        ctx.fillStyle = '#ea580c';
+        ctx.fillRect(0, 0, 16, 16);
+        // Hex borders
+        ctx.fillStyle = '#c2410c';
+        ctx.strokeRect(0.5, 0.5, 15, 15);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(4, 4, 8, 8);
+        ctx.fillStyle = '#fb923c';
+        ctx.fillRect(3, 3, 10, 2);
+      });
+
+      createTileTexture('obsidian_ground', ctx => {
+        ctx.fillStyle = '#18181b';
+        ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#27272a';
+        ctx.fillRect(2, 2, 5, 5);
+        ctx.fillRect(9, 9, 6, 5);
+        ctx.fillStyle = '#581c87';
+        ctx.fillRect(4, 4, 2, 2);
+        ctx.fillRect(11, 11, 2, 2);
+      });
+
+      // --- ACT 1 EXPANDED FLOORS ---
+      createTileTexture('mossy_cobblestone', ctx => {
+        ctx.fillStyle = '#3a3f35';
+        ctx.fillRect(0, 0, 16, 16);
+        const stones = [
+          {x:1, y:1, w:6, h:5, c:'#4e5549'},
+          {x:8, y:1, w:7, h:6, c:'#444b40'},
+          {x:1, y:7, w:7, h:4, c:'#41473b'},
+          {x:9, y:8, w:6, h:4, c:'#4c5346'},
+          {x:2, y:12, w:6, h:3, c:'#464d42'}
+        ];
+        stones.forEach(s => {
+          ctx.fillStyle = s.c;
+          ctx.fillRect(s.x, s.y, s.w, s.h);
+        });
+        ctx.fillStyle = '#2f6628';
+        ctx.fillRect(5, 4, 3, 3);
+        ctx.fillRect(1, 10, 4, 2);
+        ctx.fillStyle = '#4c8a38';
+        ctx.fillRect(6, 4, 1, 2);
+      });
+
+      createTileTexture('autumn_leaves', ctx => {
+        ctx.fillStyle = '#5a3d24';
+        ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#49301a';
+        ctx.fillRect(2, 3, 4, 3);
+        ctx.fillRect(9, 9, 5, 4);
+        const leaves = [
+          {x: 2, y: 1, c: '#c85a17'}, {x: 8, y: 2, c: '#a02e12'},
+          {x: 13, y: 5, c: '#d99b26'}, {x: 5, y: 7, c: '#ba4318'},
+          {x: 11, y: 9, c: '#e5a82e'}, {x: 7, y: 13, c: '#c9541a'}
+        ];
+        leaves.forEach(l => {
+          ctx.fillStyle = l.c;
+          ctx.fillRect(l.x, l.y, 2, 1);
+          ctx.fillRect(l.x, l.y + 1, 1, 1);
+        });
+      });
+
+      createTileTexture('ruined_tiles', ctx => {
+        ctx.fillStyle = '#282b26';
+        ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#525a50'; ctx.fillRect(1, 1, 6, 6);
+        ctx.fillStyle = '#485046'; ctx.fillRect(9, 1, 6, 6);
+        ctx.fillRect(1, 9, 6, 6);
+        ctx.fillStyle = '#41483f'; ctx.fillRect(9, 9, 6, 6);
+        ctx.fillStyle = '#1c1e1a';
+        ctx.fillRect(4, 3, 2, 3);
+        ctx.fillRect(12, 4, 3, 2);
+      });
+
+      createTileTexture('cemetery_soil', ctx => {
+        ctx.fillStyle = '#262429';
+        ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#1c1b1f';
+        ctx.fillRect(1, 2, 5, 3);
+        ctx.fillRect(8, 7, 6, 4);
+        ctx.fillStyle = '#7a7682';
+        ctx.fillRect(10, 2, 3, 1);
+        ctx.fillRect(4, 8, 2, 1);
+        ctx.fillStyle = '#c5c2b8';
+        ctx.fillRect(5, 6, 2, 1);
+      });
+
+      // --- ACT 2 EXPANDED FLOORS ---
+      createTileTexture('toxic_mud', ctx => {
+        ctx.fillStyle = '#1e2d1d';
+        ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#293e27';
+        ctx.fillRect(2, 2, 5, 4);
+        ctx.fillRect(9, 8, 5, 5);
+        ctx.fillStyle = '#3ebd3e';
+        ctx.fillRect(4, 4, 3, 2);
+        ctx.fillRect(11, 10, 2, 2);
+        ctx.fillStyle = '#8df567';
+        ctx.fillRect(5, 4, 1, 1);
+      });
+
+      createTileTexture('sunken_tiles', ctx => {
+        ctx.fillStyle = '#17363f';
+        ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#234a54';
+        ctx.fillRect(1, 1, 6, 6);
+        ctx.fillRect(9, 1, 6, 6);
+        ctx.fillRect(1, 9, 6, 6);
+        ctx.fillRect(9, 9, 6, 6);
+        ctx.fillStyle = '#3da3ab';
+        ctx.fillRect(3, 2, 3, 1);
+        ctx.fillRect(2, 11, 3, 1);
+      });
+
+      createTileTexture('wet_pebbles', ctx => {
+        ctx.fillStyle = '#1f2a30';
+        ctx.fillRect(0, 0, 16, 16);
+        const pebbles = [
+          {x:1, y:1, w:3, h:2, c:'#3c4e57'},
+          {x:6, y:2, w:4, h:3, c:'#34444d'},
+          {x:12, y:1, w:3, h:3, c:'#3a4a52'},
+          {x:2, y:6, w:4, h:3, c:'#2e3e47'},
+          {x:8, y:7, w:3, h:2, c:'#384a54'},
+          {x:1, y:11, w:3, h:3, c:'#3a4b54'},
+          {x:6, y:12, w:4, h:3, c:'#2d3d45'}
+        ];
+        pebbles.forEach(p => {
+          ctx.fillStyle = p.c;
+          ctx.fillRect(p.x, p.y, p.w, p.h);
+          ctx.fillStyle = '#9fc3d4';
+          ctx.fillRect(p.x + 1, p.y, 1, 1);
+        });
+      });
+
+      createTileTexture('rotted_planks', ctx => {
+        ctx.fillStyle = '#1c1b18';
+        ctx.fillRect(0, 0, 16, 16);
+        [0, 4, 8, 12].forEach(y => {
+          ctx.fillStyle = '#363028';
+          ctx.fillRect(0, y, 16, 3);
+          ctx.fillStyle = '#2c4029';
+          ctx.fillRect(12, y, 3, 1);
+          ctx.fillStyle = '#6e4428';
+          ctx.fillRect(3, y + 1, 1, 1);
+        });
+      });
+
+      // --- ACT 3 EXPANDED FLOORS ---
+      createTileTexture('ash_ground', ctx => {
+        ctx.fillStyle = '#211e20';
+        ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#2b2729';
+        ctx.fillRect(1, 2, 6, 4);
+        ctx.fillRect(9, 7, 6, 5);
+        ctx.fillStyle = '#ff4d00';
+        ctx.fillRect(6, 4, 1, 1);
+        ctx.fillRect(12, 10, 1, 1);
+      });
+
+      createTileTexture('metal_grate', ctx => {
+        ctx.fillStyle = '#140c06';
+        ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#4a1e08';
+        ctx.fillRect(2, 2, 4, 4); ctx.fillRect(10, 2, 4, 4);
+        ctx.fillRect(2, 10, 4, 4); ctx.fillRect(10, 10, 4, 4);
+        ctx.fillStyle = '#474a52';
+        ctx.fillRect(0, 0, 16, 2); ctx.fillRect(0, 7, 16, 2); ctx.fillRect(0, 14, 16, 2);
+        ctx.fillRect(0, 0, 2, 16); ctx.fillRect(7, 0, 2, 16); ctx.fillRect(14, 0, 2, 16);
+        ctx.fillStyle = '#9ca3af';
+        ctx.fillRect(7, 7, 1, 1); ctx.fillRect(14, 7, 1, 1);
+      });
+
+      createTileTexture('sulfur_crust', ctx => {
+        ctx.fillStyle = '#3d3016';
+        ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#5c4819';
+        ctx.fillRect(1, 1, 7, 5); ctx.fillRect(8, 7, 7, 6);
+        ctx.fillStyle = '#b8a31f';
+        ctx.fillRect(3, 2, 4, 3); ctx.fillRect(10, 8, 4, 3);
+        ctx.fillStyle = '#dfcb2f';
+        ctx.fillRect(4, 2, 2, 2);
+      });
+
+      createTileTexture('molten_cracks', ctx => {
+        ctx.fillStyle = '#1c1517';
+        ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#2a2225';
+        ctx.fillRect(1, 1, 6, 6); ctx.fillRect(9, 1, 6, 5);
+        ctx.fillRect(1, 9, 6, 6); ctx.fillRect(9, 8, 6, 7);
+        ctx.fillStyle = '#991b1b';
+        ctx.fillRect(7, 0, 2, 16); ctx.fillRect(0, 7, 16, 2);
+        ctx.fillStyle = '#ea580c';
+        ctx.fillRect(7, 1, 1, 14); ctx.fillRect(1, 7, 14, 1);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(7, 7, 2, 2);
+      });
+    }
+
+    // Generate RotMG iconic props (trees, rocks, graves, walls)
+    function initProps() {
+      // 1. Pine Tree (RotMG iconic green tiered cone) 16x24
+      createPropTexture('prop_tree_pine', 16, 24, ctx => {
+        // Shadow on ground
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+        ctx.beginPath();
+        ctx.ellipse(8, 22, 6, 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Trunk
+        ctx.fillStyle = '#5c4033';
+        ctx.fillRect(7, 16, 3, 6);
+        // Pine foliage tier 3 (bottom)
+        ctx.fillStyle = '#14532d';
+        ctx.fillRect(3, 12, 11, 5);
+        ctx.fillStyle = '#16a34a';
+        ctx.fillRect(4, 11, 9, 3);
+        // Tier 2 (middle)
+        ctx.fillStyle = '#15803d';
+        ctx.fillRect(5, 7, 7, 5);
+        ctx.fillStyle = '#22c55e';
+        ctx.fillRect(6, 6, 5, 2);
+        // Tier 1 (top)
+        ctx.fillStyle = '#166534';
+        ctx.fillRect(7, 2, 3, 5);
+        ctx.fillStyle = '#4ade80';
+        ctx.fillRect(7, 1, 2, 2);
+      });
+
+      // 2. Dead/Brown Tree 16x24
+      createPropTexture('prop_tree_dead', 16, 24, ctx => {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+        ctx.beginPath();
+        ctx.ellipse(8, 22, 5, 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#451a03';
+        ctx.fillRect(7, 10, 3, 12);
+        ctx.fillRect(4, 6, 3, 4);
+        ctx.fillRect(10, 4, 3, 5);
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(8, 11, 1, 10);
+      });
+
+      // 3. Gray Round Rock (RotMG boulder) 16x16
+      createPropTexture('prop_rock_gray', 16, 16, ctx => {
+        // Shadow
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+        ctx.beginPath();
+        ctx.ellipse(8, 14, 6, 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Rock body
+        ctx.fillStyle = '#3f3f46';
+        ctx.beginPath();
+        ctx.ellipse(8, 9, 6, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Highlight top
+        ctx.fillStyle = '#71717a';
+        ctx.beginPath();
+        ctx.ellipse(7, 7, 4, 3, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#a1a1aa';
+        ctx.fillRect(6, 5, 2, 2);
+      });
+
+      // 4. White Cross Gravestone (RotMG iconic graveyard death marker) 16x16
+      createPropTexture('prop_cross_grave', 16, 16, ctx => {
+        // Shadow
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+        ctx.fillRect(5, 14, 8, 2);
+        // Dark outline
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(6, 2, 4, 13);
+        ctx.fillRect(3, 5, 10, 4);
+        // White cross fill
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(7, 3, 2, 11);
+        ctx.fillRect(4, 6, 8, 2);
+        // Light blue highlight
+        ctx.fillStyle = '#93c5fd';
+        ctx.fillRect(7, 3, 1, 11);
+      });
+
+      // 5. Wooden Barrel 16x16
+      createPropTexture('prop_barrel', 16, 16, ctx => {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+        ctx.fillRect(3, 13, 10, 2);
+        ctx.fillStyle = '#6b461f';
+        ctx.fillRect(4, 3, 8, 10);
+        ctx.fillRect(3, 5, 10, 6);
+        ctx.fillStyle = '#374151';
+        ctx.fillRect(3, 5, 10, 1);
+        ctx.fillRect(3, 10, 10, 1);
+        ctx.fillStyle = '#855829';
+        ctx.fillRect(5, 3, 2, 10);
+      });
+
+      // --- 12 EXPANDED PROPS (ACTS 1, 2, 3) ---
+      // Act 1: Torch Post 16x24
+      createPropTexture('prop_torch_post', 16, 24, ctx => {
+        ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(5, 22, 6, 2);
+        ctx.fillStyle = '#4a2f13'; ctx.fillRect(7, 8, 3, 15);
+        ctx.fillStyle = '#6b461f'; ctx.fillRect(7, 8, 1, 15);
+        ctx.fillStyle = '#2b2d42'; ctx.fillRect(5, 6, 7, 3);
+        ctx.fillStyle = '#ea580c'; ctx.fillRect(6, 1, 4, 4);
+        ctx.fillStyle = '#facc15'; ctx.fillRect(7, 2, 2, 3);
+      });
+
+      // Act 1: Wooden Crate 16x16
+      createPropTexture('prop_crate_wood', 16, 16, ctx => {
+        ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(1, 14, 14, 2);
+        ctx.fillStyle = '#6b461f'; ctx.fillRect(2, 2, 12, 12);
+        ctx.fillStyle = '#855829'; ctx.fillRect(3, 3, 10, 10);
+        ctx.fillStyle = '#374151';
+        ctx.fillRect(2, 2, 12, 2); ctx.fillRect(2, 12, 12, 2);
+        ctx.fillRect(2, 2, 2, 12); ctx.fillRect(12, 2, 2, 12);
+        ctx.fillStyle = '#9ca3af'; ctx.fillRect(2, 2, 1, 1); ctx.fillRect(13, 2, 1, 1);
+      });
+
+      // Act 1: Hay Bale 16x16
+      createPropTexture('prop_hay_bale', 16, 16, ctx => {
+        ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(1, 13, 14, 3);
+        ctx.fillStyle = '#ca8a04'; ctx.fillRect(2, 3, 12, 11);
+        ctx.fillStyle = '#eab308'; ctx.fillRect(2, 3, 12, 4);
+        ctx.fillStyle = '#78350f'; ctx.fillRect(5, 3, 1, 11); ctx.fillRect(10, 3, 1, 11);
+      });
+
+      // Act 1: Shrine Stone 16x24
+      createPropTexture('prop_shrine_stone', 16, 24, ctx => {
+        ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(2, 21, 12, 3);
+        ctx.fillStyle = '#374151'; ctx.fillRect(3, 18, 10, 4);
+        ctx.fillStyle = '#475569'; ctx.fillRect(5, 4, 6, 14);
+        ctx.fillStyle = '#06b6d4'; ctx.fillRect(7, 8, 2, 5); ctx.fillRect(6, 10, 4, 1);
+        ctx.fillStyle = '#67e8f9'; ctx.fillRect(7, 9, 2, 2);
+      });
+
+      // Act 2: Dock Bollard 16x16
+      createPropTexture('prop_dock_bollard', 16, 16, ctx => {
+        ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(3, 13, 10, 3);
+        ctx.fillStyle = '#3f2c1d'; ctx.fillRect(5, 4, 6, 10);
+        ctx.fillStyle = '#6e4f3c'; ctx.fillRect(4, 3, 8, 2);
+        ctx.fillStyle = '#92785c'; ctx.fillRect(4, 7, 8, 2); ctx.fillRect(4, 10, 8, 2);
+      });
+
+      // Act 2: Sunken Urn 16x16
+      createPropTexture('prop_urn_sunken', 16, 16, ctx => {
+        ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(3, 13, 10, 3);
+        ctx.fillStyle = '#2f4f4f'; ctx.fillRect(4, 4, 8, 9);
+        ctx.fillStyle = '#3a6060'; ctx.fillRect(5, 2, 6, 2);
+        ctx.fillStyle = '#10b981'; ctx.fillRect(7, 5, 2, 3); ctx.fillRect(5, 11, 3, 2);
+      });
+
+      // Act 2: Toxic Mushroom 16x16
+      createPropTexture('prop_toxic_mushroom', 16, 16, ctx => {
+        ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(2, 13, 12, 3);
+        ctx.fillStyle = '#334155'; ctx.fillRect(6, 8, 3, 6);
+        ctx.fillStyle = '#065f46'; ctx.fillRect(3, 4, 9, 4);
+        ctx.fillStyle = '#34d399'; ctx.fillRect(5, 3, 2, 2); ctx.fillRect(9, 4, 2, 2);
+      });
+
+      // Act 2: Ribcage Bones 16x16
+      createPropTexture('prop_ribcage_bones', 16, 16, ctx => {
+        ctx.fillStyle = '#1c2826'; ctx.fillRect(2, 8, 12, 6);
+        ctx.fillStyle = '#94a3b8'; ctx.fillRect(3, 7, 10, 2);
+        [4, 7, 10].forEach(rx => {
+          ctx.fillStyle = '#cbd5e1';
+          ctx.fillRect(rx, 3, 1, 5); ctx.fillRect(rx, 9, 1, 4);
+        });
+      });
+
+      // Act 3: Iron Anvil 16x16
+      createPropTexture('prop_anvil_iron', 16, 16, ctx => {
+        ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(1, 14, 14, 2);
+        ctx.fillStyle = '#27272a'; ctx.fillRect(3, 11, 10, 4);
+        ctx.fillStyle = '#475569'; ctx.fillRect(6, 8, 4, 3);
+        ctx.fillStyle = '#64748b'; ctx.fillRect(3, 4, 10, 4);
+        ctx.fillStyle = '#94a3b8'; ctx.fillRect(1, 5, 2, 2);
+        ctx.fillStyle = '#f97316'; ctx.fillRect(7, 3, 2, 2);
+      });
+
+      // Act 3: Lava Geyser 16x16
+      createPropTexture('prop_lava_geyser', 16, 16, ctx => {
+        ctx.fillStyle = '#1c1917'; ctx.fillRect(2, 8, 12, 7);
+        ctx.fillStyle = '#7c2d12'; ctx.fillRect(6, 5, 4, 2);
+        ctx.fillStyle = '#ea580c'; ctx.fillRect(6, 5, 4, 1);
+        ctx.fillStyle = '#ffedd5'; ctx.fillRect(7, 2, 2, 2);
+      });
+
+      // Act 3: Sulfur Crystal 16x16
+      createPropTexture('prop_crystal_sulfur', 16, 16, ctx => {
+        ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fillRect(2, 13, 12, 3);
+        ctx.fillStyle = '#292524'; ctx.fillRect(3, 10, 10, 4);
+        ctx.fillStyle = '#ca8a04'; ctx.fillRect(7, 3, 3, 9);
+        ctx.fillStyle = '#facc15'; ctx.fillRect(8, 2, 1, 2); ctx.fillRect(7, 4, 1, 7);
+      });
+
+      // Act 3: Chain Spire 16x24
+      createPropTexture('prop_chain_spire', 16, 24, ctx => {
+        ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(3, 21, 10, 3);
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(4, 18, 8, 4);
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(6, 4, 4, 15);
+        ctx.fillStyle = '#475569'; ctx.fillRect(5, 2, 6, 2);
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(4, 5, 1, 2); ctx.fillRect(3, 8, 1, 2);
+        ctx.fillRect(11, 5, 1, 2); ctx.fillRect(12, 8, 1, 2);
+      });
+
+      // =======================================================================
+      // STANDARDIZED ROTMG 2.5D WALL GENERATOR: wall_{act}_{biome}_{direction}
+      // Naming convention: wall_[act]_[biome]_[direction]
+      // Directions: 'north', 'south', 'east', 'west', 'corner_nw', 'corner_ne', 'corner_sw', 'corner_se', 'pillar', 't_south'
+      // =======================================================================
+      function registerWallSet(act, biome, colors) {
+        const { topBase, topLit, topGroove, frontFace, mortar, shadowLeft, shadowRight } = colors;
+
+        // 1. NORTH (Upper horizontal wall):
+        // Flat illuminated top surface running West-East, connecting floor below
+        createPropTexture(`wall_${act}_${biome}_north`, 16, 24, ctx => {
+          ctx.fillStyle = topBase;
+          ctx.fillRect(0, 4, 16, 14);
+          ctx.fillStyle = topLit;
+          ctx.fillRect(0, 4, 16, 2); // Northern bright rim
+          ctx.fillStyle = topGroove;
+          ctx.fillRect(7, 4, 1, 14); // Mortar line
+          ctx.fillStyle = frontFace;
+          ctx.fillRect(0, 18, 16, 6);
+          ctx.fillStyle = mortar;
+          ctx.fillRect(0, 23, 16, 1);
+        });
+
+        // 2. SOUTH (Lower horizontal front wall):
+        // Top cap + full 14px high brick front face drop
+        createPropTexture(`wall_${act}_${biome}_south`, 16, 24, ctx => {
+          ctx.fillStyle = topBase;
+          ctx.fillRect(0, 4, 16, 6);
+          ctx.fillStyle = topLit;
+          ctx.fillRect(0, 4, 16, 2);
+          ctx.fillStyle = frontFace;
+          ctx.fillRect(0, 10, 16, 14);
+          ctx.fillStyle = mortar;
+          ctx.fillRect(0, 16, 16, 1);
+          ctx.fillRect(0, 23, 16, 1);
+          ctx.fillRect(7, 10, 1, 6);
+          ctx.fillRect(13, 17, 1, 7);
+        });
+
+        // 3. WEST (Left vertical wall running North to South):
+        // Outer dark shadow on West edge (x: 0..2)
+        // Top surface extending East (x: 3..15)
+        createPropTexture(`wall_${act}_${biome}_west`, 16, 24, ctx => {
+          // Top surface base
+          ctx.fillStyle = topBase;
+          ctx.fillRect(0, 4, 16, 16);
+          // Dark shadow edge on the outside left (West)
+          ctx.fillStyle = shadowLeft;
+          ctx.fillRect(0, 4, 3, 20);
+          // Highlight rim on inner top
+          ctx.fillStyle = topLit;
+          ctx.fillRect(3, 4, 13, 2);
+          // Horizontal mortar rhythm
+          ctx.fillStyle = topGroove;
+          ctx.fillRect(3, 12, 13, 1);
+          // Front lip connection
+          ctx.fillStyle = frontFace;
+          ctx.fillRect(3, 20, 13, 4);
+        });
+
+        // 4. EAST (Right vertical wall running North to South):
+        // Top surface on West (x: 0..12)
+        // Dark shadow drop on East edge (x: 13..15)
+        createPropTexture(`wall_${act}_${biome}_east`, 16, 24, ctx => {
+          // Top surface base
+          ctx.fillStyle = topBase;
+          ctx.fillRect(0, 4, 16, 16);
+          // Dark shadow edge on the outside right (East)
+          ctx.fillStyle = shadowRight;
+          ctx.fillRect(13, 4, 3, 20);
+          // Highlight rim on top
+          ctx.fillStyle = topLit;
+          ctx.fillRect(0, 4, 13, 2);
+          // Horizontal mortar rhythm
+          ctx.fillStyle = topGroove;
+          ctx.fillRect(0, 12, 13, 1);
+          // Front lip connection
+          ctx.fillStyle = frontFace;
+          ctx.fillRect(0, 20, 13, 4);
+        });
+
+        // 5. CORNER_NW (North-West corner: turns East and South):
+        createPropTexture(`wall_${act}_${biome}_corner_nw`, 16, 24, ctx => {
+          ctx.fillStyle = topBase;
+          ctx.fillRect(0, 4, 16, 16);
+          ctx.fillStyle = topLit;
+          ctx.fillRect(0, 4, 16, 2);
+          ctx.fillStyle = shadowLeft;
+          ctx.fillRect(0, 4, 3, 20);
+          ctx.fillStyle = frontFace;
+          ctx.fillRect(3, 20, 13, 4);
+        });
+
+        // 6. CORNER_NE (North-East corner: turns West and South):
+        createPropTexture(`wall_${act}_${biome}_corner_ne`, 16, 24, ctx => {
+          ctx.fillStyle = topBase;
+          ctx.fillRect(0, 4, 16, 16);
+          ctx.fillStyle = topLit;
+          ctx.fillRect(0, 4, 16, 2);
+          ctx.fillStyle = shadowRight;
+          ctx.fillRect(13, 4, 3, 20);
+          ctx.fillStyle = frontFace;
+          ctx.fillRect(0, 20, 13, 4);
+        });
+
+        // 7. CORNER_SW (South-West corner: turns North and East):
+        createPropTexture(`wall_${act}_${biome}_corner_sw`, 16, 24, ctx => {
+          ctx.fillStyle = topBase;
+          ctx.fillRect(0, 4, 16, 6);
+          ctx.fillStyle = topLit;
+          ctx.fillRect(0, 4, 16, 2);
+          ctx.fillStyle = frontFace;
+          ctx.fillRect(0, 10, 16, 14);
+          ctx.fillStyle = mortar;
+          ctx.fillRect(0, 16, 16, 1);
+          ctx.fillRect(0, 23, 16, 1);
+          ctx.fillStyle = shadowLeft;
+          ctx.fillRect(0, 4, 3, 20);
+        });
+
+        // 8. CORNER_SE (South-East corner: turns North and West):
+        createPropTexture(`wall_${act}_${biome}_corner_se`, 16, 24, ctx => {
+          ctx.fillStyle = topBase;
+          ctx.fillRect(0, 4, 16, 6);
+          ctx.fillStyle = topLit;
+          ctx.fillRect(0, 4, 16, 2);
+          ctx.fillStyle = frontFace;
+          ctx.fillRect(0, 10, 16, 14);
+          ctx.fillStyle = mortar;
+          ctx.fillRect(0, 16, 16, 1);
+          ctx.fillRect(0, 23, 16, 1);
+          ctx.fillStyle = shadowRight;
+          ctx.fillRect(13, 4, 3, 20);
+        });
+
+        // 9. PILLAR (Isolated 1x1 Wall column):
+        createPropTexture(`wall_${act}_${biome}_pillar`, 16, 24, ctx => {
+          ctx.fillStyle = topBase;
+          ctx.fillRect(2, 4, 12, 6);
+          ctx.fillStyle = topLit;
+          ctx.fillRect(2, 4, 12, 2);
+          ctx.fillStyle = frontFace;
+          ctx.fillRect(2, 10, 12, 14);
+          ctx.fillStyle = shadowLeft;
+          ctx.fillRect(0, 4, 2, 20);
+          ctx.fillStyle = shadowRight;
+          ctx.fillRect(14, 4, 2, 20);
+        });
+
+        // 10. T_SOUTH (T-Junction facing South):
+        createPropTexture(`wall_${act}_${biome}_t_south`, 16, 24, ctx => {
+          ctx.fillStyle = topBase;
+          ctx.fillRect(0, 4, 16, 6);
+          ctx.fillStyle = topLit;
+          ctx.fillRect(0, 4, 16, 2);
+          ctx.fillStyle = frontFace;
+          ctx.fillRect(0, 10, 16, 14);
+          ctx.fillStyle = mortar;
+          ctx.fillRect(7, 10, 2, 14);
+        });
+      }
+
+      // Register Act I: The Forsaken Valley (fv) Wall Sets
+      registerWallSet('fv', 'forest', {
+        topBase: '#64748b', topLit: '#94a3b8', topGroove: '#475569',
+        frontFace: '#334155', mortar: '#1e293b', shadowLeft: '#1e293b', shadowRight: '#0f172a'
+      });
+      registerWallSet('fv', 'town', {
+        topBase: '#78716c', topLit: '#a8a29e', topGroove: '#57534e',
+        frontFace: '#44403c', mortar: '#292524', shadowLeft: '#292524', shadowRight: '#1c1917'
+      });
+      registerWallSet('fv', 'stone', {
+        topBase: '#52525b', topLit: '#71717a', topGroove: '#3f3f46',
+        frontFace: '#27272a', mortar: '#18181b', shadowLeft: '#18181b', shadowRight: '#09090b'
+      });
+
+      // Register Act II: The Sunken Catacombs (sc) Wall Sets
+      registerWallSet('sc', 'catacombs', {
+        topBase: '#0d9488', topLit: '#2dd4bf', topGroove: '#115e59',
+        frontFace: '#134e4a', mortar: '#042f2e', shadowLeft: '#042f2e', shadowRight: '#021817'
+      });
+      registerWallSet('sc', 'docks', {
+        topBase: '#854d0e', topLit: '#ca8a04', topGroove: '#713f12',
+        frontFace: '#451a03', mortar: '#260e02', shadowLeft: '#260e02', shadowRight: '#150801'
+      });
+
+      // Register Act III: The Molten Bastion (mb) Wall Sets
+      registerWallSet('mb', 'forge', {
+        topBase: '#475569', topLit: '#f97316', topGroove: '#334155',
+        frontFace: '#1e293b', mortar: '#ea580c', shadowLeft: '#0f172a', shadowRight: '#020617'
+      });
+      registerWallSet('mb', 'lava', {
+        topBase: '#7c2d12', topLit: '#f59e0b', topGroove: '#451a03',
+        frontFace: '#292524', mortar: '#b45309', shadowLeft: '#1c1917', shadowRight: '#0c0a09'
+      });
+
+      // 11. Barrel / Crate (Act 2) 16x16
+      createPropTexture('prop_barrel', 16, 16, ctx => {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+        ctx.beginPath();
+        ctx.ellipse(8, 14, 5, 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(4, 4, 8, 10);
+        // Iron bands
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(4, 6, 8, 1);
+        ctx.fillRect(4, 11, 8, 1);
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(5, 5, 2, 8);
+      });
+    }
+
+    // =========================================================================
+    // 3. MAP STATE & PROCEDURAL GENERATION ENGINE
+    // =========================================================================
+    let currentAct = 1;
+    let currentZoneIndex = 1; // Default: Whispering Woods
+    let currentSeed = 1337;
+    let cameraX = 512;
+    let cameraY = 512;
+    let cameraZoom = 2.0;
+
+    let isDragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+
+    let selectedBrushType = 'prop'; // 'tile' or 'prop'
+    let selectedBrushKey = 'prop_tree_pine';
+
+
+    // Grid data
+    const mapTiles = []; // 64x64 strings of tile keys
+    const mapProps = []; // 64x64 null or prop keys
+
+    // Multi-octave Pseudo-Random & Perlin Noise Generator
+    function pseudoRandom2D(x, y, seed) {
+      const n = Math.sin(x * 12.9898 + y * 78.233 + seed * 137.54) * 43758.5453123;
+      return n - Math.floor(n);
+    }
+
+    function smoothNoise2D(x, y, seed) {
+      const iX = Math.floor(x);
+      const iY = Math.floor(y);
+      const fX = x - iX;
+      const fY = y - iY;
+
+      // Smoothstep interpolation
+      const u = fX * fX * (3.0 - 2.0 * fX);
+      const v = fY * fY * (3.0 - 2.0 * fY);
+
+      const a = pseudoRandom2D(iX, iY, seed);
+      const b = pseudoRandom2D(iX + 1, iY, seed);
+      const c = pseudoRandom2D(iX, iY + 1, seed);
+      const d = pseudoRandom2D(iX + 1, iY + 1, seed);
+
+      return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+    }
+
+    function multiOctaveNoise(x, y, seed, octaves = 3) {
+      let total = 0;
+      let frequency = 0.08;
+      let amplitude = 1.0;
+      let maxValue = 0;
+      for (let i = 0; i < octaves; i++) {
+        total += smoothNoise2D(x * frequency, y * frequency, seed + i * 50) * amplitude;
+        maxValue += amplitude;
+        amplitude *= 0.5;
+        frequency *= 2.0;
+      }
+      return total / maxValue;
+    }
+
+    // Streamlined 4-Direction Autotiling Resolver (North, South, East, West)
+    function resolveWallDirection(wallGrid, x, y, gridSize = GRID_SIZE) {
+      const isW = (gx, gy) => {
+        if (gx < 0 || gx >= gridSize || gy < 0 || gy >= gridSize) return false;
+        return !!wallGrid[gy][gx];
+      };
+
+      const n = isW(x, y - 1);
+      const s = isW(x, y + 1);
+      const w = isW(x - 1, y);
+      const e = isW(x + 1, y);
+
+      // In 4-direction layout:
+      // South face: has open ground directly to the south (!s)
+      if (!s) return 'south';
+      // North face: top boundary of room (!n)
+      if (!n) return 'north';
+      // Lateral walls
+      if (!e) return 'east';
+      if (!w) return 'west';
+
+      // Default horizontal/front wall
+      return 'south';
+    }
+
+    // Reactive Direction Mapping Registry (Allows changing what sprite each direction uses in real-time)
+    const DEFAULT_DIRECTION_RULES = {
+      north: 'north',
+      south: 'south',
+      east: 'east',
+      west: 'west',
+      corner_nw: 'corner_nw',
+      corner_ne: 'corner_ne',
+      corner_sw: 'corner_sw',
+      corner_se: 'corner_se',
+      t_south: 't_south',
+      pillar: 'pillar'
+    };
+
+    // Load from localStorage or use defaults
+    let directionRuleOverrides = {};
+    try {
+      const saved = localStorage.getItem('myriad_map_direction_rules');
+      if (saved) directionRuleOverrides = JSON.parse(saved);
+    } catch (e) {}
+    directionRuleOverrides = { ...DEFAULT_DIRECTION_RULES, ...directionRuleOverrides };
+
+    function getWallSpriteKey(actCode, biomeCode, direction) {
+      // Map direction through reactive rule overrides if specified
+      const targetDir = directionRuleOverrides[direction] || direction;
+      const key = `wall_${actCode}_${biomeCode}_${targetDir}`;
+      if (PROP_CANVASES[key]) return key;
+      // Fallback to default fv_forest set
+      return `wall_fv_forest_${targetDir}`;
+    }
+
+    function renderTileRuleControls() {
+      const container = document.getElementById('tileRuleControls');
+      if (!container) return;
+      container.innerHTML = '';
+
+      const directions = [
+        { id: 'north', label: 'North (Top)' },
+        { id: 'south', label: 'South (Front)' },
+        { id: 'east', label: 'East (Right)' },
+        { id: 'west', label: 'West (Left)' },
+        { id: 'corner_nw', label: 'Corner NW' },
+        { id: 'corner_ne', label: 'Corner NE' },
+        { id: 'corner_sw', label: 'Corner SW' },
+        { id: 'corner_se', label: 'Corner SE' },
+        { id: 't_south', label: 'T-Junction' },
+        { id: 'pillar', label: 'Pillar (1x1)' }
+      ];
+
+      directions.forEach(d => {
+        const row = document.createElement('div');
+        row.style.display = 'flex';
+        row.style.alignItems = 'center';
+        row.style.justifyContent = 'space-between';
+        row.style.gap = '6px';
+        row.style.fontSize = '9px';
+
+        const label = document.createElement('span');
+        label.innerText = d.label;
+        label.style.color = '#cbd5e1';
+        label.style.minWidth = '80px';
+
+        const select = document.createElement('select');
+        select.style.background = '#090a10';
+        select.style.border = '1px solid #334155';
+        select.style.color = '#fef08a';
+        select.style.fontSize = '9px';
+        select.style.padding = '2px 4px';
+        select.style.borderRadius = '3px';
+        select.style.flex = '1';
+
+        directions.forEach(opt => {
+          const o = document.createElement('option');
+          o.value = opt.id;
+          o.innerText = opt.id;
+          if (directionRuleOverrides[d.id] === opt.id) o.selected = true;
+          select.appendChild(o);
+        });
+
+        select.onchange = (e) => {
+          directionRuleOverrides[d.id] = e.target.value;
+          try {
+            localStorage.setItem('myriad_map_direction_rules', JSON.stringify(directionRuleOverrides));
+          } catch (err) {}
+          renderDedicatedPrefab();
+          render();
+        };
+
+        row.appendChild(label);
+        row.appendChild(select);
+        container.appendChild(row);
+      });
+    }
+
+    function exportTileRulesJson() {
+      const jsonStr = JSON.stringify(directionRuleOverrides, null, 2);
+      navigator.clipboard.writeText(jsonStr).then(() => {
+        alert('Configuracao JSON copiada para a area de transferencia! Agora e so colar no chat com o Cafe.');
+      }).catch(() => {
+        prompt('Copie o JSON abaixo:', jsonStr);
+      });
+    }
+
+    function resetTileRulesToDefault() {
+      directionRuleOverrides = { ...DEFAULT_DIRECTION_RULES };
+      try {
+        localStorage.removeItem('myriad_map_direction_rules');
+      } catch (err) {}
+      renderTileRuleControls();
+      renderDedicatedPrefab();
+      render();
+    }
+
+    // Generate zone layout procedurally with true organic noise and autotiled walls
+    function generateZoneMap(zone, seed) {
+      currentSeed = seed;
+
+      // Map act and biome codes accurately to existing sprite sets
+      let actCode = 'fv';
+      if (currentAct === 2) actCode = 'sc';
+      else if (currentAct === 3) actCode = 'mb';
+
+      let biomeCode = 'forest';
+      if (currentAct === 1) {
+        if (zone.biome.includes('town')) biomeCode = 'town';
+        else if (zone.biome.includes('stone') || zone.biome.includes('keep') || zone.biome.includes('cemetery')) biomeCode = 'stone';
+        else biomeCode = 'forest';
+      } else if (currentAct === 2) {
+        // Act 2 has wall_sc_docks and wall_sc_catacombs
+        if (zone.biome.includes('docks') || zone.biome.includes('harbor')) biomeCode = 'docks';
+        else biomeCode = 'catacombs';
+      } else if (currentAct === 3) {
+        // Act 3 has wall_mb_forge and wall_mb_lava
+        if (zone.biome.includes('lava') || zone.biome.includes('molten')) biomeCode = 'lava';
+        else biomeCode = 'forge';
+      }
+
+      // 1. Choose primary, secondary & path tiles based on biome and act
+      let primaryTile = 'grass_light';
+      let secondaryTile = 'grass_dark';
+      let pathTile = 'dirt_path';
+      let roomInteriorTile = 'wood_planks';
+
+      if (currentAct === 2) {
+        // Act 2: The Sunken Catacombs / Docks / Swamp / Temple
+        if (zone.biome.includes('docks') || zone.biome.includes('harbor')) {
+          primaryTile = 'water_deep';
+          secondaryTile = 'rotted_planks';
+          pathTile = 'wood_planks';
+          roomInteriorTile = 'rotted_planks';
+        } else if (zone.biome.includes('swamp') || zone.biome.includes('mire')) {
+          primaryTile = 'toxic_mud';
+          secondaryTile = 'water_deep';
+          pathTile = 'wet_pebbles';
+          roomInteriorTile = 'rotted_planks';
+        } else if (zone.biome.includes('flooded') || zone.biome.includes('grotto') || zone.biome.includes('sluice')) {
+          primaryTile = 'wet_pebbles';
+          secondaryTile = 'water_deep';
+          pathTile = 'stone_dungeon';
+          roomInteriorTile = 'sunken_tiles';
+        } else {
+          // Aqueduct, Sunken Temple, Sunken Cathedral boss
+          primaryTile = 'sunken_tiles';
+          secondaryTile = 'water_deep';
+          pathTile = 'stone_circular';
+          roomInteriorTile = 'wood_planks';
+        }
+      } else if (currentAct === 3) {
+        // Act 3: The Molten Bastion (Obsidian, Foundry, Sulfur, Lava)
+        if (zone.biome.includes('foundry') || zone.biome.includes('citadel') || zone.biome.includes('forge')) {
+          primaryTile = 'metal_grate';
+          secondaryTile = 'obsidian_ground';
+          pathTile = 'molten_cracks';
+          roomInteriorTile = 'metal_grate';
+        } else if (zone.biome.includes('sulfur')) {
+          primaryTile = 'sulfur_crust';
+          secondaryTile = 'ash_ground';
+          pathTile = 'molten_cracks';
+          roomInteriorTile = 'obsidian_ground';
+        } else if (zone.biome.includes('ash')) {
+          primaryTile = 'ash_ground';
+          secondaryTile = 'obsidian_ground';
+          pathTile = 'molten_cracks';
+          roomInteriorTile = 'metal_grate';
+        } else if (zone.biome.includes('lava') || zone.biome.includes('core')) {
+          primaryTile = 'obsidian_ground';
+          secondaryTile = 'lava_honeycomb';
+          pathTile = 'molten_cracks';
+          roomInteriorTile = 'molten_cracks';
+        } else {
+          // General Act 3 fallback
+          primaryTile = 'obsidian_ground';
+          secondaryTile = 'lava_honeycomb';
+          pathTile = 'ash_ground';
+          roomInteriorTile = 'metal_grate';
+        }
+      } else {
+        // Act 1: The Forsaken Valley (Town, Forest, Mines, Hamlet, Autumn, Cemetery, Castle)
+        if (zone.biome === 'town_wood') {
+          primaryTile = 'dirt_path';
+          secondaryTile = 'grass_light';
+          pathTile = 'wood_planks';
+          roomInteriorTile = 'wood_planks';
+        } else if (zone.biome.includes('autumn') || zone.biome.includes('farmlands')) {
+          primaryTile = 'autumn_leaves';
+          secondaryTile = 'grass_light';
+          pathTile = 'dirt_path';
+          roomInteriorTile = 'wood_planks';
+        } else if (zone.biome.includes('village') || zone.biome.includes('hamlet')) {
+          primaryTile = 'ruined_tiles';
+          secondaryTile = 'dirt_path';
+          pathTile = 'mossy_cobblestone';
+          roomInteriorTile = 'wood_planks';
+        } else if (zone.biome.includes('cemetery')) {
+          primaryTile = 'cemetery_soil';
+          secondaryTile = 'mossy_cobblestone';
+          pathTile = 'stone_dungeon';
+          roomInteriorTile = 'stone_circular';
+        } else if (zone.biome.includes('stone') || zone.biome.includes('castle') || zone.biome.includes('keep')) {
+          primaryTile = 'stone_dungeon';
+          secondaryTile = 'mossy_cobblestone';
+          pathTile = 'stone_circular';
+          roomInteriorTile = 'stone_circular';
+        } else {
+          // Whispering woods & default forest
+          primaryTile = 'grass_light';
+          secondaryTile = 'grass_dark';
+          pathTile = 'mossy_cobblestone';
+          roomInteriorTile = 'stone_dungeon';
+        }
+      }
+
+      // Initialize grid
+      for (let y = 0; y < GRID_SIZE; y++) {
+        mapTiles[y] = [];
+        mapProps[y] = [];
+        for (let x = 0; x < GRID_SIZE; x++) {
+          mapTiles[y][x] = primaryTile;
+          mapProps[y][x] = null;
+        }
+      }
+
+      // 2. Multi-Octave Organic Biome Distribution
+      for (let y = 0; y < GRID_SIZE; y++) {
+        for (let x = 0; x < GRID_SIZE; x++) {
+          const noiseVal = multiOctaveNoise(x, y, seed, 4);
+          if (noiseVal > 0.58) {
+            mapTiles[y][x] = secondaryTile;
+          } else if (noiseVal < 0.35) {
+            mapTiles[y][x] = pathTile;
+          }
+        }
+      }
+
+      // 3. Procedural Wall Layout Grid (Booleans)
+      const rawWallGrid = [];
+      for (let y = 0; y < GRID_SIZE; y++) {
+        rawWallGrid[y] = [];
+        for (let x = 0; x < GRID_SIZE; x++) {
+          rawWallGrid[y][x] = false;
+        }
+      }
+
+      // Biome-aware floor adapter: maps prefab floors (grass_light, wood_planks, stone_dungeon) to match current biome
+      function adaptFloorToBiome(floorKey, primary, secondary, path, interior) {
+        if (!floorKey) return primary;
+        if (floorKey === 'grass_light') return primary;
+        if (floorKey === 'grass_dark') return secondary;
+        if (floorKey === 'dirt_path') return path;
+        if (floorKey === 'wood_planks') return interior;
+        if (floorKey === 'stone_dungeon' || floorKey === 'stone_circular') {
+          // If in lava/forge biome, use obsidian/honeycomb; if swamp, water/circular
+          if (primary === 'obsidian_ground') return 'obsidian_ground';
+          return floorKey;
+        }
+        return floorKey;
+      }
+
+      // Helper function to stamp a prefab into the procedural map with biome-specific adaptation and optional rotation (0, 1, 2, 3)
+      function stampPrefab(prefabId, startX, startY, act, biome, primary, secondary, path, interior, angle = 0) {
+        const rawBp = PREFAB_BLUEPRINTS[prefabId];
+        if (!rawBp) return;
+        const bp = (angle > 0) ? rotatePrefabBlueprint(rawBp, angle) : rawBp;
+
+        for (let py = 0; py < bp.height; py++) {
+          for (let px = 0; px < bp.width; px++) {
+            const rawFloor = bp.floors && bp.floors[py] ? bp.floors[py][px] : null;
+            const wVal = bp.walls && bp.walls[py] ? bp.walls[py][px] : 0;
+            const gx = startX + px;
+            const gy = startY + py;
+
+            if (gx >= 0 && gx < GRID_SIZE && gy >= 0 && gy < GRID_SIZE) {
+              if (rawFloor && rawFloor !== 'empty') {
+                mapTiles[gy][gx] = adaptFloorToBiome(rawFloor, primary, secondary, path, interior);
+              }
+              if (wVal && wVal !== 0) {
+                mapProps[gy][gx] = adaptWallToBiome(wVal, act, biome);
+              }
+            }
+          }
+        }
+      }
+
+      // 4. Placement of Handcrafted PREFABS: Strictly for Town and Boss zones only!
+      if (zone.type === 'town') {
+        // Town layouts: Organic clusters of houses with procedural rotations, harbor bridges, and central sanctuary
+        const house1Angle = Math.floor(pseudoRandom2D(seed, 101, 1) * 4);
+        const house1X = 12 + Math.floor(pseudoRandom2D(seed, 11, 1) * 6);
+        const house1Y = 14 + Math.floor(pseudoRandom2D(seed, 22, 2) * 6);
+        stampPrefab(1, house1X, house1Y, actCode, biomeCode, primaryTile, secondaryTile, pathTile, roomInteriorTile, house1Angle);
+
+        const house2Angle = Math.floor(pseudoRandom2D(seed, 202, 2) * 4);
+        const house2X = 36 + Math.floor(pseudoRandom2D(seed, 33, 3) * 6);
+        const house2Y = 14 + Math.floor(pseudoRandom2D(seed, 44, 4) * 6);
+        stampPrefab(1, house2X, house2Y, actCode, biomeCode, primaryTile, secondaryTile, pathTile, roomInteriorTile, house2Angle);
+
+        // Third house in south town
+        const house3Angle = Math.floor(pseudoRandom2D(seed, 303, 3) * 4);
+        const house3X = 14 + Math.floor(pseudoRandom2D(seed, 55, 5) * 8);
+        const house3Y = 38 + Math.floor(pseudoRandom2D(seed, 66, 6) * 6);
+        stampPrefab(1, house3X, house3Y, actCode, biomeCode, primaryTile, secondaryTile, pathTile, roomInteriorTile, house3Angle);
+
+        // Central town square sanctuary (#2)
+        const squareX = 26;
+        const squareY = 28;
+        stampPrefab(2, squareX, squareY, actCode, biomeCode, primaryTile, secondaryTile, pathTile, roomInteriorTile, 0);
+
+        // If harbor/docks town, place bridge crossing canal
+        if (zone.biome.includes('harbor') || zone.biome.includes('docks')) {
+          stampPrefab(3, 20, 8, actCode, biomeCode, primaryTile, secondaryTile, pathTile, roomInteriorTile, 0);
+        }
+      } else if (zone.type === 'boss') {
+        // Boss Zones can use ALL PREFABS (1, 2, 3, 4, 5) with optional cardinal rotations
+        // Prefab 1: Grand Fortress Keep / Manor
+        // Prefab 2: Colossal Circular Sanctuary / Coliseum Arena
+        // Prefab 3: Sunken Overpass / Wharf Boss Walkway
+        // Prefab 4: Grand Four-Way Dungeon Sanctum
+        // Prefab 5: Fortified Triangular/L-Shaped Rampart Bastion
+        const bossPrefabChoices = [2, 1, 4, 5, 2];
+        const choiceIdx = Math.floor(pseudoRandom2D(seed, 777, 1) * bossPrefabChoices.length);
+        const chosenPrefabId = bossPrefabChoices[choiceIdx];
+        const bossAngle = Math.floor(pseudoRandom2D(seed, 888, 2) * 4);
+        const rawBp = PREFAB_BLUEPRINTS[chosenPrefabId];
+        const bp = rawBp ? rotatePrefabBlueprint(rawBp, bossAngle) : null;
+
+        const arenaW = bp ? bp.width : 26;
+        const arenaH = bp ? bp.height : 26;
+        const arenaX = Math.floor((GRID_SIZE - arenaW) / 2);
+        const arenaY = Math.floor((GRID_SIZE - arenaH) / 2);
+
+        stampPrefab(chosenPrefabId, arenaX, arenaY, actCode, biomeCode, primaryTile, secondaryTile, pathTile, roomInteriorTile, bossAngle);
+      }
+      // Note: Normal maps ('field' and 'dungeon') do NOT use PREFABS, relying 100% on natural organic procedural distribution.
+
+      // 6. Natural Doodads Scattering with Poisson/Cellular Clumping
+      for (let y = 4; y < GRID_SIZE - 4; y++) {
+        for (let x = 4; x < GRID_SIZE - 4; x++) {
+          if (mapProps[y][x]) continue;
+
+          const propNoise = multiOctaveNoise(x + 100, y + 100, seed + 999, 2);
+          const r = pseudoRandom2D(x, y, seed);
+
+          if (zone.biome === 'forest_grass') {
+            if (propNoise > 0.70 && r < 0.14) {
+              mapProps[y][x] = 'prop_tree_pine'; // Clusters of pines (50% density)
+            } else if (r < 0.01) {
+              mapProps[y][x] = 'prop_rock_gray';
+            } else if (r < 0.018) {
+              mapProps[y][x] = 'prop_tree_dead';
+            } else if (r < 0.023) {
+              mapProps[y][x] = 'prop_shrine_stone';
+            }
+          } else if (zone.biome === 'town_wood') {
+            if (r < 0.02) mapProps[y][x] = 'prop_barrel';
+            else if (r < 0.04) mapProps[y][x] = 'prop_crate_wood';
+            else if (r < 0.055) mapProps[y][x] = 'prop_torch_post';
+          } else if (zone.biome.includes('autumn') || zone.biome.includes('farmlands')) {
+            if (r < 0.03) mapProps[y][x] = 'prop_hay_bale';
+            else if (r < 0.045) mapProps[y][x] = 'prop_crate_wood';
+            else if (r < 0.06) mapProps[y][x] = 'prop_tree_pine';
+          } else if (zone.biome === 'cemetery_graves' || zone.biome.includes('cemetery')) {
+            if (r < 0.03) mapProps[y][x] = 'prop_cross_grave';
+            else if (r < 0.045) mapProps[y][x] = 'prop_tree_dead';
+            else if (r < 0.055) mapProps[y][x] = 'prop_shrine_stone';
+            else if (r < 0.065) mapProps[y][x] = 'prop_rock_gray';
+          } else if (zone.biome.includes('docks') || zone.biome.includes('harbor')) {
+            if (r < 0.02) mapProps[y][x] = 'prop_dock_bollard';
+            else if (r < 0.04) mapProps[y][x] = 'prop_barrel';
+            else if (r < 0.06) mapProps[y][x] = 'prop_crate_wood';
+          } else if (zone.biome.includes('swamp') || zone.biome.includes('mire')) {
+            if (r < 0.03) mapProps[y][x] = 'prop_toxic_mushroom';
+            else if (r < 0.045) mapProps[y][x] = 'prop_ribcage_bones';
+            else if (r < 0.06) mapProps[y][x] = 'prop_tree_dead';
+          } else if (zone.biome.includes('flooded') || zone.biome.includes('grotto') || zone.biome.includes('temple') || zone.biome.includes('sluice')) {
+            if (r < 0.025) mapProps[y][x] = 'prop_urn_sunken';
+            else if (r < 0.04) mapProps[y][x] = 'prop_ribcage_bones';
+            else if (r < 0.055) mapProps[y][x] = 'prop_rock_gray';
+          } else if (zone.biome.includes('foundry') || zone.biome.includes('citadel') || zone.biome.includes('forge')) {
+            if (r < 0.025) mapProps[y][x] = 'prop_anvil_iron';
+            else if (r < 0.045) mapProps[y][x] = 'prop_chain_spire';
+            else if (r < 0.06) mapProps[y][x] = 'prop_rock_gray';
+          } else if (zone.biome.includes('sulfur')) {
+            if (r < 0.035) mapProps[y][x] = 'prop_crystal_sulfur';
+            else if (r < 0.05) mapProps[y][x] = 'prop_lava_geyser';
+            else if (r < 0.065) mapProps[y][x] = 'prop_rock_gray';
+          } else if (zone.biome.includes('lava') || zone.biome.includes('molten') || zone.biome.includes('ash')) {
+            if (r < 0.03) mapProps[y][x] = 'prop_lava_geyser';
+            else if (r < 0.045) mapProps[y][x] = 'prop_chain_spire';
+            else if (r < 0.06) mapProps[y][x] = 'prop_rock_gray';
+          } else if (zone.biome.includes('stone') || zone.biome.includes('cave')) {
+            if (r < 0.025) mapProps[y][x] = 'prop_rock_gray';
+            else if (r < 0.04) mapProps[y][x] = 'prop_shrine_stone';
+          }
+        }
+      }
+
+      // Update HUD
+      document.getElementById('hudZoneName').innerText = zone.name;
+      document.getElementById('hudSeed').innerText = seed;
+    }
+
+    // =========================================================================
+    // 4. RENDERING & CAMERA LOOP
+    // =========================================================================
+    const canvas = document.getElementById('mapCanvas');
+    const ctx = canvas.getContext('2d');
+
+
+
+    function render() {
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = '#050608';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.save();
+      // Center camera
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.scale(cameraZoom, cameraZoom);
+      ctx.translate(-cameraX, -cameraY);
+
+      // 1. Draw Floor Tiles
+      for (let y = 0; y < GRID_SIZE; y++) {
+        for (let x = 0; x < GRID_SIZE; x++) {
+          const tKey = mapTiles[y][x];
+          const tCanvas = TILE_CANVASES[tKey];
+          if (tCanvas) {
+            ctx.drawImage(tCanvas, x * TILE_SIZE, y * TILE_SIZE);
+          }
+        }
+      }
+
+      // 2. Y-Sorted Entities & Props (Props, Hero, Mobs)
+      const renderList = [];
+
+      // Add Props
+      for (let y = 0; y < GRID_SIZE; y++) {
+        for (let x = 0; x < GRID_SIZE; x++) {
+          const pKey = mapProps[y][x];
+          if (pKey && PROP_CANVASES[pKey]) {
+            const pCanvas = PROP_CANVASES[pKey];
+            renderList.push({
+              type: 'prop',
+              ySort: (y + 1) * TILE_SIZE,
+              draw: () => {
+                ctx.drawImage(pCanvas, x * TILE_SIZE, (y + 1) * TILE_SIZE - pCanvas.height);
+              }
+            });
+          }
+        }
+      }
+
+
+
+      // Sort by Y for perfect depth
+      renderList.sort((a, b) => a.ySort - b.ySort);
+      for (const item of renderList) {
+        item.draw();
+      }
+
+      ctx.restore();
+
+      requestAnimationFrame(render);
+    }
+
+    let isPrefabsScreen = false;
+    let selectedPrefabId = 1;
+    let prefabActCode = 'fv';
+    let prefabBiomeCode = 'town';
+    let prefabCameraZoom = 3.0;
+    let prefabCameraX = 160;
+    let prefabCameraY = 160;
+    let isPrefabDragging = false;
+    let pDragStartX = 0, pDragStartY = 0;
+
+    // Prefab Specs Catalog
+    const PREFAB_SPECS = {
+      1: {
+        name: 'Square Town House',
+        dim: '10x8 Tiles (160x128px)',
+        desc: 'Canonical rectangular dwelling with southern entrance, internal wood plank floor, and four cardinal walls (North flat top, West/East vertical ridges, South brick drop face with doorway opening).',
+        doors: 'South doorway (2 tiles wide at x:4,5)',
+        flooring: 'wood_planks'
+      },
+      2: {
+        name: 'Circular Arena / Sanctuary',
+        dim: 'Radius 6 Tiles (~200px diameter)',
+        desc: 'Concentric circular stone arena with curved octagonal autotiled perimeter, cobblestone mosaic center, and open south portal gate. Ideal for boss arenas and altars.',
+        doors: 'South gate (3 tiles wide)',
+        flooring: 'stone_circular & stone_dungeon'
+      },
+      3: {
+        name: 'Wooden Harbor Bridge',
+        dim: '24x9 Tiles with 5-tile wide bridge',
+        desc: 'RotMG style wharf walkway crossing a deep water canal. Features side railings and seamless water-to-plank borders.',
+        doors: 'North-South open thoroughfare',
+        flooring: 'wood_planks over water_deep'
+      },
+      4: {
+        name: 'Dungeon Cross Corridor (+)',
+        dim: '24x20 Tiles Intersection',
+        desc: 'Classic four-way stone dungeon crossroads. Features 4 interior corners, continuous stone masonry, and unobstructed corridors in all 4 cardinal directions.',
+        doors: 'North, South, East, West openings',
+        flooring: 'stone_dungeon'
+      },
+      5: {
+        name: 'Angular Triangle Bastion (L-Shape)',
+        dim: '14x14 Tiles L-Rampart',
+        desc: 'Fortified corner bastion with both exterior and interior 90-degree corners, corner battlement posts, and internal courtyard paving.',
+        doors: 'East courtyard breach',
+        flooring: 'stone_dungeon'
+      }
+    };
+
+    let isSpritesScreen = false;
+    let currentSpriteFilter = 'all';
+
+    function selectAct(act) {
+      isPrefabsScreen = false;
+      isSpritesScreen = false;
+      currentAct = act;
+      document.getElementById('mainLayout').style.display = 'flex';
+      document.getElementById('prefabsLayout').style.display = 'none';
+      document.getElementById('spritesLayout').style.display = 'none';
+
+      document.getElementById('btnAct1').classList.toggle('active', act === 1);
+      document.getElementById('btnAct2').classList.toggle('active', act === 2);
+      document.getElementById('btnAct3').classList.toggle('active', act === 3);
+      document.getElementById('btnPrefabsTab').classList.remove('active');
+      document.getElementById('btnSpritesTab').classList.remove('active');
+      renderZonesBar();
+      selectZone(0);
+    }
+
+    function openPrefabsScreen() {
+      isPrefabsScreen = true;
+      isSpritesScreen = false;
+      document.getElementById('mainLayout').style.display = 'none';
+      document.getElementById('prefabsLayout').style.display = 'flex';
+      document.getElementById('spritesLayout').style.display = 'none';
+
+      document.getElementById('btnAct1').classList.remove('active');
+      document.getElementById('btnAct2').classList.remove('active');
+      document.getElementById('btnAct3').classList.remove('active');
+      document.getElementById('btnPrefabsTab').classList.add('active');
+      document.getElementById('btnSpritesTab').classList.remove('active');
+
+      // Populate zonesBar with prefab shortcuts
+      const zb = document.getElementById('zonesBar');
+      zb.innerHTML = `
+        <button class="zone-btn ${selectedPrefabId === 1 ? 'active' : ''}" onclick="selectDedicatedPrefab(1)">1. SQUARE HOUSE (10x8)</button>
+        <button class="zone-btn ${selectedPrefabId === 2 ? 'active' : ''}" onclick="selectDedicatedPrefab(2)">2. CIRCULAR ARENA (R6)</button>
+        <button class="zone-btn ${selectedPrefabId === 3 ? 'active' : ''}" onclick="selectDedicatedPrefab(3)">3. WOODEN BRIDGE</button>
+        <button class="zone-btn ${selectedPrefabId === 4 ? 'active' : ''}" onclick="selectDedicatedPrefab(4)">4. CROSS CORRIDOR (+)</button>
+        <button class="zone-btn ${selectedPrefabId === 5 ? 'active' : ''}" onclick="selectDedicatedPrefab(5)">5. L-SHAPED BASTION</button>
+      `;
+
+      selectDedicatedPrefab(selectedPrefabId);
+    }
+
+    function openSpritesScreen() {
+      isSpritesScreen = true;
+      isPrefabsScreen = false;
+      document.getElementById('mainLayout').style.display = 'none';
+      document.getElementById('prefabsLayout').style.display = 'none';
+      document.getElementById('spritesLayout').style.display = 'flex';
+
+      document.getElementById('btnAct1').classList.remove('active');
+      document.getElementById('btnAct2').classList.remove('active');
+      document.getElementById('btnAct3').classList.remove('active');
+      document.getElementById('btnPrefabsTab').classList.remove('active');
+      document.getElementById('btnSpritesTab').classList.add('active');
+
+      const zb = document.getElementById('zonesBar');
+      zb.innerHTML = `
+        <button class="zone-btn active" onclick="filterSpriteCategory('all')">ALL SPRITES (${Object.keys(TILE_CANVASES).length + Object.keys(PROP_CANVASES).length})</button>
+        <button class="zone-btn" onclick="filterSpriteCategory('walls')">WALL TILES (${Object.keys(PROP_CANVASES).filter(k => k.startsWith('wall_')).length})</button>
+        <button class="zone-btn" onclick="filterSpriteCategory('floors')">FLOOR TILES (${Object.keys(TILE_CANVASES).length})</button>
+        <button class="zone-btn" onclick="filterSpriteCategory('props')">DOODADS & PROPS (${Object.keys(PROP_CANVASES).filter(k => !k.startsWith('wall_')).length})</button>
+      `;
+
+      renderAllSpritesScreen();
+      renderSpritesDirectionTable();
+    }
+
+    function filterSpriteCategory(cat) {
+      currentSpriteFilter = cat;
+      renderAllSpritesScreen();
+    }
+
+    function renderAllSpritesScreen() {
+      const grid = document.getElementById('allSpritesGrid');
+      if (!grid) return;
+      grid.innerHTML = '';
+
+      const items = [];
+      // Floors
+      if (currentSpriteFilter === 'all' || currentSpriteFilter === 'floors') {
+        Object.keys(TILE_CANVASES).forEach(k => {
+          items.push({ key: k, type: 'floor', canvas: TILE_CANVASES[k], w: 16, h: 16 });
+        });
+      }
+      // Props / Walls
+      Object.keys(PROP_CANVASES).forEach(k => {
+        const isWall = k.startsWith('wall_');
+        if (currentSpriteFilter === 'all' || (currentSpriteFilter === 'walls' && isWall) || (currentSpriteFilter === 'props' && !isWall)) {
+          const c = PROP_CANVASES[k];
+          items.push({ key: k, type: isWall ? 'wall' : 'prop', canvas: c, w: c.width, h: c.height });
+        }
+      });
+
+      items.forEach(it => {
+        const card = document.createElement('div');
+        card.style.background = '#111422';
+        card.style.border = '1px solid #1e293b';
+        card.style.borderRadius = '4px';
+        card.style.padding = '8px';
+        card.style.display = 'flex';
+        card.style.flexDirection = 'column';
+        card.style.alignItems = 'center';
+        card.style.cursor = 'pointer';
+        card.style.transition = 'all 0.15s';
+
+        // Check if currently assigned to any direction
+        let assignedDir = null;
+        Object.keys(directionRuleOverrides).forEach(d => {
+          if (it.key.endsWith(`_${directionRuleOverrides[d]}`)) assignedDir = d;
+        });
+
+        if (assignedDir) {
+          card.style.borderColor = '#34d399';
+          card.style.background = '#06281e';
+        }
+
+        const previewContainer = document.createElement('div');
+        previewContainer.style.width = '48px';
+        previewContainer.style.height = '48px';
+        previewContainer.style.background = '#050608';
+        previewContainer.style.border = '1px solid #334155';
+        previewContainer.style.borderRadius = '3px';
+        previewContainer.style.display = 'flex';
+        previewContainer.style.alignItems = 'center';
+        previewContainer.style.justifyContent = 'center';
+        previewContainer.style.marginBottom = '6px';
+
+        const img = document.createElement('img');
+        img.src = it.canvas.toDataURL();
+        img.style.width = (it.w * 2) + 'px';
+        img.style.height = (it.h * 2) + 'px';
+        img.style.imageRendering = 'pixelated';
+        previewContainer.appendChild(img);
+
+        const title = document.createElement('div');
+        title.innerText = it.key;
+        title.style.fontSize = '8px';
+        title.style.color = '#cbd5e1';
+        title.style.wordBreak = 'break-all';
+        title.style.textAlign = 'center';
+
+        const badge = document.createElement('div');
+        badge.style.fontSize = '7px';
+        badge.style.marginTop = '4px';
+        badge.style.padding = '1px 4px';
+        badge.style.borderRadius = '2px';
+        if (assignedDir) {
+          badge.innerText = `DIR: ${assignedDir.toUpperCase()}`;
+          badge.style.background = '#059669';
+          badge.style.color = '#fef08a';
+        } else {
+          badge.innerText = `${it.w}x${it.h} ${it.type.toUpperCase()}`;
+          badge.style.background = '#1e293b';
+          badge.style.color = '#94a3b8';
+        }
+
+        card.onclick = () => {
+          inspectSpriteDetails(it);
+        };
+
+        card.appendChild(previewContainer);
+        card.appendChild(title);
+        card.appendChild(badge);
+        grid.appendChild(card);
+      });
+    }
+
+    function inspectSpriteDetails(it) {
+      const p = document.getElementById('selectedSpriteInspector');
+      if (!p) return;
+      p.innerHTML = `
+        <div style="display:flex; gap:10px; align-items:center; margin-bottom:8px;">
+          <img src="${it.canvas.toDataURL()}" style="width:48px; height:48px; image-rendering:pixelated; border:1px solid #475569; background:#000;">
+          <div>
+            <div style="color:#fef08a; font-weight:bold; font-size:10px;">${it.key}</div>
+            <div style="color:#38bdf8;">Dim: ${it.w} x ${it.h} px</div>
+            <div style="color:#a7f3d0;">Type: ${it.type.toUpperCase()}</div>
+          </div>
+        </div>
+        <p style="margin:0 0 6px 0; color:#94a3b8;">Atribua este sprite a uma das direções cardeais do gerador:</p>
+        <div style="display:flex; flex-wrap:wrap; gap:4px;">
+          <button class="action-btn" onclick="assignSpriteToDirection('${it.key}', 'north')">AS NORTH</button>
+          <button class="action-btn" onclick="assignSpriteToDirection('${it.key}', 'south')">AS SOUTH</button>
+          <button class="action-btn" onclick="assignSpriteToDirection('${it.key}', 'east')">AS EAST</button>
+          <button class="action-btn" onclick="assignSpriteToDirection('${it.key}', 'west')">AS WEST</button>
+          <button class="action-btn" onclick="assignSpriteToDirection('${it.key}', 'corner_nw')">AS NW</button>
+          <button class="action-btn" onclick="assignSpriteToDirection('${it.key}', 'corner_ne')">AS NE</button>
+        </div>
+      `;
+    }
+
+    function assignSpriteToDirection(spriteKey, direction) {
+      // Find direction suffix
+      const parts = spriteKey.split('_');
+      const suffix = parts[parts.length - 1]; // e.g. "east", "west"
+      directionRuleOverrides[direction] = suffix;
+      try {
+        localStorage.setItem('myriad_map_direction_rules', JSON.stringify(directionRuleOverrides));
+      } catch (err) {}
+      renderAllSpritesScreen();
+      renderSpritesDirectionTable();
+      renderTileRuleControls();
+      renderDedicatedPrefab();
+      render();
+    }
+
+    function renderSpritesDirectionTable() {
+      const table = document.getElementById('spritesDirectionTable');
+      if (!table) return;
+      table.innerHTML = '';
+
+      const directions = [
+        { id: 'north', label: 'North Face (Top)' },
+        { id: 'south', label: 'South Face (Front)' },
+        { id: 'east', label: 'East Face (Right)' },
+        { id: 'west', label: 'West Face (Left)' },
+        { id: 'corner_nw', label: 'Corner NW' },
+        { id: 'corner_ne', label: 'Corner NE' },
+        { id: 'corner_sw', label: 'Corner SW' },
+        { id: 'corner_se', label: 'Corner SE' },
+        { id: 't_south', label: 'T-Junction' },
+        { id: 'pillar', label: 'Pillar (1x1)' }
+      ];
+
+      directions.forEach(d => {
+        const row = document.createElement('div');
+        row.style.display = 'flex';
+        row.style.alignItems = 'center';
+        row.style.justifyContent = 'space-between';
+        row.style.gap = '6px';
+        row.style.background = '#111422';
+        row.style.padding = '4px 6px';
+        row.style.borderRadius = '3px';
+        row.style.border = '1px solid #1e293b';
+
+        const lbl = document.createElement('span');
+        lbl.innerText = d.label;
+        lbl.style.fontSize = '9px';
+        lbl.style.color = '#cbd5e1';
+
+        const select = document.createElement('select');
+        select.style.background = '#090a10';
+        select.style.border = '1px solid #334155';
+        select.style.color = '#fef08a';
+        select.style.fontSize = '9px';
+        select.style.padding = '2px 4px';
+        select.style.borderRadius = '3px';
+
+        directions.forEach(opt => {
+          const o = document.createElement('option');
+          o.value = opt.id;
+          o.innerText = opt.id;
+          if (directionRuleOverrides[d.id] === opt.id) o.selected = true;
+          select.appendChild(o);
+        });
+
+        select.onchange = (e) => {
+          directionRuleOverrides[d.id] = e.target.value;
+          try {
+            localStorage.setItem('myriad_map_direction_rules', JSON.stringify(directionRuleOverrides));
+          } catch (err) {}
+          renderAllSpritesScreen();
+          renderTileRuleControls();
+          renderDedicatedPrefab();
+          render();
+        };
+
+        row.appendChild(lbl);
+        row.appendChild(select);
+        table.appendChild(row);
+      });
+    }
+
+    function copySpritesSummaryList() {
+      const summary = {
+        floors: Object.keys(TILE_CANVASES),
+        walls: Object.keys(PROP_CANVASES).filter(k => k.startsWith('wall_')),
+        props: Object.keys(PROP_CANVASES).filter(k => !k.startsWith('wall_')),
+        directionRules: directionRuleOverrides
+      };
+      const str = JSON.stringify(summary, null, 2);
+      navigator.clipboard.writeText(str).then(() => {
+        alert('Lista completa de sprites e regras copiada para o Clipboard!');
+      }).catch(() => {
+        prompt('Copie abaixo:', str);
+      });
+    }
+
+    // USER EXPORTED PREFAB BLUEPRINTS (Hand-crafted & Exported)
+    const PREFAB_BLUEPRINTS = {
+      1: {
+        width: 10,
+        height: 9,
+        floors: [
+          ["grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light"],
+          ["grass_light","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","grass_light"],
+          ["grass_light","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","grass_light"],
+          ["grass_light","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","grass_light"],
+          ["grass_light","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","grass_light"],
+          ["grass_light","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","grass_light"],
+          ["grass_light","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","grass_light"],
+          ["grass_light","grass_light","grass_light","grass_light","dirt_path","dirt_path","grass_light","grass_light","grass_light","grass_light"],
+          ["grass_light","grass_light","grass_light","grass_light","dirt_path","dirt_path","grass_light","grass_light","grass_light","grass_light"]
+        ],
+        walls: [
+          ["wall_fv_town_corner_sw","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_corner_se"],
+          ["wall_fv_town_pillar",0,0,0,0,0,0,0,0,"wall_fv_town_pillar"],
+          ["wall_fv_town_pillar",0,0,0,0,0,0,0,0,"wall_fv_town_pillar"],
+          ["wall_fv_town_pillar",0,0,0,0,0,0,0,0,"wall_fv_town_pillar"],
+          ["wall_fv_town_pillar",0,0,0,0,0,0,0,0,"wall_fv_town_pillar"],
+          ["wall_fv_town_pillar",0,0,0,0,0,0,0,0,"wall_fv_town_pillar"],
+          ["wall_fv_town_pillar",0,0,0,0,0,0,0,0,"wall_fv_town_pillar"],
+          ["wall_fv_town_corner_sw","wall_fv_town_south","wall_fv_town_south","wall_fv_town_corner_se",0,0,"wall_fv_town_corner_sw","wall_fv_town_south","wall_fv_town_south","wall_fv_town_corner_se"],
+          [0,0,0,0,0,0,0,0,0,0]
+        ]
+      },
+      2: {
+        width: 13,
+        height: 13,
+        floors: [
+          ["grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light"],
+          ["grass_light","grass_light","grass_light","grass_light","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","grass_light","grass_light","grass_light","grass_light"],
+          ["grass_light","grass_light","grass_light","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","grass_light","grass_light","grass_light"],
+          ["grass_light","grass_light","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","grass_light","grass_light"],
+          ["grass_light","stone_dungeon","stone_dungeon","stone_dungeon","stone_circular","stone_circular","stone_circular","stone_circular","stone_circular","stone_dungeon","stone_dungeon","stone_dungeon","grass_light"],
+          ["grass_light","stone_dungeon","stone_dungeon","stone_dungeon","stone_circular","stone_circular","stone_circular","stone_circular","stone_circular","stone_dungeon","stone_dungeon","stone_dungeon","grass_light"],
+          ["grass_light","stone_dungeon","stone_dungeon","stone_dungeon","stone_circular","stone_circular","stone_circular","stone_circular","stone_circular","stone_dungeon","stone_dungeon","stone_dungeon","grass_light"],
+          ["grass_light","stone_dungeon","stone_dungeon","stone_dungeon","stone_circular","stone_circular","stone_circular","stone_circular","stone_circular","stone_dungeon","stone_dungeon","stone_dungeon","grass_light"],
+          ["grass_light","stone_dungeon","stone_dungeon","stone_dungeon","stone_circular","stone_circular","stone_circular","stone_circular","stone_circular","stone_dungeon","stone_dungeon","stone_dungeon","grass_light"],
+          ["grass_light","grass_light","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","grass_light","grass_light"],
+          ["grass_light","grass_light","grass_light","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","grass_light","grass_light","grass_light"],
+          ["grass_light","grass_light","grass_light","grass_light","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","grass_light","grass_light","grass_light","grass_light"],
+          ["grass_light","grass_light","grass_light","grass_light","grass_light","dirt_path","dirt_path","dirt_path","grass_light","grass_light","grass_light","grass_light","grass_light"]
+        ],
+        walls: [
+          [0,0,0,"wall_fv_town_corner_sw","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_corner_se",0,0,0],
+          [0,0,"wall_fv_town_corner_sw","wall_fv_town_t_south",0,0,0,0,0,"wall_fv_town_t_south","wall_fv_town_corner_se",0,0],
+          [0,"wall_fv_town_corner_sw","wall_fv_town_t_south",0,0,0,0,0,0,0,"wall_fv_town_t_south","wall_fv_town_corner_se",0],
+          ["wall_fv_town_corner_sw","wall_fv_town_t_south",0,0,0,0,0,0,0,0,0,"wall_fv_town_t_south","wall_fv_town_corner_se"],
+          ["wall_fv_town_pillar",0,0,0,0,0,0,0,0,0,0,0,"wall_fv_town_pillar"],
+          ["wall_fv_town_pillar",0,0,0,0,0,0,0,0,0,0,0,"wall_fv_town_pillar"],
+          ["wall_fv_town_pillar",0,0,0,0,0,0,0,0,0,0,0,"wall_fv_town_pillar"],
+          ["wall_fv_town_pillar",0,0,0,0,0,0,0,0,0,0,0,"wall_fv_town_pillar"],
+          ["wall_fv_town_pillar",0,0,0,0,0,0,0,0,0,0,0,"wall_fv_town_pillar"],
+          ["wall_fv_town_corner_sw","wall_fv_town_t_south",0,0,0,0,0,0,0,0,0,"wall_fv_town_t_south","wall_fv_town_corner_se"],
+          [0,"wall_fv_town_corner_sw","wall_fv_town_t_south",0,0,0,0,0,0,0,"wall_fv_town_t_south","wall_fv_town_corner_se",0],
+          [0,0,"wall_fv_town_corner_sw","wall_fv_town_t_south",0,0,0,0,0,"wall_fv_town_t_south","wall_fv_town_corner_se",0,0],
+          [0,0,0,"wall_fv_town_corner_sw","wall_fv_town_corner_se",0,0,0,"wall_fv_town_corner_sw","wall_fv_town_corner_se",0,0,0]
+        ]
+      },
+      3: {
+        width: 24,
+        height: 11,
+        floors: [
+          ["grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light"],
+          ["grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light"],
+          ["water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep"],
+          ["water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep"],
+          ["water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep"],
+          ["water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep"],
+          ["water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep"],
+          ["water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep"],
+          ["water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep","water_deep"],
+          ["grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light"],
+          ["grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","wood_planks","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light"]
+        ],
+        walls: [
+          [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+          [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+          [0,0,0,0,0,0,0,0,0,"wall_fv_town_t_south",0,0,0,0,"wall_fv_town_t_south",0,0,0,0,0,0,0,0,0],
+          [0,0,0,0,0,0,0,0,0,"wall_fv_town_pillar",0,0,0,0,"wall_fv_town_pillar",0,0,0,0,0,0,0,0,0],
+          [0,0,0,0,0,0,0,0,0,"wall_fv_town_pillar",0,0,0,0,"wall_fv_town_pillar",0,0,0,0,0,0,0,0,0],
+          [0,0,0,0,0,0,0,0,0,"wall_fv_town_pillar",0,0,0,0,"wall_fv_town_pillar",0,0,0,0,0,0,0,0,0],
+          [0,0,0,0,0,0,0,0,0,"wall_fv_town_pillar",0,0,0,0,"wall_fv_town_pillar",0,0,0,0,0,0,0,0,0],
+          [0,0,0,0,0,0,0,0,0,"wall_fv_town_pillar",0,0,0,0,"wall_fv_town_pillar",0,0,0,0,0,0,0,0,0],
+          [0,0,0,0,0,0,0,0,0,"wall_fv_town_t_south",0,0,0,0,"wall_fv_town_t_south",0,0,0,0,0,0,0,0,0],
+          [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+          [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+        ]
+      },
+      4: {
+        width: 18,
+        height: 18,
+        floors: [
+          ["grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light"],
+          ["grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light"],
+          ["grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light"],
+          ["grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light"],
+          ["grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light"],
+          ["grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light"],
+          ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon"],
+          ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon"],
+          ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon"],
+          ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon"],
+          ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon"],
+          ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon"],
+          ["grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light"],
+          ["grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light"],
+          ["grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light"],
+          ["grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light"],
+          ["grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light"],
+          ["grass_light","grass_light","grass_light","grass_light","grass_light","grass_light","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light"]
+        ],
+        walls: [
+          [0,0,0,0,0,"wall_fv_town_t_south",0,0,0,0,0,0,"wall_fv_town_t_south",0,0,0,0,0],
+          [0,0,0,0,0,"wall_fv_town_pillar",0,0,0,0,0,0,"wall_fv_town_pillar",0,0,0,0,0],
+          [0,0,0,0,0,"wall_fv_town_pillar",0,0,0,0,0,0,"wall_fv_town_pillar",0,0,0,0,0],
+          [0,0,0,0,0,"wall_fv_town_pillar",0,0,0,0,0,0,"wall_fv_town_pillar",0,0,0,0,0],
+          [0,0,0,0,0,"wall_fv_town_pillar",0,0,0,0,0,0,"wall_fv_town_pillar",0,0,0,0,0],
+          ["wall_fv_town_t_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_t_south",0,0,0,0,0,0,"wall_fv_town_t_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_t_south"],
+          [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+          [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+          [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+          [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+          [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+          [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+          ["wall_fv_town_t_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_t_south",0,0,0,0,0,0,"wall_fv_town_t_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_t_south"],
+          [0,0,0,0,0,"wall_fv_town_pillar",0,0,0,0,0,0,"wall_fv_town_pillar",0,0,0,0,0],
+          [0,0,0,0,0,"wall_fv_town_pillar",0,0,0,0,0,0,"wall_fv_town_pillar",0,0,0,0,0],
+          [0,0,0,0,0,"wall_fv_town_pillar",0,0,0,0,0,0,"wall_fv_town_pillar",0,0,0,0,0],
+          [0,0,0,0,0,"wall_fv_town_pillar",0,0,0,0,0,0,"wall_fv_town_pillar",0,0,0,0,0],
+          [0,0,0,0,0,"wall_fv_town_t_south",0,0,0,0,0,0,"wall_fv_town_t_south",0,0,0,0,0]
+        ]
+      },
+      5: {
+        width: 12,
+        height: 12,
+        floors: [
+          ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon"],
+          ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon"],
+          ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon"],
+          ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon"],
+          ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon"],
+          ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon"],
+          ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light"],
+          ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light"],
+          ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light"],
+          ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light"],
+          ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light"],
+          ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light"]
+        ],
+        walls: [
+          ["wall_fv_town_t_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_t_south"],
+          ["wall_fv_town_pillar",0,0,0,0,0,0,0,0,0,0,"wall_fv_town_pillar"],
+          ["wall_fv_town_pillar",0,0,0,0,0,0,0,0,0,0,"wall_fv_town_pillar"],
+          ["wall_fv_town_pillar",0,0,0,0,0,0,0,0,0,0,"wall_fv_town_pillar"],
+          ["wall_fv_town_pillar",0,0,0,0,0,0,0,0,0,0,"wall_fv_town_pillar"],
+          ["wall_fv_town_pillar",0,0,0,0,"wall_fv_town_t_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_t_south"],
+          ["wall_fv_town_pillar",0,0,0,0,"wall_fv_town_pillar",0,0,0,0,0,0],
+          ["wall_fv_town_pillar",0,0,0,0,"wall_fv_town_pillar",0,0,0,0,0,0],
+          ["wall_fv_town_pillar",0,0,0,0,"wall_fv_town_pillar",0,0,0,0,0,0],
+          ["wall_fv_town_pillar",0,0,0,0,"wall_fv_town_pillar",0,0,0,0,0,0],
+          ["wall_fv_town_pillar",0,0,0,0,"wall_fv_town_pillar",0,0,0,0,0,0],
+          ["wall_fv_town_t_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_t_south",0,0,0,0,0,0]
+        ]
+      }
+    };
+
+    // Load any user exported prefabs from localStorage if present
+    try {
+      const savedLivePrefabs = localStorage.getItem('myriad_map_prefabs_live');
+      if (savedLivePrefabs) {
+        const parsed = JSON.parse(savedLivePrefabs);
+        Object.keys(parsed).forEach(k => {
+          if (parsed[k]) PREFAB_BLUEPRINTS[k] = parsed[k];
+        });
+      }
+    } catch (e) {}
+
+    function adaptWallToBiome(wallKey, targetAct, targetBiome) {
+      if (!wallKey || typeof wallKey !== 'string' || !wallKey.startsWith('wall_')) return wallKey;
+      const parts = wallKey.split('_');
+      // Format: wall_[act]_[biome]_[direction...]
+      const dir = parts.slice(3).join('_');
+      let candidateKey = `wall_${targetAct}_${targetBiome}_${dir}`;
+      if (PROP_CANVASES[candidateKey]) return candidateKey;
+
+      // Smart fallback if the specific biome does not exist in the target act
+      if (targetAct === 'sc') {
+        const scCandidate = `wall_sc_catacombs_${dir}`;
+        if (PROP_CANVASES[scCandidate]) return scCandidate;
+        const scDocksCandidate = `wall_sc_docks_${dir}`;
+        if (PROP_CANVASES[scDocksCandidate]) return scDocksCandidate;
+      } else if (targetAct === 'mb') {
+        const mbCandidate = `wall_mb_forge_${dir}`;
+        if (PROP_CANVASES[mbCandidate]) return mbCandidate;
+        const mbLavaCandidate = `wall_mb_lava_${dir}`;
+        if (PROP_CANVASES[mbLavaCandidate]) return mbLavaCandidate;
+      } else if (targetAct === 'fv') {
+        const fvTownCandidate = `wall_fv_town_${dir}`;
+        if (PROP_CANVASES[fvTownCandidate]) return fvTownCandidate;
+      }
+
+      return wallKey; // Return original if no valid variation found
+    }
+
+    function rotateWallDirection(wallKey, direction = 1) {
+      if (!wallKey || typeof wallKey !== 'string' || !wallKey.startsWith('wall_')) return wallKey;
+      const parts = wallKey.split('_');
+      const prefix = parts.slice(0, 3).join('_');
+      let dir = parts.slice(3).join('_');
+
+      // Canonical 4-direction cardinal cycle
+      const CARDINAL_CW = { 'north': 'east', 'east': 'south', 'south': 'west', 'west': 'north' };
+      // Fallback map legacy corners/pillars to the 4 cardinals
+      const LEGACY_MAP = {
+        'corner_nw': 'north', 'corner_ne': 'east', 'corner_se': 'south', 'corner_sw': 'west',
+        'pillar': 'south', 't_south': 'south'
+      };
+      if (LEGACY_MAP[dir]) dir = LEGACY_MAP[dir];
+
+      let curDir = dir;
+      const steps = ((direction % 4) + 4) % 4;
+      for (let s = 0; s < steps; s++) {
+        if (CARDINAL_CW[curDir]) curDir = CARDINAL_CW[curDir];
+      }
+      return `${prefix}_${curDir}`;
+    }
+
+    function rotatePrefabBlueprint(bp, rotCount = 0) {
+      const count = ((rotCount % 4) + 4) % 4;
+      if (!bp || count === 0) return bp;
+      let currentFloors = bp.floors ? bp.floors.map(row => [...row]) : [];
+      let currentWalls = bp.walls ? bp.walls.map(row => [...row]) : [];
+      let w = bp.width;
+      let h = bp.height;
+
+      for (let step = 0; step < count; step++) {
+        const nextH = w;
+        const nextW = h;
+        const nextFloors = Array.from({length: nextH}, () => Array(nextW).fill(null));
+        const nextWalls = Array.from({length: nextH}, () => Array(nextW).fill(0));
+
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const nx = h - 1 - y;
+            const ny = x;
+            if (currentFloors[y]) nextFloors[ny][nx] = currentFloors[y][x];
+            if (currentWalls[y]) nextWalls[ny][nx] = rotateWallDirection(currentWalls[y][x], 1);
+          }
+        }
+        currentFloors = nextFloors;
+        currentWalls = nextWalls;
+        w = nextW;
+        h = nextH;
+      }
+      return { width: w, height: h, floors: currentFloors, walls: currentWalls };
+    }
+
+    function buildTemplatePrefabData(id, angle = 0) {
+      const tiles = [];
+      const props = [];
+      for (let y = 0; y < PREFAB_GRID_SIZE; y++) {
+        tiles[y] = [];
+        props[y] = [];
+        for (let x = 0; x < PREFAB_GRID_SIZE; x++) {
+          tiles[y][x] = null; // null represents transparent outer margin (will not overwrite world map)
+          props[y][x] = null;
+        }
+      }
+
+      const rawBp = PREFAB_BLUEPRINTS[id];
+      if (rawBp) {
+        const bp = rotatePrefabBlueprint(rawBp, angle);
+        const offX = Math.floor((PREFAB_GRID_SIZE - bp.width) / 2);
+        const offY = Math.floor((PREFAB_GRID_SIZE - bp.height) / 2);
+
+        for (let py = 0; py < bp.height; py++) {
+          for (let px = 0; px < bp.width; px++) {
+            const gy = offY + py;
+            const gx = offX + px;
+            if (gy >= 0 && gy < PREFAB_GRID_SIZE && gx >= 0 && gx < PREFAB_GRID_SIZE) {
+              if (bp.floors && bp.floors[py] && bp.floors[py][px]) {
+                tiles[gy][gx] = bp.floors[py][px];
+              }
+              const wVal = bp.walls && bp.walls[py] ? bp.walls[py][px] : 0;
+              if (wVal && wVal !== 0) {
+                props[gy][gx] = adaptWallToBiome(wVal, prefabActCode, prefabBiomeCode);
+              }
+            }
+          }
+        }
+      }
+
+      return { tiles, props, angle, isCustom: false };
+    }
+
+    const prefabSlots = {
+      1: null,
+      2: null,
+      3: null,
+      4: null,
+      5: null
+    };
+
+    function saveCurrentPrefabSlot() {
+      if (!selectedPrefabId) return;
+      const cloneTiles = [];
+      const cloneProps = [];
+      for (let y = 0; y < PREFAB_GRID_SIZE; y++) {
+        cloneTiles[y] = [...(pTiles[y] || [])];
+        cloneProps[y] = [...(pProps[y] || [])];
+      }
+      prefabSlots[selectedPrefabId] = {
+        tiles: cloneTiles,
+        props: cloneProps,
+        angle: prefabAngle,
+        isCustom: isPrefabCustomMode
+      };
+    }
+
+    function loadPrefabSlot(id) {
+      if (!prefabSlots[id]) {
+        prefabSlots[id] = buildTemplatePrefabData(id, 0);
+      }
+      const slot = prefabSlots[id];
+      for (let y = 0; y < PREFAB_GRID_SIZE; y++) {
+        pTiles[y] = [...slot.tiles[y]];
+        pProps[y] = [...slot.props[y]];
+        pWalls[y] = [];
+        for (let x = 0; x < PREFAB_GRID_SIZE; x++) pWalls[y][x] = false;
+      }
+      prefabAngle = slot.angle || 0;
+      isPrefabCustomMode = !!slot.isCustom;
+    }
+
+    function resetActivePrefabTemplate() {
+      prefabSlots[selectedPrefabId] = buildTemplatePrefabData(selectedPrefabId, prefabAngle);
+      loadPrefabSlot(selectedPrefabId);
+      renderDedicatedPrefab();
+    }
+
+    function selectDedicatedPrefab(id) {
+      if (selectedPrefabId && selectedPrefabId !== id) {
+        saveCurrentPrefabSlot(); // Persist changes made to previous prefab
+      }
+      selectedPrefabId = id;
+
+      document.querySelectorAll('#prefabsLayout .action-btn').forEach((b) => {
+        if (b.id && b.id.startsWith('btnPf')) {
+          b.classList.toggle('primary', b.id === `btnPf${id}`);
+        }
+      });
+      document.querySelectorAll('#zonesBar .zone-btn').forEach((b, i) => {
+        b.classList.toggle('active', i + 1 === id);
+      });
+
+      const spec = PREFAB_SPECS[id];
+      document.getElementById('prefabNameText').innerText = spec.name;
+      document.getElementById('prefabDimText').innerText = spec.dim;
+      document.getElementById('prefabSpecText').innerHTML = `
+        <div style="color: #fef08a; font-weight: bold; margin-bottom: 4px;">${spec.name}</div>
+        <p style="margin: 0 0 6px 0;">${spec.desc}</p>
+        <div><strong>• Dimensions:</strong> <span style="color:#38bdf8;">${spec.dim}</span></div>
+        <div><strong>• Floor Type:</strong> <span style="color:#4ade80;">${spec.flooring}</span></div>
+        <div><strong>• Access / Portals:</strong> <span style="color:#fbbf24;">${spec.doors}</span></div>
+      `;
+
+      loadPrefabSlot(id);
+      resetPrefabView();
+      renderDedicatedPrefab();
+    }
+
+    function setPrefabBiome(act, biome) {
+      prefabActCode = act;
+      prefabBiomeCode = biome;
+
+      // Adapt all existing placed walls on canvas to the new biome
+      for (let y = 0; y < PREFAB_GRID_SIZE; y++) {
+        for (let x = 0; x < PREFAB_GRID_SIZE; x++) {
+          const propKey = pProps[y][x];
+          if (propKey && propKey.startsWith('wall_')) {
+            pProps[y][x] = adaptWallToBiome(propKey, prefabActCode, prefabBiomeCode);
+          }
+        }
+      }
+
+      saveCurrentPrefabSlot();
+      renderDedicatedPrefab();
+    }
+
+    function adjustPrefabZoom(delta) {
+      prefabCameraZoom = Math.max(1.5, Math.min(5.0, prefabCameraZoom + delta));
+      document.getElementById('prefabZoomText').innerText = `${prefabCameraZoom.toFixed(1)}x`;
+      renderDedicatedPrefab();
+    }
+
+    function resetPrefabView() {
+      prefabCameraZoom = 3.0;
+      prefabCameraX = 192;
+      prefabCameraY = 192;
+      document.getElementById('prefabZoomText').innerText = '3.0x';
+      renderDedicatedPrefab();
+    }
+
+    // Isolated Prefab Canvas Grid & Renderer
+    const pCanvas = document.getElementById('prefabCanvas');
+    const pCtx = pCanvas.getContext('2d');
+    const PREFAB_GRID_SIZE = 24; // 24x24 isolated clean grid for single prefab
+    const pTiles = []; // 24x24 isolated prefab tiles
+    const pWalls = []; // 24x24 isolated prefab walls
+    const pProps = []; // Custom props placed on prefab canvas
+    let prefabAngle = 0; // 0: 0 deg (South), 1: 90 deg (East), 2: 180 deg (North), 3: 270 deg (West)
+
+    const ANGLE_LABELS = [
+      '0° (Facing South)',
+      '90° (Facing East)',
+      '180° (Facing North)',
+      '270° (Facing West)'
+    ];
+
+    function rotatePrefabAngle(direction = 1) {
+      prefabAngle = (prefabAngle + direction + 4) % 4;
+      const angleElem = document.getElementById('prefabAngleText');
+      if (angleElem) angleElem.innerText = ANGLE_LABELS[prefabAngle];
+
+      if (!isPrefabCustomMode) {
+        // Rebuild template from blueprint with new angle
+        prefabSlots[selectedPrefabId] = buildTemplatePrefabData(selectedPrefabId, prefabAngle);
+        loadPrefabSlot(selectedPrefabId);
+      } else {
+        // Rotate current custom grid in-place by 90 deg
+        const count = ((direction % 4) + 4) % 4;
+        for (let step = 0; step < count; step++) {
+          const nextTiles = Array.from({length: PREFAB_GRID_SIZE}, () => Array(PREFAB_GRID_SIZE).fill(null));
+          const nextProps = Array.from({length: PREFAB_GRID_SIZE}, () => Array(PREFAB_GRID_SIZE).fill(null));
+          for (let y = 0; y < PREFAB_GRID_SIZE; y++) {
+            for (let x = 0; x < PREFAB_GRID_SIZE; x++) {
+              const nx = PREFAB_GRID_SIZE - 1 - y;
+              const ny = x;
+              nextTiles[ny][nx] = pTiles[y][x];
+              const pVal = pProps[y][x];
+              nextProps[ny][nx] = pVal ? rotateWallDirection(pVal, 1) : null;
+            }
+          }
+          for (let y = 0; y < PREFAB_GRID_SIZE; y++) {
+            for (let x = 0; x < PREFAB_GRID_SIZE; x++) {
+              pTiles[y][x] = nextTiles[y][x];
+              pProps[y][x] = nextProps[y][x];
+            }
+          }
+        }
+        saveCurrentPrefabSlot();
+      }
+      renderDedicatedPrefab();
+    }
+
+    let isPrefabCustomMode = false;
+
+    function initPrefabGrid() {
+      for (let y = 0; y < PREFAB_GRID_SIZE; y++) {
+        pTiles[y] = [];
+        pWalls[y] = [];
+        pProps[y] = [];
+        for (let x = 0; x < PREFAB_GRID_SIZE; x++) {
+          pTiles[y][x] = null; // empty / transparent
+          pWalls[y][x] = false;
+          pProps[y][x] = null;
+        }
+      }
+    }
+
+    function clearPrefabGrid() {
+      isPrefabCustomMode = true;
+      for (let y = 0; y < PREFAB_GRID_SIZE; y++) {
+        for (let x = 0; x < PREFAB_GRID_SIZE; x++) {
+          pTiles[y][x] = null; // clear to empty
+          pWalls[y][x] = false;
+          pProps[y][x] = null;
+        }
+      }
+      saveCurrentPrefabSlot();
+      renderDedicatedPrefab();
+    }
+
+    let prefabHoverTileX = -1;
+    let prefabHoverTileY = -1;
+
+    function paintPrefabAtMouse(clientX, clientY) {
+      const rect = pCanvas.getBoundingClientRect();
+      const mx = clientX - rect.left - pCanvas.width / 2;
+      const my = clientY - rect.top - pCanvas.height / 2;
+      const worldX = prefabCameraX + mx / prefabCameraZoom;
+      const worldY = prefabCameraY + my / prefabCameraZoom;
+      const tileX = Math.floor(worldX / TILE_SIZE);
+      const tileY = Math.floor(worldY / TILE_SIZE);
+
+      prefabHoverTileX = tileX;
+      prefabHoverTileY = tileY;
+
+      if (tileX >= 0 && tileX < PREFAB_GRID_SIZE && tileY >= 0 && tileY < PREFAB_GRID_SIZE) {
+        isPrefabCustomMode = true;
+        if (selectedBrushType === 'eraser') {
+          pWalls[tileY][tileX] = false;
+          pProps[tileY][tileX] = null;
+          pTiles[tileY][tileX] = null; // transparent/empty: allows world terrain to show through
+        } else if (selectedBrushType === 'prop') {
+          pWalls[tileY][tileX] = false;
+          pProps[tileY][tileX] = selectedBrushKey;
+        } else {
+          pTiles[tileY][tileX] = selectedBrushKey;
+        }
+        saveCurrentPrefabSlot();
+        renderDedicatedPrefab();
+      }
+    }
+
+    function extractPrefabExportData(id, tiles, props, angle, isCustom) {
+      let minX = PREFAB_GRID_SIZE, maxX = -1, minY = PREFAB_GRID_SIZE, maxY = -1;
+      for (let y = 0; y < PREFAB_GRID_SIZE; y++) {
+        for (let x = 0; x < PREFAB_GRID_SIZE; x++) {
+          if (props[y][x] || tiles[y][x]) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+
+      if (minX > maxX) return null;
+
+      const w = maxX - minX + 1;
+      const h = maxY - minY + 1;
+      const floorExport = [];
+      const wallExport = [];
+      const propExport = [];
+
+      for (let y = minY; y <= maxY; y++) {
+        const fRow = [];
+        const wRow = [];
+        const pRow = [];
+        for (let x = minX; x <= maxX; x++) {
+          fRow.push(tiles[y][x] || null); // null represents transparent ground
+          const propKey = props[y][x];
+          const isWallSprite = propKey && propKey.startsWith('wall_');
+          wRow.push(isWallSprite ? propKey : 0);
+          pRow.push(isWallSprite ? null : (propKey || null));
+        }
+        floorExport.push(fRow);
+        wallExport.push(wRow);
+        propExport.push(pRow);
+      }
+
+      return {
+        id,
+        name: isCustom ? `Custom ${PREFAB_SPECS[id]?.name || 'Prefab'}` : (PREFAB_SPECS[id]?.name || `Prefab ${id}`),
+        width: w,
+        height: h,
+        angle: angle || 0,
+        actCode: prefabActCode,
+        biomeCode: prefabBiomeCode,
+        floors: floorExport,
+        walls: wallExport,
+        props: propExport
+      };
+    }
+
+    function syncPrefabExportToBlueprints(exportData) {
+      if (!exportData || !exportData.id) return;
+      PREFAB_BLUEPRINTS[exportData.id] = {
+        width: exportData.width,
+        height: exportData.height,
+        floors: exportData.floors,
+        walls: exportData.walls
+      };
+      try {
+        localStorage.setItem('myriad_map_prefabs_live', JSON.stringify(PREFAB_BLUEPRINTS));
+      } catch (err) {}
+      // Automatically refresh the procedural zone generator so the map immediately uses the new prefab
+      const currentZone = ACTS_DATA[currentAct]?.zones[currentZoneIndex] || ACTS_DATA[1].zones[0];
+      generateZoneMap(currentZone, currentSeed);
+    }
+
+    function exportPrefabLayoutJson() {
+      saveCurrentPrefabSlot();
+      const current = prefabSlots[selectedPrefabId];
+      const data = extractPrefabExportData(selectedPrefabId, current.tiles, current.props, current.angle, current.isCustom);
+      if (!data) {
+        alert('O Prefab ativo está vazio! Pinte paredes ou pisos antes de exportar.');
+        return;
+      }
+      // Live sync to PREFAB_BLUEPRINTS and localStorage so procedural generator updates immediately
+      syncPrefabExportToBlueprints(data);
+
+      const jsonStr = JSON.stringify(data, null, 2);
+      navigator.clipboard.writeText(jsonStr).then(() => {
+        alert(`Prefab #${selectedPrefabId} (${data.name}) exportado e atualizado na base viva do gerador!\nO JSON também foi copiado para sua área de transferência para colar no chat.`);
+      }).catch(() => {
+        prompt('Copie o JSON do Prefab abaixo:', jsonStr);
+      });
+    }
+
+    function exportAllPrefabsJson() {
+      saveCurrentPrefabSlot();
+      const allPrefabs = [];
+      for (let i = 1; i <= 5; i++) {
+        if (!prefabSlots[i]) {
+          prefabSlots[i] = buildTemplatePrefabData(i, 0);
+        }
+        const slot = prefabSlots[i];
+        const data = extractPrefabExportData(i, slot.tiles, slot.props, slot.angle, slot.isCustom);
+        if (data) {
+          allPrefabs.push(data);
+          syncPrefabExportToBlueprints(data);
+        }
+      }
+
+      const bundle = {
+        exportedAt: new Date().toISOString(),
+        totalPrefabs: allPrefabs.length,
+        prefabs: allPrefabs
+      };
+
+      const jsonStr = JSON.stringify(bundle, null, 2);
+      navigator.clipboard.writeText(jsonStr).then(() => {
+        alert(`Todos os ${allPrefabs.length} Prefabs foram exportados e a base viva do gerador foi sincronizada!\nO JSON completo foi copiado para a área de transferência.`);
+      }).catch(() => {
+        prompt('Copie o JSON com TODOS os prefabs abaixo:', jsonStr);
+      });
+    }
+
+    function updateActiveBrushUI() {
+      const img = document.getElementById('activeBrushImg');
+      const nameEl = document.getElementById('activeBrushName');
+      const typeEl = document.getElementById('activeBrushType');
+      if (!nameEl || !typeEl) return;
+
+      if (selectedBrushType === 'eraser') {
+        if (img) img.style.display = 'none';
+        nameEl.innerText = 'ERASER';
+        nameEl.style.color = '#f87171';
+        typeEl.innerText = 'Mode: Clear Wall / Reset Floor';
+        typeEl.style.color = '#ef4444';
+        return;
+      }
+
+      if (img) img.style.display = 'block';
+      if (selectedBrushType === 'tile') {
+        const c = TILE_CANVASES[selectedBrushKey];
+        if (img && c) img.src = c.toDataURL();
+        nameEl.innerText = selectedBrushKey;
+        nameEl.style.color = '#fef08a';
+        typeEl.innerText = 'Type: TILE (Floor)';
+        typeEl.style.color = '#38bdf8';
+      } else if (selectedBrushType === 'prop') {
+        const c = PROP_CANVASES[selectedBrushKey];
+        if (img && c) img.src = c.toDataURL();
+        nameEl.innerText = selectedBrushKey;
+        nameEl.style.color = '#4ade80';
+        typeEl.innerText = selectedBrushKey.startsWith('wall_') ? 'Type: WALL (Autotile)' : 'Type: PROP / DOODAD';
+        typeEl.style.color = selectedBrushKey.startsWith('wall_') ? '#fbbf24' : '#34d399';
+      }
+    }
+
+    function selectPrefabEraser() {
+      selectedBrushType = 'eraser';
+      selectedBrushKey = 'eraser';
+      document.querySelectorAll('.palette-item').forEach(el => el.classList.remove('active'));
+      updateActiveBrushUI();
+      renderDedicatedPrefab();
+    }
+
+    function populatePrefabPalettes() {
+      const pFp = document.getElementById('prefabFloorPalette');
+      if (pFp) {
+        pFp.innerHTML = '';
+        Object.keys(TILE_CANVASES).forEach(k => {
+          const div = document.createElement('div');
+          div.className = 'palette-item';
+          if (selectedBrushType === 'tile' && k === selectedBrushKey) div.classList.add('active');
+          div.onclick = () => {
+            selectedBrushType = 'tile';
+            selectedBrushKey = k;
+            document.querySelectorAll('.palette-item').forEach(el => el.classList.remove('active'));
+            div.classList.add('active');
+            updateActiveBrushUI();
+            renderDedicatedPrefab();
+          };
+          const img = document.createElement('img');
+          img.className = 'palette-preview';
+          img.src = TILE_CANVASES[k].toDataURL();
+          div.appendChild(img);
+          const lbl = document.createElement('span');
+          lbl.innerText = k.split('_')[0].toUpperCase();
+          div.appendChild(lbl);
+          pFp.appendChild(div);
+        });
+      }
+
+      const pPp = document.getElementById('prefabPropPalette');
+      if (pPp) {
+        pPp.innerHTML = '';
+        Object.keys(PROP_CANVASES).forEach(k => {
+          const div = document.createElement('div');
+          div.className = 'palette-item';
+          if (selectedBrushType === 'prop' && k === selectedBrushKey) div.classList.add('active');
+          div.onclick = () => {
+            selectedBrushType = 'prop';
+            selectedBrushKey = k;
+            document.querySelectorAll('.palette-item').forEach(el => el.classList.remove('active'));
+            div.classList.add('active');
+            updateActiveBrushUI();
+            renderDedicatedPrefab();
+          };
+          const img = document.createElement('img');
+          img.className = 'palette-preview';
+          img.src = PROP_CANVASES[k].toDataURL();
+          div.appendChild(img);
+          const lbl = document.createElement('span');
+          let shortName = k.replace('prop_', '');
+          if (k.startsWith('wall_')) {
+            const parts = k.split('_');
+            shortName = parts.slice(2).join('_');
+          }
+          lbl.innerText = shortName.substring(0, 7).toUpperCase();
+          div.title = k;
+          div.appendChild(lbl);
+          pPp.appendChild(div);
+        });
+      }
+
+      updateActiveBrushUI();
+    }
+
+    function renderDedicatedPrefab() {
+      // Update angle text in UI
+      const angleElem = document.getElementById('prefabAngleText');
+      if (angleElem) angleElem.innerText = ANGLE_LABELS[prefabAngle];
+
+      // Ensure active slot is loaded if empty
+      if (!pTiles || pTiles.length === 0 || !pTiles[0]) {
+        loadPrefabSlot(selectedPrefabId);
+      }
+
+      // 3. Render on Prefab Canvas
+      pCtx.imageSmoothingEnabled = false;
+      pCtx.fillStyle = '#050608';
+      pCtx.fillRect(0, 0, pCanvas.width, pCanvas.height);
+
+      pCtx.save();
+      pCtx.translate(pCanvas.width / 2, pCanvas.height / 2);
+      pCtx.scale(prefabCameraZoom, prefabCameraZoom);
+      pCtx.translate(-prefabCameraX, -prefabCameraY);
+
+      // Draw Floor (with checkerboard pattern for empty / transparent tiles)
+      for (let y = 0; y < PREFAB_GRID_SIZE; y++) {
+        for (let x = 0; x < PREFAB_GRID_SIZE; x++) {
+          const tKey = pTiles[y][x];
+          if (tKey && TILE_CANVASES[tKey]) {
+            pCtx.drawImage(TILE_CANVASES[tKey], x * TILE_SIZE, y * TILE_SIZE);
+          } else {
+            // Checkerboard for transparent outer area
+            const isDark = (x + y) % 2 === 0;
+            pCtx.fillStyle = isDark ? '#111827' : '#1e293b';
+            pCtx.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+          }
+        }
+      }
+
+      // Draw Discrete Static Walls & Props (No Bitmasking Override)
+      for (let y = 0; y < PREFAB_GRID_SIZE; y++) {
+        for (let x = 0; x < PREFAB_GRID_SIZE; x++) {
+          const propKey = pProps[y][x];
+          if (propKey && PROP_CANVASES[propKey]) {
+            const pCanvasProp = PROP_CANVASES[propKey];
+            pCtx.drawImage(pCanvasProp, x * TILE_SIZE, (y + 1) * TILE_SIZE - pCanvasProp.height);
+          }
+        }
+      }
+
+      // Draw Ghost Preview of Selected Brush attached to mouse cursor
+      if (prefabHoverTileX >= 0 && prefabHoverTileX < PREFAB_GRID_SIZE &&
+          prefabHoverTileY >= 0 && prefabHoverTileY < PREFAB_GRID_SIZE) {
+        pCtx.save();
+        pCtx.globalAlpha = 0.65;
+        if (selectedBrushType === 'eraser') {
+          pCtx.strokeStyle = '#ef4444';
+          pCtx.lineWidth = 1.5;
+          pCtx.strokeRect(prefabHoverTileX * TILE_SIZE, prefabHoverTileY * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+        } else if (selectedBrushType === 'tile') {
+          const tC = TILE_CANVASES[selectedBrushKey];
+          if (tC) {
+            pCtx.drawImage(tC, prefabHoverTileX * TILE_SIZE, prefabHoverTileY * TILE_SIZE);
+          }
+          pCtx.strokeStyle = '#38bdf8';
+          pCtx.lineWidth = 1;
+          pCtx.strokeRect(prefabHoverTileX * TILE_SIZE, prefabHoverTileY * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+        } else if (selectedBrushType === 'prop') {
+          const pC = PROP_CANVASES[selectedBrushKey];
+          if (pC) {
+            pCtx.drawImage(pC, prefabHoverTileX * TILE_SIZE, (prefabHoverTileY + 1) * TILE_SIZE - pC.height);
+          }
+          pCtx.strokeStyle = selectedBrushKey.startsWith('wall_') ? '#fbbf24' : '#34d399';
+          pCtx.lineWidth = 1;
+          pCtx.strokeRect(prefabHoverTileX * TILE_SIZE, prefabHoverTileY * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+        }
+        pCtx.restore();
+      }
+
+      pCtx.restore();
+    }
+
+    // Prefab Mouse Dragging & Painting
+    let isPrefabPainting = false;
+
+    pCanvas.addEventListener('contextmenu', e => {
+      e.preventDefault(); // Prevent default browser context menu on right click
+    });
+
+    pCanvas.addEventListener('mousedown', e => {
+      if (e.button === 0) { // Left Click: Paint
+        if (e.shiftKey || e.code === 'Space') {
+          // Alternative pan with Shift/Space + Left Click
+          isPrefabDragging = true;
+          pDragStartX = e.clientX;
+          pDragStartY = e.clientY;
+        } else {
+          isPrefabPainting = true;
+          paintPrefabAtMouse(e.clientX, e.clientY);
+        }
+      } else if (e.button === 1 || e.button === 2) { // Middle or Right Click: Pan Camera
+        isPrefabDragging = true;
+        pDragStartX = e.clientX;
+        pDragStartY = e.clientY;
+      }
+    });
+
+    window.addEventListener('mouseup', () => {
+      isPrefabDragging = false;
+      isPrefabPainting = false;
+    });
+
+    pCanvas.addEventListener('mousemove', e => {
+      const rect = pCanvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left - pCanvas.width / 2;
+      const my = e.clientY - rect.top - pCanvas.height / 2;
+      const worldX = prefabCameraX + mx / prefabCameraZoom;
+      const worldY = prefabCameraY + my / prefabCameraZoom;
+      prefabHoverTileX = Math.floor(worldX / TILE_SIZE);
+      prefabHoverTileY = Math.floor(worldY / TILE_SIZE);
+
+      if (isPrefabDragging) {
+        const dx = (e.clientX - pDragStartX) / prefabCameraZoom;
+        const dy = (e.clientY - pDragStartY) / prefabCameraZoom;
+        prefabCameraX -= dx;
+        prefabCameraY -= dy;
+        pDragStartX = e.clientX;
+        pDragStartY = e.clientY;
+        renderDedicatedPrefab();
+      } else if (isPrefabPainting && e.buttons === 1) {
+        paintPrefabAtMouse(e.clientX, e.clientY);
+      } else {
+        renderDedicatedPrefab(); // Refresh hover preview
+      }
+    });
+
+    pCanvas.addEventListener('mouseleave', () => {
+      prefabHoverTileX = -1;
+      prefabHoverTileY = -1;
+      isPrefabPainting = false;
+      isPrefabDragging = false;
+      renderDedicatedPrefab();
+    });
+
+    pCanvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      adjustPrefabZoom(e.deltaY < 0 ? 0.3 : -0.3);
+    });
+
+    // Keyboard 1-5 shortcuts for prefabs
+    window.addEventListener('keydown', e => {
+      if (isPrefabsScreen) {
+        const num = parseInt(e.key);
+        if (num >= 1 && num <= 5) {
+          isPrefabCustomMode = false;
+          selectDedicatedPrefab(num);
+        }
+      }
+    });
+
+    function renderZonesBar() {
+      const zb = document.getElementById('zonesBar');
+      zb.innerHTML = '';
+      const act = ACTS_DATA[currentAct];
+      act.zones.forEach((z, idx) => {
+        const btn = document.createElement('button');
+        btn.className = `zone-btn ${z.type}`;
+        if (idx === currentZoneIndex) btn.classList.add('active');
+        btn.innerText = `${idx + 1}. ${z.name.toUpperCase()}`;
+        btn.onclick = () => selectZone(idx);
+        zb.appendChild(btn);
+      });
+    }
+
+    function selectZone(idx) {
+      currentZoneIndex = idx;
+      document.querySelectorAll('.zone-btn').forEach((b, i) => {
+        b.classList.toggle('active', i === idx);
+      });
+      const zone = ACTS_DATA[currentAct].zones[idx];
+      generateZoneMap(zone, currentSeed);
+    }
+
+    function regenerateMap() {
+      const seed = Math.floor(Math.random() * 90000) + 1000;
+      const zone = ACTS_DATA[currentAct].zones[currentZoneIndex];
+      generateZoneMap(zone, seed);
+    }
+
+    // =========================================================================
+    // 6. GEOMETRIC PREFABS SHOWCASE (CANONICAL SHAPES REFERENCE)
+    // =========================================================================
+    function showPrefabsShowcase() {
+      // 1. Clear Arena
+      for (let y = 0; y < GRID_SIZE; y++) {
+        for (let x = 0; x < GRID_SIZE; x++) {
+          mapTiles[y][x] = 'grass_light';
+          mapProps[y][x] = null;
+        }
+      }
+
+      const rawWallGrid = [];
+      for (let y = 0; y < GRID_SIZE; y++) {
+        rawWallGrid[y] = [];
+        for (let x = 0; x < GRID_SIZE; x++) {
+          rawWallGrid[y][x] = false;
+        }
+      }
+
+      // PREFAB 1: Canonical Town House (Square / Rectangle, 10x8) at (6, 6)
+      // Top-Left (6, 6), Bottom-Right (15, 13)
+      for (let y = 7; y < 13; y++) {
+        for (let x = 7; x < 15; x++) {
+          mapTiles[y][x] = 'wood_planks';
+        }
+      }
+      for (let x = 6; x <= 15; x++) {
+        rawWallGrid[6][x] = true;
+        if (x !== 10 && x !== 11) rawWallGrid[13][x] = true; // South door at x: 10,11
+      }
+      for (let y = 6; y <= 13; y++) {
+        rawWallGrid[y][6] = true;
+        rawWallGrid[y][15] = true;
+      }
+      // Path leading out
+      mapTiles[13][10] = 'dirt_path';
+      mapTiles[13][11] = 'dirt_path';
+      mapTiles[14][10] = 'dirt_path';
+      mapTiles[14][11] = 'dirt_path';
+
+      // PREFAB 2: Canonical Circular Arena / Sanctuary (Radius 7) at (32, 12)
+      const cx = 34, cy = 13, radius = 6;
+      for (let y = cy - radius - 1; y <= cy + radius + 1; y++) {
+        for (let x = cx - radius - 1; x <= cx + radius + 1; x++) {
+          const d = Math.hypot(x - cx, y - cy);
+          if (d <= radius - 0.5) {
+            mapTiles[y][x] = (d < 3) ? 'stone_circular' : 'stone_dungeon';
+          } else if (d > radius - 0.5 && d <= radius + 0.8) {
+            // Leave South doorway open
+            if (y < cy + radius - 1 || Math.abs(x - cx) > 1) {
+              rawWallGrid[y][x] = true;
+            }
+          }
+        }
+      }
+
+      // PREFAB 3: Wooden Dock / Bridge (16x5) crossing Water at (8, 28)
+      // Water canal
+      for (let y = 25; y <= 35; y++) {
+        for (let x = 4; x <= 45; x++) {
+          if (y >= 28 && y <= 32) {
+            mapTiles[y][x] = 'water_deep';
+          }
+        }
+      }
+      // Bridge over water (x: 18..23, y: 26..34)
+      for (let y = 26; y <= 34; y++) {
+        for (let x = 18; x <= 23; x++) {
+          mapTiles[y][x] = 'wood_planks';
+          // Guard rails on bridge (West & East edges)
+          if (x === 18 || x === 23) {
+            if (y >= 28 && y <= 32) {
+              rawWallGrid[y][x] = true;
+            }
+          }
+        }
+      }
+
+      // PREFAB 4: Dungeon Cross Corridor (+) with Stone Bricks at (8, 42)
+      // Center (20, 48)
+      // Horizontal hall: y: 46..50, x: 8..32
+      // Vertical hall: y: 40..56, x: 18..22
+      for (let y = 46; y <= 50; y++) {
+        for (let x = 8; x <= 32; x++) {
+          mapTiles[y][x] = 'stone_dungeon';
+        }
+      }
+      for (let y = 40; y <= 56; y++) {
+        for (let x = 18; x <= 22; x++) {
+          mapTiles[y][x] = 'stone_dungeon';
+        }
+      }
+      // Top wall of horiz hall
+      for (let x = 8; x <= 17; x++) rawWallGrid[45][x] = true;
+      for (let x = 23; x <= 32; x++) rawWallGrid[45][x] = true;
+      // Bottom wall of horiz hall
+      for (let x = 8; x <= 17; x++) rawWallGrid[51][x] = true;
+      for (let x = 23; x <= 32; x++) rawWallGrid[51][x] = true;
+      // Left wall of vert hall
+      for (let y = 40; y <= 45; y++) rawWallGrid[y][17] = true;
+      for (let y = 51; y <= 56; y++) rawWallGrid[y][17] = true;
+      // Right wall of vert hall
+      for (let y = 40; y <= 45; y++) rawWallGrid[y][23] = true;
+      for (let y = 51; y <= 56; y++) rawWallGrid[y][23] = true;
+
+      // 5. Autotile all canonical prefabs using standardized naming
+      const actCode = currentAct === 1 ? 'fv' : (currentAct === 2 ? 'sc' : 'mb');
+      const biomeCode = 'town';
+      for (let y = 0; y < GRID_SIZE; y++) {
+        for (let x = 0; x < GRID_SIZE; x++) {
+          if (rawWallGrid[y][x]) {
+            const dir = resolveWallDirection(rawWallGrid, x, y);
+            mapProps[y][x] = getWallSpriteKey(actCode, biomeCode, dir);
+          }
+        }
+      }
+
+      // Center camera on showcase
+      cameraX = 24 * TILE_SIZE;
+      cameraY = 24 * TILE_SIZE;
+      cameraZoom = 1.75;
+      document.getElementById('hudZoneName').innerText = 'CANONICAL GEOMETRIC PREFABS SHOWCASE';
+      document.getElementById('hudSeed').innerText = 'PREFABS_V1';
+    }
+
+    function clearMap() {
+      for (let y = 0; y < GRID_SIZE; y++) {
+        for (let x = 0; x < GRID_SIZE; x++) {
+          mapProps[y][x] = null;
+        }
+      }
+    }
+
+    function adjustZoom(delta) {
+      cameraZoom = Math.max(1.0, Math.min(4.0, cameraZoom + delta));
+      document.getElementById('hudZoom').innerText = `${cameraZoom.toFixed(1)}x`;
+    }
+
+    function resetCamera() {
+      cameraX = 512;
+      cameraY = 512;
+      cameraZoom = 2.0;
+      document.getElementById('hudZoom').innerText = `2.0x`;
+    }
+
+
+
+    // Populate Palette
+    function populatePalettes() {
+      // Floor palette (if present)
+      const fp = document.getElementById('floorPalette');
+      if (fp) {
+        fp.innerHTML = '';
+        Object.keys(TILE_CANVASES).forEach(k => {
+          const div = document.createElement('div');
+          div.className = 'palette-item';
+          div.onclick = () => {
+            selectedBrushType = 'tile';
+            selectedBrushKey = k;
+            document.querySelectorAll('.palette-item').forEach(el => el.classList.remove('active'));
+            div.classList.add('active');
+          };
+          const img = document.createElement('img');
+          img.className = 'palette-preview';
+          img.src = TILE_CANVASES[k].toDataURL();
+          div.appendChild(img);
+          const lbl = document.createElement('span');
+          lbl.innerText = k.split('_')[0].toUpperCase();
+          div.appendChild(lbl);
+          fp.appendChild(div);
+        });
+      }
+
+      // Prop palette (if present)
+      const pp = document.getElementById('propPalette');
+      if (pp) {
+        pp.innerHTML = '';
+        Object.keys(PROP_CANVASES).forEach(k => {
+          const div = document.createElement('div');
+          div.className = 'palette-item';
+          if (k === selectedBrushKey) div.classList.add('active');
+          div.onclick = () => {
+            selectedBrushType = 'prop';
+            selectedBrushKey = k;
+            document.querySelectorAll('.palette-item').forEach(el => el.classList.remove('active'));
+            div.classList.add('active');
+          };
+          const img = document.createElement('img');
+          img.className = 'palette-preview';
+          img.src = PROP_CANVASES[k].toDataURL();
+          div.appendChild(img);
+          const lbl = document.createElement('span');
+          let shortName = k.replace('prop_', '');
+        if (k.startsWith('wall_')) {
+          const parts = k.split('_');
+          shortName = parts.slice(2).join('_'); // e.g. "forest_east", "town_north"
+        }
+        lbl.innerText = shortName.substring(0, 7).toUpperCase();
+        div.title = k;
+        div.appendChild(lbl);
+        pp.appendChild(div);
+      });
+      }
+    }
+
+    // Mouse & Keyboard navigation
+    canvas.addEventListener('mousedown', e => {
+      if (e.button === 0) {
+        if (e.shiftKey) {
+          // Paint
+          paintTileAtMouse(e.clientX, e.clientY);
+        } else {
+          isDragging = true;
+          dragStartX = e.clientX;
+          dragStartY = e.clientY;
+        }
+      }
+    });
+
+    window.addEventListener('mouseup', () => {
+      isDragging = false;
+    });
+
+    canvas.addEventListener('mousemove', e => {
+      if (isDragging) {
+        const dx = (e.clientX - dragStartX) / cameraZoom;
+        const dy = (e.clientY - dragStartY) / cameraZoom;
+        cameraX -= dx;
+        cameraY -= dy;
+        dragStartX = e.clientX;
+        dragStartY = e.clientY;
+        document.getElementById('camPosText').innerText = `${Math.round(cameraX)}, ${Math.round(cameraY)}`;
+      }
+
+      // Hover tile calc
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left - canvas.width / 2;
+      const my = e.clientY - rect.top - canvas.height / 2;
+      const worldX = cameraX + mx / cameraZoom;
+      const worldY = cameraY + my / cameraZoom;
+      const tileX = Math.floor(worldX / TILE_SIZE);
+      const tileY = Math.floor(worldY / TILE_SIZE);
+      if (tileX >= 0 && tileX < GRID_SIZE && tileY >= 0 && tileY < GRID_SIZE) {
+        const currentProp = mapProps[tileY][tileX] || 'none';
+        const currentTile = mapTiles[tileY][tileX] || 'none';
+        document.getElementById('hoverTileText').innerText = `(${tileX}, ${tileY}) | Prop: ${currentProp}`;
+      }
+    });
+
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      adjustZoom(e.deltaY < 0 ? 0.25 : -0.25);
+    });
+
+    function paintTileAtMouse(cx, cy) {
+      const rect = canvas.getBoundingClientRect();
+      const mx = cx - rect.left - canvas.width / 2;
+      const my = cy - rect.top - canvas.height / 2;
+      const worldX = cameraX + mx / cameraZoom;
+      const worldY = cameraY + my / cameraZoom;
+      const tileX = Math.floor(worldX / TILE_SIZE);
+      const tileY = Math.floor(worldY / TILE_SIZE);
+      if (tileX >= 0 && tileX < GRID_SIZE && tileY >= 0 && tileY < GRID_SIZE) {
+        if (selectedBrushType === 'prop') {
+          mapProps[tileY][tileX] = selectedBrushKey;
+        } else {
+          mapTiles[tileY][tileX] = selectedBrushKey;
+        }
+      }
+    }
+
+    // WASD pan keys & Shortcuts
+    window.addEventListener('keydown', e => {
+      if (isPrefabsScreen) {
+        if (e.key === 'r' || e.key === 'R') {
+          rotatePrefabAngle(1);
+          return;
+        }
+        if (e.key >= '1' && e.key <= '5') {
+          selectDedicatedPrefab(parseInt(e.key, 10));
+          return;
+        }
+      }
+      const speed = 24 / cameraZoom;
+      if (e.key === 'w' || e.key === 'ArrowUp') cameraY -= speed;
+      if (e.key === 's' || e.key === 'ArrowDown') cameraY += speed;
+      if (e.key === 'a' || e.key === 'ArrowLeft') cameraX -= speed;
+      if (e.key === 'd' || e.key === 'ArrowRight') cameraX += speed;
+      document.getElementById('camPosText').innerText = `${Math.round(cameraX)}, ${Math.round(cameraY)}`;
+    });
+
+    // Start Sandbox
+    initTilesets();
+    initProps();
+    populatePalettes();
+    populatePrefabPalettes();
+    selectAct(1);
+    render();
+
+    // Asynchronously load and hot-swap all textures directly from public/textures/maps/
+    loadMapSpritesFromFilesystem();
+  </script>
+</body>
+</html>
