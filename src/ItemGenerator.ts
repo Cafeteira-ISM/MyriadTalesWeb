@@ -113,7 +113,7 @@ export class ItemGenerator {
       if (candidates.length === 0) break;
       const a = candidates[Math.floor(Math.random() * candidates.length)];
       usedStats.add(a.stat);
-      const val = +(a.minValue + Math.random() * (a.maxValue - a.minValue)).toFixed(1);
+      const val = Math.round(a.minValue + Math.random() * (a.maxValue - a.minValue));
       prefixes.push({ id: a.id, name: a.name, type: 'prefix', stat: a.stat, value: val });
     }
 
@@ -122,15 +122,16 @@ export class ItemGenerator {
       if (candidates.length === 0) break;
       const a = candidates[Math.floor(Math.random() * candidates.length)];
       usedStats.add(a.stat);
-      const val = +(a.minValue + Math.random() * (a.maxValue - a.minValue)).toFixed(1);
+      const val = Math.round(a.minValue + Math.random() * (a.maxValue - a.minValue));
       suffixes.push({ id: a.id, name: a.name, type: 'suffix', stat: a.stat, value: val });
     }
 
-    let fullName = base.name;
+    const cleanBaseName = base.name.replace(/\s*#\d+/g, '').trim();
+    let fullName = cleanBaseName;
     if (rarity === 'Magic') {
       const p = prefixes[0] ? prefixes[0].name + ' ' : '';
       const s = suffixes[0] ? ' ' + suffixes[0].name : '';
-      fullName = `${p}${base.name}${s}`;
+      fullName = `${p}${cleanBaseName}${s}`;
     } else if (rarity === 'Rare') {
       const rareTitles = ['Brimstone Edge', 'Doom Ward', 'Viper Girdle', 'Dread Talon', 'Soul Mantle', 'Gale Stride', 'Shadow Crest', 'Iron Vow'];
       fullName = rareTitles[Math.floor(Math.random() * rareTitles.length)];
@@ -381,7 +382,7 @@ export class ItemGenerator {
           const candidates = availPrefixes.filter(a => !usedStats.has(a.stat));
           if (candidates.length > 0) {
             const chosen = candidates[Math.floor(Math.random() * candidates.length)];
-            const val = +(chosen.minValue + Math.random() * (chosen.maxValue - chosen.minValue)).toFixed(1);
+            const val = Math.round(chosen.minValue + Math.random() * (chosen.maxValue - chosen.minValue));
             target.prefixes[pIdx] = { id: chosen.id, name: chosen.name, type: 'prefix', stat: chosen.stat, value: val };
           }
         } else {
@@ -393,7 +394,7 @@ export class ItemGenerator {
           const candidates = availSuffixes.filter(a => !usedStats.has(a.stat));
           if (candidates.length > 0) {
             const chosen = candidates[Math.floor(Math.random() * candidates.length)];
-            const val = +(chosen.minValue + Math.random() * (chosen.maxValue - chosen.minValue)).toFixed(1);
+            const val = Math.round(chosen.minValue + Math.random() * (chosen.maxValue - chosen.minValue));
             target.suffixes[sIdx] = { id: chosen.id, name: chosen.name, type: 'suffix', stat: chosen.stat, value: val };
           }
         }

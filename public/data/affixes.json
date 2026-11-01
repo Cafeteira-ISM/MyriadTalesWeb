@@ -214,5 +214,30 @@
     "weight": 600,
     "slots": ["shield", "chest", "legs", "helm", "boots", "belt", "amulet", "ring"],
     "description": "+#% to Cosmic Resistance"
+  },
+  {
+    "id": "flat_energy_shield",
+    "name": "Glimmering",
+    "type": "prefix",
+    "tier": 1,
+    "stat": "flat_energy_shield",
+    "minValue": 15.0,
+    "maxValue": 45.0,
+    "weight": 800,
+    "slots": ["shield", "chest", "helm", "amulet", "ring", "gloves", "boots"],
+    "description": "+# to Maximum Energy Shield"
+  },
+  {
+    "id": "inc_energy_shield",
+    "name": "Aetheric",
+    "type": "prefix",
+    "tier": 1,
+    "stat": "inc_energy_shield",
+    "minValue": 12.0,
+    "maxValue": 30.0,
+    "weight": 700,
+    "slots": ["shield", "chest", "helm", "amulet", "ring"],
+    "description": "+#% Increased Energy Shield"
   }
 ]
+

@@ -651,6 +651,12 @@ export class GameEngine {
     y: 270,
     hp: 350,
     maxHp: 350,
+    energyShield: 0.0,
+    maxEnergyShield: 0.0,
+    esRechargeTimer: 0.0,
+    esRechargeDelay: 4.0, // 4 seconds without damage to start recharge
+    esRechargeRate: 0.20,  // 20% of max ES per second
+    hasEldritchBattery: false,
     mana: 140,
     maxMana: 140,
     speed: 180,
@@ -1315,6 +1321,9 @@ export class GameEngine {
     // Base attributes from Class
     let baseMaxHp = currentClass.baseLife;
     let baseMaxMana = currentClass.baseMana;
+    let flatEnergyShield = 0.0;
+    let incEnergyShieldPct = 0.0;
+    let moreEnergyShieldPct = 0.0;
     let baseSpeed = 180.0;
     let bonusDamagePct = 0.0;
     let baseMinDmg = 20.0;
@@ -1397,10 +1406,34 @@ export class GameEngine {
         if (s === 'cold_res' || s === 'cold_resist') resistCold += v;
         if (s === 'lightning_res' || s === 'lightning_resist') resistLightning += v;
         if (s === 'chaos_res' || s === 'chaos_resist') resistChaos += v;
+        if (s === 'flat_energy_shield' || s === 'energy_shield') flatEnergyShield += v;
+        if (s === 'inc_energy_shield' || s === 'energy_shield_pct') incEnergyShieldPct += v;
         if (s === 'all_attributes') {
           baseMaxHp += v * 2;
           baseMaxMana += v * 2;
           totalArmor += v;
+        }
+      }
+
+      // Apply Base Item Implicit modifier
+      if (item.implicit && item.implicit.value) {
+        const itype = item.implicit.type.toLowerCase();
+        const ival = item.implicit.value;
+        if (itype === 'damage' || itype === 'flat_phys') {
+          baseMinDmg += ival;
+          baseMaxDmg += ival;
+        } else if (itype === 'armor' || itype === 'flat_armor') {
+          totalArmor += ival;
+        } else if (itype === 'max_life' || itype === 'flat_life') {
+          baseMaxHp += ival;
+        } else if (itype === 'block' || itype === 'block_chance') {
+          blockChance += ival;
+        } else if (itype === 'energy_shield' || itype === 'flat_energy_shield') {
+          flatEnergyShield += ival;
+        } else if (itype === 'all_attributes') {
+          baseMaxHp += ival * 2;
+          baseMaxMana += ival * 2;
+          totalArmor += ival;
         }
       }
 
@@ -1436,6 +1469,13 @@ export class GameEngine {
 
     if (passiveTotals['maxMana']) baseMaxMana += passiveTotals['maxMana'];
     if (passiveTotals['manaMult']) baseMaxMana *= passiveTotals['manaMult'];
+
+    // Energy Shield Passives
+    if (passiveTotals['energyShield']) flatEnergyShield += passiveTotals['energyShield'];
+    if (passiveTotals['flat_energy_shield']) flatEnergyShield += passiveTotals['flat_energy_shield'];
+    if (passiveTotals['incEnergyShield']) incEnergyShieldPct += (passiveTotals['incEnergyShield'] * 100.0);
+    if (passiveTotals['inc_energy_shield']) incEnergyShieldPct += passiveTotals['inc_energy_shield'];
+    if (passiveTotals['moreEnergyShield']) moreEnergyShieldPct += (passiveTotals['moreEnergyShield'] * 100.0);
 
     if (passiveTotals['armor']) totalArmor += passiveTotals['armor'];
     if (passiveTotals['lifeRegen']) lifeRegen += passiveTotals['lifeRegen'];
@@ -1509,6 +1549,13 @@ export class GameEngine {
     this.player.hp = Math.min(this.player.hp, this.player.maxHp);
     this.player.maxMana = Math.round(baseMaxMana);
     this.player.mana = Math.min(this.player.mana, this.player.maxMana);
+
+    // Energy Shield computation (float precision with non-linear scaling)
+    const finalES = flatEnergyShield * (1.0 + incEnergyShieldPct / 100.0) * (1.0 + moreEnergyShieldPct / 100.0);
+    this.player.maxEnergyShield = parseFloat(finalES.toFixed(1));
+    this.player.energyShield = Math.min(this.player.energyShield, this.player.maxEnergyShield);
+    this.player.hasEldritchBattery = !!passiveTotals['eldritchBattery'];
+
     this.player.speed = baseSpeed;
 
     const physMult = 1.0 + bonusDamagePct / 100.0;
@@ -3511,13 +3558,26 @@ export class GameEngine {
     const skill = ALL_SKILLS_MAP[skillId];
     if (!skill) return false;
 
-    // Check mana cost
-    if (this.player.mana < skill.manaCost) {
+    // Check mana / ES cost (With Eldritch Battery, Energy Shield can pay for skills before Mana)
+    const availablePool = this.player.hasEldritchBattery 
+      ? (this.player.mana + this.player.energyShield) 
+      : this.player.mana;
+
+    if (availablePool < skill.manaCost) {
       return false;
     }
 
-    // Deduct mana with float precision
-    this.player.mana = Math.max(0.0, this.player.mana - skill.manaCost);
+    // Deduct cost with float precision
+    if (this.player.hasEldritchBattery && this.player.energyShield > 0) {
+      const esSpent = Math.min(this.player.energyShield, skill.manaCost);
+      this.player.energyShield -= esSpent;
+      const remainingCost = skill.manaCost - esSpent;
+      if (remainingCost > 0) {
+        this.player.mana = Math.max(0.0, this.player.mana - remainingCost);
+      }
+    } else {
+      this.player.mana = Math.max(0.0, this.player.mana - skill.manaCost);
+    }
     // Set cooldown
     this.skillCooldowns[slotIndex] = skill.cooldown;
 
@@ -4210,6 +4270,7 @@ export class GameEngine {
           onMiddle: () => {
             this.travelToZone(respawnTownId, true);
             this.player.hp = this.player.maxHp;
+            this.player.energyShield = this.player.maxEnergyShield;
             this.player.mana = this.player.maxMana;
             this.player.state = 'Idle';
             this.saveGame();
@@ -4311,6 +4372,14 @@ export class GameEngine {
       this.player.mana = Math.min(this.player.maxMana, this.player.mana + this.player.manaRegen * dt);
     }
 
+    // Energy Shield Recharge (Starts after 4s without taking damage, recharges 20% of max ES per second)
+    if (this.player.esRechargeTimer > 0) {
+      this.player.esRechargeTimer = Math.max(0.0, this.player.esRechargeTimer - dt);
+    } else if (this.player.energyShield < this.player.maxEnergyShield) {
+      const rechargeAmount = this.player.maxEnergyShield * this.player.esRechargeRate * dt;
+      this.player.energyShield = Math.min(this.player.maxEnergyShield, this.player.energyShield + rechargeAmount);
+    }
+
     // Town Proximity: Check if player is near any NPC to prompt interaction
     this.nearbyInteractNPC = null;
     if (this.currentZone.isTown && this.activeView === 'game') {
@@ -4368,7 +4437,24 @@ export class GameEngine {
             if (distToP <= m.deathExplosionRadius && !this.isGodMode) {
               const pMit = (this.player.physMitigation || 0) / 100.0;
               const explDmg = Math.max(1, Math.round(m.deathExplosionDamage * (1.0 - pMit)));
-              this.player.hp = Math.max(0, this.player.hp - explDmg);
+              
+              // Reset Energy Shield recharge delay upon taking damage (only if ES protects Life)
+              if (!this.player.hasEldritchBattery) {
+                this.player.esRechargeTimer = this.player.esRechargeDelay;
+              }
+
+              // Energy Shield absorbs damage before Life (Unless Eldritch Battery is active, in which case ES protects Mana)
+              if (!this.player.hasEldritchBattery && this.player.energyShield > 0) {
+                const esDmg = Math.min(this.player.energyShield, explDmg);
+                this.player.energyShield -= esDmg;
+                const remainingDmg = explDmg - esDmg;
+                if (remainingDmg > 0) {
+                  this.player.hp = Math.max(0, this.player.hp - remainingDmg);
+                }
+              } else {
+                this.player.hp = Math.max(0, this.player.hp - explDmg);
+              }
+
               const dnExp = this.damageNumberPool.get();
               dnExp.x = this.player.x;
               dnExp.y = this.player.y - 30;
@@ -4554,7 +4640,22 @@ export class GameEngine {
             const pMit = (this.player.physMitigation || 0) / 100.0;
             const finalDmg = this.isGodMode ? 0 : Math.max(1, Math.round(rawDmg * (1.0 - pMit)));
             if (!this.isGodMode) {
-              this.player.hp = Math.max(0, this.player.hp - finalDmg);
+              // Reset Energy Shield recharge delay upon taking damage (only if ES protects Life)
+              if (!this.player.hasEldritchBattery) {
+                this.player.esRechargeTimer = this.player.esRechargeDelay;
+              }
+
+              // Energy Shield absorbs damage before Life (Unless Eldritch Battery is active, in which case ES protects Mana)
+              if (!this.player.hasEldritchBattery && this.player.energyShield > 0) {
+                const esDmg = Math.min(this.player.energyShield, finalDmg);
+                this.player.energyShield -= esDmg;
+                const remainingDmg = finalDmg - esDmg;
+                if (remainingDmg > 0) {
+                  this.player.hp = Math.max(0, this.player.hp - remainingDmg);
+                }
+              } else {
+                this.player.hp = Math.max(0, this.player.hp - finalDmg);
+              }
             }
 
             // Vampiric affix: heals monster for 25% of final damage
@@ -5646,10 +5747,36 @@ export class GameEngine {
         this.ctx.fill();
       }
 
+      // Energy Shield Overlay over HP (when NOT Eldritch Battery)
+      if (this.player.maxEnergyShield > 0 && !this.player.hasEldritchBattery) {
+        const esPct = Math.max(0, Math.min(1, this.player.energyShield / this.player.maxEnergyShield));
+        if (esPct > 0) {
+          const esW = Math.max(4, (barW - 6) * esPct);
+          this.ctx.save();
+          this.ctx.fillStyle = 'rgba(56, 189, 248, 0.65)';
+          this.ctx.beginPath();
+          if (typeof this.ctx.roundRect === 'function') {
+            this.ctx.roundRect(barX + 3, vPanelY + 14, esW, barH - 4, 3);
+          } else {
+            this.ctx.rect(barX + 3, vPanelY + 14, esW, barH - 4);
+          }
+          this.ctx.fill();
+
+          // Lighter highlight top strip
+          this.ctx.fillStyle = 'rgba(186, 230, 253, 0.9)';
+          this.ctx.fillRect(barX + 3, vPanelY + 14, esW, 2);
+          this.ctx.restore();
+        }
+      }
+
       this.ctx.fillStyle = '#ffffff';
       this.ctx.font = this.getFont(8);
       this.ctx.textAlign = 'center';
-      this.ctx.fillText(`${Math.round(this.player.hp)} / ${this.player.maxHp} HP`, barX + barW / 2, vPanelY + 23);
+      if (this.player.maxEnergyShield > 0 && !this.player.hasEldritchBattery) {
+        this.ctx.fillText(`${Math.round(this.player.hp)} / ${this.player.maxHp} HP  |  ${Math.round(this.player.energyShield)} / ${Math.round(this.player.maxEnergyShield)} ES`, barX + barW / 2, vPanelY + 23);
+      } else {
+        this.ctx.fillText(`${Math.round(this.player.hp)} / ${this.player.maxHp} HP`, barX + barW / 2, vPanelY + 23);
+      }
 
       // Mana Bar
       this.draw3SliceHorizontal('roundedBarFrame', barX, vPanelY + 34, barW, barH);
@@ -5666,9 +5793,35 @@ export class GameEngine {
         this.ctx.fill();
       }
 
+      // Energy Shield Overlay over Mana (when Eldritch Battery is active)
+      if (this.player.maxEnergyShield > 0 && this.player.hasEldritchBattery) {
+        const esPct = Math.max(0, Math.min(1, this.player.energyShield / this.player.maxEnergyShield));
+        if (esPct > 0) {
+          const esW = Math.max(4, (barW - 6) * esPct);
+          this.ctx.save();
+          this.ctx.fillStyle = 'rgba(56, 189, 248, 0.65)';
+          this.ctx.beginPath();
+          if (typeof this.ctx.roundRect === 'function') {
+            this.ctx.roundRect(barX + 3, vPanelY + 36, esW, barH - 4, 3);
+          } else {
+            this.ctx.rect(barX + 3, vPanelY + 36, esW, barH - 4);
+          }
+          this.ctx.fill();
+
+          // Lighter highlight top strip
+          this.ctx.fillStyle = 'rgba(186, 230, 253, 0.9)';
+          this.ctx.fillRect(barX + 3, vPanelY + 36, esW, 2);
+          this.ctx.restore();
+        }
+      }
+
       this.ctx.fillStyle = '#ffffff';
       this.ctx.font = this.getFont(8);
-      this.ctx.fillText(`${Math.round(this.player.mana)} / ${this.player.maxMana} MP`, barX + barW / 2, vPanelY + 45);
+      if (this.player.maxEnergyShield > 0 && this.player.hasEldritchBattery) {
+        this.ctx.fillText(`${Math.round(this.player.mana)} / ${this.player.maxMana} MP  |  ${Math.round(this.player.energyShield)} / ${Math.round(this.player.maxEnergyShield)} ES`, barX + barW / 2, vPanelY + 45);
+      } else {
+        this.ctx.fillText(`${Math.round(this.player.mana)} / ${this.player.maxMana} MP`, barX + barW / 2, vPanelY + 45);
+      }
 
       // XP Bar
       this.draw3SliceHorizontal('roundedBarFrame', barX, vPanelY + 56, barW, barH);
@@ -6233,9 +6386,26 @@ export class GameEngine {
       this.ctx.fillStyle = '#dc2626';
       this.ctx.fillRect(invBarX + 3, 170, (invBarW - 6) * hpPct, invBarH - 4);
     }
+    // Energy Shield overlay in Character Vitals over HP (when NOT Eldritch Battery)
+    if (this.player.maxEnergyShield > 0 && !this.player.hasEldritchBattery) {
+      const esPct = Math.max(0, Math.min(1, this.player.energyShield / this.player.maxEnergyShield));
+      if (esPct > 0) {
+        const esW = Math.max(4, (invBarW - 6) * esPct);
+        this.ctx.save();
+        this.ctx.fillStyle = 'rgba(56, 189, 248, 0.65)';
+        this.ctx.fillRect(invBarX + 3, 170, esW, invBarH - 4);
+        this.ctx.fillStyle = 'rgba(186, 230, 253, 0.9)';
+        this.ctx.fillRect(invBarX + 3, 170, esW, 2);
+        this.ctx.restore();
+      }
+    }
     this.ctx.fillStyle = '#ffffff';
     this.ctx.font = this.getFont(7);
-    this.ctx.fillText(`${Math.round(this.player.hp)} / ${this.player.maxHp} HP`, 160, 177);
+    if (this.player.maxEnergyShield > 0 && !this.player.hasEldritchBattery) {
+      this.ctx.fillText(`${Math.round(this.player.hp)} / ${this.player.maxHp} HP  |  ${Math.round(this.player.energyShield)} / ${Math.round(this.player.maxEnergyShield)} ES`, 130, 177);
+    } else {
+      this.ctx.fillText(`${Math.round(this.player.hp)} / ${this.player.maxHp} HP`, 160, 177);
+    }
 
     // Mana Bar (3-slice horizontal frame with pixel-perfect internal fill)
     this.ctx.fillStyle = '#e2e8f0';
@@ -6248,9 +6418,28 @@ export class GameEngine {
       this.ctx.fillStyle = '#2563eb';
       this.ctx.fillRect(invBarX + 3, 208, (invBarW - 6) * manaPct, invBarH - 4);
     }
+
+    // Energy Shield overlay in Character Vitals over Mana (when Eldritch Battery is active)
+    if (this.player.maxEnergyShield > 0 && this.player.hasEldritchBattery) {
+      const esPct = Math.max(0, Math.min(1, this.player.energyShield / this.player.maxEnergyShield));
+      if (esPct > 0) {
+        const esW = Math.max(4, (invBarW - 6) * esPct);
+        this.ctx.save();
+        this.ctx.fillStyle = 'rgba(56, 189, 248, 0.65)';
+        this.ctx.fillRect(invBarX + 3, 208, esW, invBarH - 4);
+        this.ctx.fillStyle = 'rgba(186, 230, 253, 0.9)';
+        this.ctx.fillRect(invBarX + 3, 208, esW, 2);
+        this.ctx.restore();
+      }
+    }
+
     this.ctx.fillStyle = '#ffffff';
     this.ctx.font = this.getFont(7);
-    this.ctx.fillText(`${Math.round(this.player.mana)} / ${this.player.maxMana} MP`, 165, 215);
+    if (this.player.maxEnergyShield > 0 && this.player.hasEldritchBattery) {
+      this.ctx.fillText(`${Math.round(this.player.mana)} / ${this.player.maxMana} MP  |  ${Math.round(this.player.energyShield)} / ${Math.round(this.player.maxEnergyShield)} ES`, 130, 215);
+    } else {
+      this.ctx.fillText(`${Math.round(this.player.mana)} / ${this.player.maxMana} MP`, 165, 215);
+    }
 
     // All Stats Categories Rendered Vertically
     const currentClass = this.characterClasses[this.selectedClassIndex] || this.characterClasses[0];
@@ -6293,6 +6482,7 @@ export class GameEngine {
         title: 'DEFENSE',
         items: [
           { label: 'TOTAL ARMOR', val: `${this.player.totalArmor}` },
+          { label: 'ENERGY SHIELD', val: `${Math.round(this.player.energyShield)} / ${Math.round(this.player.maxEnergyShield)}`, color: '#38bdf8' },
           { label: 'PHY MITIG', val: `${this.player.physMitigation.toFixed(1)}%` },
           { label: 'BLOCK CHANCE', val: `${this.player.blockChance}%` },
           { label: 'FIRE RESIST', val: `${this.player.resists.fire}%`, color: '#f87171' },
@@ -8007,7 +8197,8 @@ export class GameEngine {
 
   private drawItemTooltip(item: EquipmentItem, rawX: number, rawY: number) {
     const tooltipW = 260;
-    const lineCount = (item.prefixes?.length || 0) + (item.suffixes?.length || 0) + (item.isTainted && item.taintedPower ? 1 : 0);
+    const hasImplicit = !!(item.implicit && item.implicit.value);
+    const lineCount = (hasImplicit ? 1 : 0) + (item.prefixes?.length || 0) + (item.suffixes?.length || 0) + (item.isTainted && item.taintedPower ? 1 : 0);
     const tooltipH = Math.max(76, 56 + lineCount * 18 + 14);
 
     // Screen bounds clamping
@@ -8020,20 +8211,30 @@ export class GameEngine {
     // 1. Header: Name (rarity color) and optional refine level +N
     this.ctx.fillStyle = this.getRarityColor(item.rarity);
     this.ctx.font = this.getFont(9);
-    const cleanName = item.name.replace(/\s*\([^)]*\)/g, '').trim();
+    const cleanName = item.name.replace(/\s*#\d+/g, '').replace(/\s*\([^)]*\)/g, '').trim();
     const refineBadge = item.refineLevel ? ` +${item.refineLevel}` : '';
     this.ctx.fillText(`${cleanName}${refineBadge}`, x + 16, y + 24);
 
     // 2. Sub-header: iLvl
     this.ctx.fillStyle = '#94a3b8';
     this.ctx.font = this.getFont(7);
-    this.ctx.fillText(`iLvl ${item.itemLevel}`, x + 16, y + 38);
+    this.ctx.fillText(`iLvl ${item.itemLevel}  ${item.rarity.toUpperCase()} ${item.slot.toUpperCase()}`, x + 16, y + 38);
 
     // Divider
     this.drawOrnateSprite('dividerMiddle', x + 16, y + 43, tooltipW - 32, 8);
 
     // 3. Stats list
     let statY = y + 62;
+
+    // 3a. Implicit base stat (soft celestial cyan)
+    if (hasImplicit && item.implicit) {
+      this.ctx.fillStyle = '#38bdf8';
+      this.ctx.font = this.getFont(7);
+      this.ctx.fillText(this.formatImplicitDisplay(item.implicit.type, item.implicit.value), x + 16, statY);
+      statY += 18;
+    }
+
+    // 3b. Prefixes
     item.prefixes.forEach(p => {
       this.ctx.fillStyle = '#60a5fa';
       this.ctx.font = this.getFont(7);
@@ -8041,6 +8242,7 @@ export class GameEngine {
       statY += 18;
     });
 
+    // 3c. Suffixes
     item.suffixes.forEach(s => {
       this.ctx.fillStyle = '#4ade80';
       this.ctx.font = this.getFont(7);
@@ -8048,6 +8250,7 @@ export class GameEngine {
       statY += 18;
     });
 
+    // 3d. Tainted Power
     if (item.isTainted && item.taintedPower) {
       this.ctx.fillStyle = '#f43f5e';
       this.ctx.font = this.getFont(7);
@@ -8055,22 +8258,57 @@ export class GameEngine {
     }
   }
 
+  private formatImplicitDisplay(type: string, val: number): string {
+    const roundVal = Math.round(val);
+    const t = type.toLowerCase();
+    switch (t) {
+      case 'damage':
+      case 'flat_phys':
+        return `+${roundVal} Physical Damage (Implicit)`;
+      case 'armor':
+      case 'flat_armor':
+        return `+${roundVal} Armor (Implicit)`;
+      case 'max_life':
+      case 'flat_life':
+        return `+${roundVal} Maximum Life (Implicit)`;
+      case 'block':
+      case 'block_chance':
+        return `+${roundVal}% Chance to Block (Implicit)`;
+      case 'evasion':
+        return `+${roundVal} Evasion Rating (Implicit)`;
+      case 'all_attributes':
+        return `+${roundVal} to All Attributes (Implicit)`;
+      case 'energy_shield':
+      case 'flat_energy_shield':
+        return `+${roundVal} Energy Shield (Implicit)`;
+      default:
+        return `+${roundVal} ${type} (Implicit)`;
+    }
+  }
+
   private formatAffixDisplay(stat: string, val: number): string {
     const s = stat.toLowerCase();
-    const formattedVal = val > 0 && val < 1.0 ? Math.round(val * 100) : val;
+    const roundVal = Math.round(val);
+    const formattedVal = val > 0 && val < 1.0 ? Math.round(val * 100) : roundVal;
     switch (s) {
       case 'flat_phys':
       case 'damage':
-        return `+${val} Physical Damage`;
+        return `+${roundVal} Physical Damage`;
       case 'inc_phys':
       case 'physical_damage_pct':
         return `+${formattedVal}% Physical Damage`;
       case 'flat_life':
       case 'max_life':
-        return `+${val} Maximum Life`;
+        return `+${roundVal} Maximum Life`;
       case 'flat_armor':
       case 'armor':
-        return `+${val} Armor`;
+        return `+${roundVal} Armor`;
+      case 'flat_energy_shield':
+      case 'energy_shield':
+        return `+${roundVal} Energy Shield`;
+      case 'inc_energy_shield':
+      case 'energy_shield_pct':
+        return `+${formattedVal}% Energy Shield`;
       case 'move_speed':
         return `+${formattedVal}% Movement Speed`;
       case 'action_speed':
@@ -8080,24 +8318,24 @@ export class GameEngine {
         return `+${formattedVal}% Critical Strike Chance`;
       case 'crit_multi':
       case 'crit_multiplier':
-        return `+${val}% Critical Strike Multiplier`;
+        return `+${roundVal}% Critical Strike Multiplier`;
       case 'block_chance':
       case 'block':
-        return `+${val}% Chance to Block`;
+        return `+${roundVal}% Chance to Block`;
       case 'all_attributes':
-        return `+${val} to All Attributes`;
+        return `+${roundVal} to All Attributes`;
       case 'fire_res':
       case 'fire_resist':
-        return `+${val}% Fire Resist`;
+        return `+${roundVal}% Fire Resist`;
       case 'cold_res':
       case 'cold_resist':
-        return `+${val}% Cold Resist`;
+        return `+${roundVal}% Cold Resist`;
       case 'lightning_res':
       case 'lightning_resist':
-        return `+${val}% Lightning Resist`;
+        return `+${roundVal}% Lightning Resist`;
       case 'chaos_res':
       case 'chaos_resist':
-        return `+${val}% Cosmic Resist`;
+        return `+${roundVal}% Cosmic Resist`;
       case 'inc_fire_damage':
       case 'fire_damage':
         return `+${formattedVal}% Fire Damage`;
@@ -8111,7 +8349,7 @@ export class GameEngine {
       case 'chaos_damage':
         return `+${formattedVal}% Cosmic Damage`;
       default:
-        return `+${val} ${stat}`;
+        return `+${roundVal} ${stat}`;
     }
   }
 

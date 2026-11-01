@@ -1140,17 +1140,20 @@
       - **Mecânica de Choque (Shock) nos Monstros:** Habilidades elétricas (como Chain Lightning) e acertos críticos mágicos aplicam o debuff de Choque nos inimigos (`shockTimer` de 3.5s). Monstros chocados recebem dano amplificado de todas as fontes.
       - **Amplificação Máxima de Choque:** Com a Keystone ativa, a eficácia do Choque escala dinamicamente até **+50% de dano sofrido** (`1.0 + m.shockEffect`), com números flutuantes de impacto elétrico em amarelo choque (`#facc15`).
       - **Feedback Visual & Ícone de Debuff:** O status de Choque é indicado diretamente pelo ícone canônico `tex_debuff_shock` na barra de vida do monstro (mantendo a tela e o monstro limpos de ruído visual desnecessário) acompanhado de números de dano amplificado em amarelo choque (`#facc15`).
-      - **Integração no Sandbox de Animações (`skills_mockup.html`):** Registrado `stormcaller_shock` com visualização de arcos de choque e dano aumentado na aba `PASSIVES & KEYSTONES`.
-
-
-
-
-
-
-
-
-
-
+    - **Implementação do Sistema Base de Energy Shield (ES - v0.1.040 ALPHA):**
+      - **Afixos de Equipamento em `affixes.json`:** Adicionados os afixos `flat_energy_shield` (+15 a +45 de Energy Shield plano) e `inc_energy_shield` (+12% a +30% de aumento percentual de Energy Shield) tanto em `public/data/affixes.json` quanto sincronizado em `dist/data/affixes.json`.
+      - **Estado e Cálculo com Precisão Float em `recalculateStats()`:** Integrado cálculo determinístico com suporte a bônus planos (`flat_energy_shield`, `energyShield`), aumentos percentuais (`inc_energy_shield`, `incEnergyShield`) e multiplicadores não-lineares (`moreEnergyShield`) de itens e passivas da árvore astral.
+      - **Absorção de Dano no Combate:** Qualquer dano sofrido pelo jogador (ataques diretos de monstros e explosões voláteis no chão) atinge e consome primeiramente a reserva de Energy Shield antes de penetrar na vida (HP). Sofrer dano reseta o timer de recarga para `esRechargeDelay = 4.0s`.
+      - **Recarga Passiva Fora de Combate:** Após 4.0 segundos consecutivos sem receber dano (`esRechargeTimer <= 0`), o Energy Shield recarrega a uma taxa constante de 20% do valor máximo por segundo (`esRechargeRate: 0.20`), sem gerar alocações de memória ou GC spikes.
+      - **Overlay Visual PoE-Style no HUD:** Renderizado sobre a barra de vida tradicional no painel superior esquerdo com acabamento translúcido celestial azul (`rgba(56, 189, 248, 0.65)`) e borda superior iluminada (`rgba(186, 230, 253, 0.9)`). O texto exibe dinamicamente o status dual `HP / MaxHP | ES / MaxES`.
+      - **Higienização Global de Nomes de Bases e Afixos Inteiros:** Removidos todos os sufixos brutos `#n` de todas as bases em `public/data/items.json` e `dist/data/items.json`. O gerador `ItemGenerator.ts` agora higieniza os nomes via regex e gera valores arredondados para inteiros (`Math.round`), eliminando números decimais quebrados nos itens.
+      - **Formatação Correta na Tooltip (`drawItemTooltip`):** Corrigida a amostragem de `flat_energy_shield` (`+N Energy Shield`) e `inc_energy_shield` (`+N% Energy Shield`), além de exibir modificadores intrínsecos de base (`Implicit`) em ciano suave (`#38bdf8`) e rótulo claro de raridade e slot (`iLvl N  RARITY SLOT`).
+      - **Integração no Painel de Atributos (`Character Vitals`):** Adicionada a linha `ENERGY SHIELD: ES / MaxES` na seção `DEFENSE` e camada translúcida celeste de Energy Shield sobre a barra de vida do painel com texto dinâmico `HP | ES`. Os atributos implícitos de base dos equipamentos agora são somados corretamente em `recalculateStats()`.
+    - **Implementação Completa da Keystone Eldritch Battery (`The Storm Falcon` - v0.1.041 ALPHA):**
+      - **Mecânica Central de Proteção:** O Energy Shield protege a Mana em vez da Vida. Dano sofrido de ataques e explosões vai direto para a Vida (HP) e não mais consome o Energy Shield, nem reseta o timer de recarga do ES.
+      - **Gasto de Mana por Habilidades:** Ao conjurar qualquer habilidade ativa (`castSkill`), a reserva de Energy Shield é consumida primeiro para pagar o custo de Mana (`skill.manaCost`). Caso o ES seja insuficiente para cobrir o custo total, o valor restante é subtraído da Mana do jogador. A habilidade só falha se `mana + energyShield < skill.manaCost`.
+      - **Recarga Passiva:** O Energy Shield continua com sua recarga passiva determinística (20%/s após 4s sem gastar ES), garantindo uma reserva contínua de recursos para magias de alto custo.
+      - **Reposicionamento Visual Dinâmico no HUD e Character Vitals:** Com a Keystone alocada (`hasEldritchBattery = true`), a camada celestial azul translúcida (`rgba(56, 189, 248, 0.65)`) migra automaticamente da barra de Vida (vermelha) para a barra de Mana (azul) tanto no HUD principal quanto no painel de Character Vitals, e o rótulo de texto exibe dinamicamente `MP / MaxMP | ES / MaxES`.
 
 
 
