@@ -1192,6 +1192,33 @@
       - Cada bioma contempla as 4 direções cardeais canônicas (`north`, `south`, `west`, `east`) e coluna isolada (`pillar`), com iluminação direcional 2.5D, queda frontal de 14px e detalhes temáticos calibrados (musgo, alvenaria, algas, rebites e magma).
     - **Script Gerador Reprodutível:** Implementado em `scripts/generate_all_walls.cjs` com rasterizador nativo `SimpleCanvas` e compressão zlib PNG sem dependências externas.
 
+72. **Motor de Geração Procedural e Colisão Espacial no Jogo Principal (`ProceduralMapEngine.ts` & `GameEngine.ts` - v0.1.045 ALPHA):**
+    - **Mundo Procedural RotMG 64x64 (1024x1024 px):** Substituição definitiva da arena estática 1400x1400 por mundos gerados dinamicamente via `ProceduralMapEngine` para as 24 zonas dos Atos 1, 2 e 3.
+    - **Matriz de Colisão e Física Balística:**
+      - A matriz de colisão (`collisionGrid: Uint8Array[4096]`) define camadas explícitas: `COLLISION_WALKABLE (0)`, `COLLISION_WALL (1)`, `COLLISION_SOLID_PROP (2)`, `COLLISION_DESTRUCTIBLE (3)` e `COLLISION_WATER (4)`.
+      - Projéteis colidem e dissipam contra paredes e props estruturais (`blocksProjectiles`), mantendo travessia balística contínua sobre rios e lagos de lava.
+      - Herói e monstros utilizam testes contínuos de colisão por eixo (`isWalkable`) com deslizamento suave (wall sliding) ao longo de quinas e superfícies sólidas.
+    - **Spawning Seguro (`findSafeSpawnTile`):** Garante que o jogador, monstros e NPCs de vilarejos iniciem em coordenadas seguras e transitáveis.
+    - **Renderização e Anti-Allocation (Zero-GC):**
+      - O método `renderFloors()` executa camera culling estrito, desenhando apenas os pisos contidos no frustum de visão.
+      - As paredes e props visíveis alimentam o buffer estático `propRenderList` e são ordenados no pipeline `ySortList` com ordenação por profundidade Y de alta precisão sem alocações dinâmicas no loop de renderização.
+    - Versão incrementada para `v0.1.045 ALPHA`.
+
+73. **Cidades Fixas dos Atos 1, 2 e 3 e Sub-Abas de Edição no Sandbox (`tests/map_mockup.html` & `ProceduralMapEngine.ts` - v0.1.046 ALPHA):**
+    - **Layouts Autoritativos Estáticos de Hubs Seguros (64x64):**
+      - Substituição da geração procedural aleatória em vilarejos por matrizes fixas gravadas em arquivos JSON (`public/data/towns/`):
+        - `town_act1.json` (Oakhaven Town - Ato 1): Praça circular com santuário central, alas de alvenaria para hall de guilda, forja do ferreiro, taverna ao sul e portal de waypoint cercado por floresta.
+        - `town_act2.json` (Port of Shadows - Ato 2): Refúgio portuário erguido sobre palafitas e tábuas sobre águas profundas, ancoradouros com amarras de cais, mercado e armazém das catacumbas.
+        - `town_act3.json` (Iron Bastion - Ato 3): Cidadela e alta forja com grades industriais de ferro sobre abismo vulcânico, bigornas maciças, pináculos de correntes e portão de basalto negro.
+    - **Sub-Abas de Edição de Cidades no Sandbox:**
+      - Adicionado o seletor de modo `EDITOR MODE / SUB-ABAS` na interface do mockup comutando entre `PREFABS (1-5)` (24x24) e `CIDADES (ATOS 1-3)` (64x64).
+      - Suporte a geração de base procedural como rascunho inicial (`GERAR BASE PROCEDURAL DA CIDADE`), pintura livre de blocos e props no canvas, persistência em `localStorage` (`SALVAR NO NAVEGADOR`) e exportação limpa de matrizes para JSON (`EXPORTAR CIDADE ATIVA (JSON)`).
+    - **Carregamento e Cache no Motor do Jogo (`ProceduralMapEngine.ts`):**
+      - O método `loadTextures()` pré-carrega assincronamente os 3 arquivos JSON de cidades na coleção `townLayouts`.
+      - Ao gerar qualquer zona do tipo `town` (`zone.type === 'town'`), a engine carrega o layout exato do JSON sem aplicar ruído estocástico e reconstrói a matriz de colisão espacial autoritativa.
+    - Versão incrementada para `v0.1.046 ALPHA`.
+
+
 
 
 

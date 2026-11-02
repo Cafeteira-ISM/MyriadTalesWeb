@@ -12,6 +12,7 @@ import { CloudSaveManager, type PlayerSaveData } from './CloudSaveManager';
 import { LobbyNetworkManager, type LobbyRoom, type LobbyChatMessage } from './LobbyNetworkManager';
 import { MultiplayerP2PManager, type PeerMonsterState } from './MultiplayerP2PManager';
 import { FULL_GAME_VERSION } from './version';
+import { ProceduralMapEngine, MAP_GRID_SIZE, TILE_SIZE } from './ProceduralMapEngine';
 
 export type SpellbookSkill = ActiveSkillDefinition;
 export const SPELLBOOK_SKILLS: Record<string, ActiveSkillDefinition[]> = SKILL_DATABASE;
@@ -277,8 +278,8 @@ export class GameEngine {
   }
 
   // Gameplay World Camera Zoom (Only affects gameplay arena, UI stays 1:1)
-  public cameraZoom: number = 5.0;
-  public readonly minCameraZoom: number = 1.38; // Clamped to never show black borders outside 1400x1400 arena (1920 / 1400 = 1.3714)
+  public cameraZoom: number = 3.9;
+  public readonly minCameraZoom: number = 1.88; // Clamped to never show black borders outside 1024x1024 arena (1920 / 1024 = 1.875)
   public readonly maxCameraZoom: number = 5.0;
 
   // Mouse Click-to-Move Target (World coordinates)
@@ -287,12 +288,12 @@ export class GameEngine {
   private isGroundClickStarted: boolean = false;
 
   // Global Font Scale (Multiplier for all in-game fonts)
-  public fontScale: number = 1.2;
+  public fontScale: number = 1.3;
   public readonly minFontScale: number = 0.7;
   public readonly maxFontScale: number = 1.5;
 
   // Custom Cursor Scale
-  public cursorScale: number = 1.0;
+  public cursorScale: number = 2.0;
   public readonly minCursorScale: number = 0.75;
   public readonly maxCursorScale: number = 2.0;
 
@@ -324,10 +325,10 @@ export class GameEngine {
   }
 
   // Camera Position (World coordinates, clamped to map boundaries)
-  public cameraX: number = 480;
-  public cameraY: number = 270;
-  public readonly mapWidth: number = 1400;
-  public readonly mapHeight: number = 1400;
+  public cameraX: number = 512;
+  public cameraY: number = 512;
+  public readonly mapWidth: number = MAP_GRID_SIZE * TILE_SIZE;   // 64 * 16 = 1024 px
+  public readonly mapHeight: number = MAP_GRID_SIZE * TILE_SIZE;  // 64 * 16 = 1024 px
 
   public updateCamera() {
     const halfViewW = (this.canvas.width / 2) / this.cameraZoom;
@@ -415,7 +416,7 @@ export class GameEngine {
   }[] = [];
 
   // Zero-Allocation Y-Sort Render List
-  private ySortList: { type: 'hero' | 'monster' | 'npc' | 'peer'; y: number; index: number; peerKey?: string }[] = [];
+  private ySortList: { type: 'hero' | 'monster' | 'npc' | 'peer' | 'prop'; y: number; index: number; peerKey?: string; gx?: number; gy?: number; propTex?: HTMLImageElement }[] = [];
 
   // Classes & Ascendancies
   public characterClasses: CharacterClass[] = [
@@ -898,6 +899,7 @@ export class GameEngine {
     await this.loadPackTextures();
     await this.loadOrnateUI();
     await audio.preloadAudio();
+    await ProceduralMapEngine.getInstance().loadTextures();
 
     // Check active Supabase authentication session
     const sessionUser = await CloudSaveManager.getCurrentSessionUser();
@@ -1184,9 +1186,48 @@ export class GameEngine {
     this.worldMap.currentWaypointId = wp.id;
     this.worldMap.selectedWaypointId = wp.id;
 
-    // Reset player position to safe center / entrance (1400x1400)
-    this.player.x = 700;
-    this.player.y = 700;
+    // Generate procedural 64x64 RotMG world map for this zone
+    const mapEngine = ProceduralMapEngine.getInstance();
+    // Towns have fixed authoratative layouts; Combat zones generate fresh new seed on each visit (RotMG / PoE style)
+    const zoneSeed = wp.type === 'town' ? 1337 : (Math.floor(Math.random() * 90000) + 1000);
+    const zoneBiome = wp.id === 'act1_stage1' ? 'town_wood' :
+                      wp.id === 'act1_stage2' ? 'forest_grass' :
+                      wp.id === 'act1_stage3' ? 'cave_stone' :
+                      wp.id === 'act1_stage4' ? 'burned_village' :
+                      wp.id === 'act1_stage5' ? 'autumn_fields' :
+                      wp.id === 'act1_stage6' ? 'cemetery_graves' :
+                      wp.id === 'act1_stage7' ? 'castle_stone' :
+                      wp.id === 'act1_stage8' ? 'throne_keep' :
+                      wp.id === 'act2_stage1' ? 'stilt_harbor' :
+                      wp.id === 'act2_stage2' ? 'wooden_docks' :
+                      wp.id === 'act2_stage3' ? 'flooded_cave' :
+                      wp.id === 'act2_stage4' ? 'aqueduct_brick' :
+                      wp.id === 'act2_stage5' ? 'toxic_swamp' :
+                      wp.id === 'act2_stage6' ? 'sunken_temple' :
+                      wp.id === 'act2_stage7' ? 'deep_sluice' :
+                      wp.id === 'act2_stage8' ? 'sunken_boss' :
+                      wp.id === 'act3_stage1' ? 'forge_citadel' :
+                      wp.id === 'act3_stage2' ? 'ash_wastes' :
+                      wp.id === 'act3_stage3' ? 'obsidian_rock' :
+                      wp.id === 'act3_stage4' ? 'metal_foundry' :
+                      wp.id === 'act3_stage5' ? 'sulfur_vents' :
+                      wp.id === 'act3_stage6' ? 'lava_hive' :
+                      wp.id === 'act3_stage7' ? 'infernal_ramparts' :
+                      wp.id === 'act3_stage8' ? 'molten_core' : 'forest_grass';
+
+    mapEngine.generateZone({
+      id: wp.id,
+      name: wp.name,
+      act: wp.act,
+      type: wp.type,
+      biome: zoneBiome,
+      desc: wp.description
+    }, zoneSeed);
+
+    // Reset player position to safe walkable world coordinates (center 512, 512 or closest safe floor)
+    const safeSpawn = mapEngine.findSafeSpawnTile(512, 512, 8);
+    this.player.x = safeSpawn.x;
+    this.player.y = safeSpawn.y;
 
     // Reset zone progression state
     this.zoneKillCount = 0;
@@ -1248,6 +1289,10 @@ export class GameEngine {
   private setupTownNPCs() {
     this.activeTownNPCs = [];
     const act = this.currentZone.act || 1;
+    const mapEngine = ProceduralMapEngine.getInstance();
+
+    const guardianPos = mapEngine.findSafeSpawnTile(this.player.x - 48, this.player.y - 32, 10);
+    const shopkeeperPos = mapEngine.findSafeSpawnTile(this.player.x + 48, this.player.y - 32, 10);
 
     // Guardian appears in all 3 Acts (Safe Hub Mentor & Lore)
     this.activeTownNPCs.push({
@@ -1255,8 +1300,8 @@ export class GameEngine {
       name: 'Guardian',
       role: 'Progression & Lore',
       textureKey: 'npc_guardian',
-      x: 620,
-      y: 620,
+      x: guardianPos.x,
+      y: guardianPos.y,
       act: act
     });
 
@@ -1266,33 +1311,35 @@ export class GameEngine {
       name: 'Shopkeeper',
       role: 'Merchant',
       textureKey: 'npc_shopkeeper',
-      x: 780,
-      y: 620,
+      x: shopkeeperPos.x,
+      y: shopkeeperPos.y,
       act: act
     });
 
     // Blacksmith ONLY appears in Act 2 town
     if (act === 2) {
+      const blacksmithPos = mapEngine.findSafeSpawnTile(this.player.x - 64, this.player.y + 48, 10);
       this.activeTownNPCs.push({
         id: 'blacksmith',
         name: 'Blacksmith',
         role: 'Forge & Masterwork',
         textureKey: 'npc_blacksmith',
-        x: 520,
-        y: 720,
+        x: blacksmithPos.x,
+        y: blacksmithPos.y,
         act: 2
       });
     }
 
     // Captain ONLY appears in Act 3 town
     if (act === 3) {
+      const captainPos = mapEngine.findSafeSpawnTile(this.player.x + 64, this.player.y + 48, 10);
       this.activeTownNPCs.push({
         id: 'captain',
         name: 'Captain',
         role: 'Mercenaries & Pets',
         textureKey: 'npc_captain',
-        x: 880,
-        y: 720,
+        x: captainPos.x,
+        y: captainPos.y,
         act: 3
       });
     }
@@ -3153,6 +3200,8 @@ export class GameEngine {
     const act = this.currentZone.act || 1;
     const zoneLevel = Math.max(1, this.currentZone.levelReq || 1);
 
+    const mapEngine = ProceduralMapEngine.getInstance();
+
     // If this is a dedicated Boss Zone, spawn the act boss immediately
     if (this.currentZone.type === 'boss') {
       this.spawnMiniBoss(true);
@@ -3163,8 +3212,9 @@ export class GameEngine {
         const base = baseMonsterTypes[i % baseMonsterTypes.length];
         const isChamp = i % 4 === 0;
         this.configureMonster(m, base, isChamp ? 'champion' : 'common', zoneLevel, act);
-        m.x = 200 + Math.random() * 1000;
-        m.y = 200 + Math.random() * 1000;
+        const safeTile = mapEngine.findSafeSpawnTile(120 + Math.random() * 780, 120 + Math.random() * 780, 8);
+        m.x = safeTile.x;
+        m.y = safeTile.y;
       }
       return;
     }
@@ -3184,21 +3234,23 @@ export class GameEngine {
       const m = this.monsterPool.get();
       const base = baseMonsterTypes[i % baseMonsterTypes.length];
       this.configureMonster(m, base, 'common', zoneLevel, act);
-      m.x = 120 + Math.random() * 1160;
-      m.y = 120 + Math.random() * 1160;
+      const safeTile = mapEngine.findSafeSpawnTile(100 + Math.random() * 824, 100 + Math.random() * 824, 8);
+      m.x = safeTile.x;
+      m.y = safeTile.y;
     }
 
     // 2. Spawn Champion Packs (packs of 3 sharing 1 affix)
     for (let p = 0; p < championPacks; p++) {
       const sharedAffix = availableAffixes[Math.floor(Math.random() * availableAffixes.length)];
       const base = baseMonsterTypes[(p * 2 + 1) % baseMonsterTypes.length];
-      const packCenterX = 250 + Math.random() * 900;
-      const packCenterY = 250 + Math.random() * 900;
+      const packCenterX = 200 + Math.random() * 624;
+      const packCenterY = 200 + Math.random() * 624;
       for (let k = 0; k < 3; k++) {
         const m = this.monsterPool.get();
         this.configureMonster(m, base, 'champion', zoneLevel, act, sharedAffix);
-        m.x = packCenterX + (Math.random() * 80 - 40);
-        m.y = packCenterY + (Math.random() * 80 - 40);
+        const safeTile = mapEngine.findSafeSpawnTile(packCenterX + (Math.random() * 80 - 40), packCenterY + (Math.random() * 80 - 40), 8);
+        m.x = safeTile.x;
+        m.y = safeTile.y;
       }
     }
 
@@ -3207,8 +3259,9 @@ export class GameEngine {
       const m = this.monsterPool.get();
       const base = baseMonsterTypes[(e * 3 + 2) % baseMonsterTypes.length];
       this.configureMonster(m, base, 'elite', zoneLevel, act);
-      m.x = 200 + Math.random() * 1000;
-      m.y = 200 + Math.random() * 1000;
+      const safeTile = mapEngine.findSafeSpawnTile(150 + Math.random() * 724, 150 + Math.random() * 724, 10);
+      m.x = safeTile.x;
+      m.y = safeTile.y;
     }
   }
 
@@ -3217,6 +3270,7 @@ export class GameEngine {
     const m = this.monsterPool.get();
     const act = this.currentZone.act || 1;
     const zoneLevel = Math.max(1, this.currentZone.levelReq || 1);
+    const mapEngine = ProceduralMapEngine.getInstance();
 
     if (isMajorBoss) {
       m.id = 'act_boss';
@@ -3261,9 +3315,12 @@ export class GameEngine {
       this.configureMonster(m, miniBase, 'miniboss', zoneLevel, act);
     }
 
-    // Spawn near the upper side of the player
-    m.x = Math.max(140, Math.min(1260, this.player.x + (Math.random() > 0.5 ? 250 : -250)));
-    m.y = Math.max(140, Math.min(1260, this.player.y + (Math.random() > 0.5 ? 250 : -250)));
+    // Spawn near the player in safe walkable coordinates
+    const targetBossX = this.player.x + (Math.random() > 0.5 ? 200 : -200);
+    const targetBossY = this.player.y + (Math.random() > 0.5 ? 200 : -200);
+    const bossSafePos = mapEngine.findSafeSpawnTile(targetBossX, targetBossY, 14);
+    m.x = bossSafePos.x;
+    m.y = bossSafePos.y;
   }
 
   // -------------------------------------------------------------
@@ -4305,15 +4362,34 @@ export class GameEngine {
     if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) vx -= 1;
     if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) vx += 1;
 
+    const mapEngine = ProceduralMapEngine.getInstance();
+    const heroRadius = 7.0; // Hero collision radius in world pixels
+
     if (vx !== 0 || vy !== 0) {
       // Keyboard input overrides mouse click target
       this.targetMovePos = null;
       const len = Math.hypot(vx, vy);
-      this.player.x += (vx / len) * this.player.speed * dt;
-      this.player.y += (vy / len) * this.player.speed * dt;
-      isMoving = true;
-      this.player.x = Math.max(70, Math.min(1330, this.player.x));
-      this.player.y = Math.max(70, Math.min(1330, this.player.y));
+      const stepDist = this.player.speed * dt;
+      const moveX = (vx / len) * stepDist;
+      const moveY = (vy / len) * stepDist;
+
+      // Axis-separated continuous collision with wall sliding
+      let moved = false;
+      const nextX = this.player.x + moveX;
+      if (mapEngine.isWalkable(nextX, this.player.y, heroRadius)) {
+        this.player.x = nextX;
+        moved = true;
+      }
+      const nextY = this.player.y + moveY;
+      if (mapEngine.isWalkable(this.player.x, nextY, heroRadius)) {
+        this.player.y = nextY;
+        moved = true;
+      }
+
+      // Hard clamp within map world perimeter
+      this.player.x = Math.max(heroRadius + 1.0, Math.min(this.mapWidth - heroRadius - 1.0, this.player.x));
+      this.player.y = Math.max(heroRadius + 1.0, Math.min(this.mapHeight - heroRadius - 1.0, this.player.y));
+      if (moved) isMoving = true;
     } else {
       // If left mouse button is held down while playing and started on ground
       if (this.isMouseDown && this.isGroundClickStarted && this.activeView === 'game') {
@@ -4327,8 +4403,8 @@ export class GameEngine {
 
         if (!isOverTopBar && !isOverBottomBar && !isOverRightUI && !isOverVitalsMini) {
           this.targetMovePos = {
-            x: Math.max(70, Math.min(1330, mxWorld)),
-            y: Math.max(70, Math.min(1330, myWorld))
+            x: Math.max(heroRadius + 1.0, Math.min(this.mapWidth - heroRadius - 1.0, mxWorld)),
+            y: Math.max(heroRadius + 1.0, Math.min(this.mapHeight - heroRadius - 1.0, myWorld))
           };
         }
       }
@@ -4341,11 +4417,25 @@ export class GameEngine {
 
         if (distToTarget > 6) {
           const moveDist = Math.min(distToTarget, this.player.speed * dt);
-          this.player.x += (tdx / distToTarget) * moveDist;
-          this.player.y += (tdy / distToTarget) * moveDist;
-          isMoving = true;
-          this.player.x = Math.max(70, Math.min(1330, this.player.x));
-          this.player.y = Math.max(70, Math.min(1330, this.player.y));
+          const stepX = (tdx / distToTarget) * moveDist;
+          const stepY = (tdy / distToTarget) * moveDist;
+
+          let moved = false;
+          const nextX = this.player.x + stepX;
+          if (mapEngine.isWalkable(nextX, this.player.y, heroRadius)) {
+            this.player.x = nextX;
+            moved = true;
+          }
+          const nextY = this.player.y + stepY;
+          if (mapEngine.isWalkable(this.player.x, nextY, heroRadius)) {
+            this.player.y = nextY;
+            moved = true;
+          }
+
+          this.player.x = Math.max(heroRadius + 1.0, Math.min(this.mapWidth - heroRadius - 1.0, this.player.x));
+          this.player.y = Math.max(heroRadius + 1.0, Math.min(this.mapHeight - heroRadius - 1.0, this.player.y));
+          if (moved) isMoving = true;
+          else this.targetMovePos = null; // Stopped by obstacle
         } else {
           this.targetMovePos = null;
         }
@@ -4611,8 +4701,21 @@ export class GameEngine {
       m.facingLeft = dx < 0;
 
       if (dist > 45 && dist < 420) {
-        m.x += (dx / dist) * m.speed * dt;
-        m.y += (dy / dist) * m.speed * dt;
+        const stepDist = m.speed * dt;
+        const stepX = (dx / dist) * stepDist;
+        const stepY = (dy / dist) * stepDist;
+        const mRadius = 8.0;
+
+        // Axis-separated movement sliding for monsters around walls
+        if (mapEngine.isWalkable(m.x + stepX, m.y, mRadius)) {
+          m.x += stepX;
+        }
+        if (mapEngine.isWalkable(m.x, m.y + stepY, mRadius)) {
+          m.y += stepY;
+        }
+
+        m.x = Math.max(mRadius + 1.0, Math.min(this.mapWidth - mRadius - 1.0, m.x));
+        m.y = Math.max(mRadius + 1.0, Math.min(this.mapHeight - mRadius - 1.0, m.y));
         m.state = 'Walk';
       } else if (dist <= 45) {
         if (!m.state.startsWith('Attack')) {
@@ -4752,7 +4855,9 @@ export class GameEngine {
         }
       }
 
-      if ((hasHit && p.pierceRemaining <= 0) || p.distanceTraveled >= p.maxRange || p.x < 0 || p.x > 1400 || p.y < 0 || p.y > 1400) {
+      const hitSolidObstacle = mapEngine.blocksProjectiles(p.x, p.y);
+
+      if ((hasHit && p.pierceRemaining <= 0) || hitSolidObstacle || p.distanceTraveled >= p.maxRange || p.x < 0 || p.x > this.mapWidth || p.y < 0 || p.y > this.mapHeight) {
         this.projectilePool.release(i);
       }
     }
@@ -5098,24 +5203,12 @@ export class GameEngine {
     this.ctx.translate(-Math.round(this.cameraX), -Math.round(this.cameraY));
     this.ctx.imageSmoothingEnabled = false;
 
-    // 1. Draw Dungeon Floor Tiles with Camera Culling (Square 1400x1400 world)
-    const floorTex = this.textures.get('env_floor');
-    if (floorTex) {
-      const sz = 48;
-      // Calculate visible viewport bounding box in world space using clamped camera position
-      const halfViewW = (screenCenterX / this.cameraZoom) + sz;
-      const halfViewH = (screenCenterY / this.cameraZoom) + sz;
-      const startX = Math.max(0, Math.floor((this.cameraX - halfViewW) / sz) * sz);
-      const endX = Math.min(this.mapWidth, Math.ceil((this.cameraX + halfViewW) / sz) * sz);
-      const startY = Math.max(0, Math.floor((this.cameraY - halfViewH) / sz) * sz);
-      const endY = Math.min(this.mapHeight, Math.ceil((this.cameraY + halfViewH) / sz) * sz);
+    // 1. Draw Procedural Dungeon Floor Tiles with Strict Camera Culling
+    const mapEngine = ProceduralMapEngine.getInstance();
+    const halfViewW = (screenCenterX / this.cameraZoom) + 32;
+    const halfViewH = (screenCenterY / this.cameraZoom) + 32;
 
-      for (let y = startY; y < endY; y += sz) {
-        for (let x = startX; x < endX; x += sz) {
-          this.ctx.drawImage(floorTex, 0, 0, 16, 16, x, y, sz, sz);
-        }
-      }
-    }
+    mapEngine.renderFloors(this.ctx, this.cameraX, this.cameraY, halfViewW, halfViewH);
 
     // 1b. Draw Click-to-Move Ground Yellow Dot Marker
     if (this.targetMovePos && this.moveIndicatorTimer > 0) {
@@ -5128,24 +5221,24 @@ export class GameEngine {
       this.ctx.restore();
     }
 
-    // 2. Draw Arena Perimeter Walls (North, South, West, East: 1400x1400)
-    const wallTex = this.textures.get('env_wall');
-    if (wallTex) {
-      const sz = 48;
-      // Top and Bottom walls
-      for (let x = 0; x <= 1400; x += sz) {
-        this.ctx.drawImage(wallTex, 0, 0, 16, 32, x, 0, sz, sz * 1.5);
-        this.ctx.drawImage(wallTex, 0, 0, 16, 32, x, 1400 - sz, sz, sz * 1.5);
-      }
-      // Left and Right walls
-      for (let y = 0; y <= 1400; y += sz) {
-        this.ctx.drawImage(wallTex, 0, 0, 16, 32, 0, y, sz, sz * 1.5);
-        this.ctx.drawImage(wallTex, 0, 0, 16, 32, 1400 - sz, y, sz, sz * 1.5);
-      }
-    }
+    // 2. Populate Visible Props & Walls for Depth Sorting (Zero GC Allocations)
+    mapEngine.populateVisibleProps(this.cameraX, this.cameraY, halfViewW, halfViewH);
 
-    // 3. Y-Sorting: Build render list for depth sorting (Hero, Monsters, and Town NPCs) without dynamic allocations
+    // 3. Y-Sorting: Build render list for depth sorting (Props, Hero, Monsters, Town NPCs) without dynamic allocations
     this.ySortList.length = 0;
+
+    // Add Visible Procedural Props and Walls
+    for (let pIdx = 0; pIdx < mapEngine.propRenderList.length; pIdx++) {
+      const prop = mapEngine.propRenderList[pIdx];
+      this.ySortList.push({
+        type: 'prop',
+        y: prop.sortY,
+        index: pIdx,
+        gx: prop.gx,
+        gy: prop.gy,
+        propTex: prop.tex
+      });
+    }
 
     // Add active monsters
     for (let i = 0; i < this.monsterPool.count; i++) {
@@ -5301,6 +5394,13 @@ export class GameEngine {
             this.ctx.fillRect(peer.x - barW / 2, barY, allyHpW, barH);
             this.ctx.restore();
           }
+        }
+      } else if (item.type === 'prop') {
+        // Draw Procedural Prop or 2.5D Wall
+        if (item.propTex && typeof item.gx === 'number' && typeof item.gy === 'number') {
+          const worldX = item.gx * TILE_SIZE;
+          const worldY = (item.gy + 1) * TILE_SIZE - item.propTex.height;
+          this.ctx.drawImage(item.propTex, worldX, worldY);
         }
       } else {
         // Draw Monster
@@ -8623,7 +8723,7 @@ export class GameEngine {
       const resetBtnW = 80;
       if (x >= resetZoomX && x <= resetZoomX + resetBtnW && y >= zoomRowY && y <= zoomRowY + btnH) {
         audio.play('ui_click', 0.6);
-        this.cameraZoom = 5.0;
+        this.cameraZoom = 3.9;
         return true;
       }
 
@@ -8646,7 +8746,7 @@ export class GameEngine {
       const resetFontBtnW = 80;
       if (x >= resetFontX && x <= resetFontX + resetFontBtnW && y >= fontRowY && y <= fontRowY + btnH) {
         audio.play('ui_click', 0.6);
-        this.fontScale = 1.2;
+        this.fontScale = 1.3;
         return true;
       }
 
@@ -8671,7 +8771,7 @@ export class GameEngine {
       const resetCursorBtnW = 80;
       if (x >= resetCursorX && x <= resetCursorX + resetCursorBtnW && y >= cursorRowY && y <= cursorRowY + btnH) {
         audio.play('ui_click', 0.6);
-        this.cursorScale = 1.0;
+        this.cursorScale = 2.0;
         this.updateCursor();
         return true;
       }

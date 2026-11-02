@@ -179,3 +179,11 @@ Esses prefabs formam a biblioteca `PREFAB_BLUEPRINTS` do gerador de mapa em temp
 ### 9.4 Calibração de Densidade de Doodads (50% Density)
 - As probabilidades de clumping e dispersão pseudo-aleatória de doodads em `generateZoneMap` foram reduzidas em 50% em todos os 7 biomas para desobstruir corredores de combate e garantir legibilidade visual para projéteis e movimentação.
 
+### 9.5 Sub-Abas de Cidades Fixas (64x64 Grid)
+- **Modo CIDADES (ATOS 1-3)** no seletor de topo do layout de prefabs.
+- Ao selecionar uma das 3 cidades (Oakhaven Town, Port of Shadows, Iron Bastion):
+  - A grade ativa (`getActiveGridSize()`) expande de 24x24 para o mapa completo de 64x64 tiles (1024x1024 px).
+  - O zoom da câmera se ajusta para `1.0x` centralizado em `(512, 512)`.
+  - Permite gerar o rascunho base procedural (`GERAR BASE PROCEDURAL DA CIDADE`), pintar e esculpir construções, e persistir tanto no navegador (`SALVAR NO NAVEGADOR`) quanto em JSON (`EXPORTAR CIDADE ATIVA (JSON)`).
+- Os arquivos canônicos residem em `public/data/towns/` (`town_act1.json`, `town_act2.json`, `town_act3.json`) e são consumidos diretamente por `ProceduralMapEngine.ts` para renderização permanente no jogo principal.
+

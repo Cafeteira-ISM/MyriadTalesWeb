@@ -27,7 +27,7 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
 - [x] Ocultar cenário de combate, monstros e HUD inferior durante a exibição de configurações, mantendo unicamente a barra superior e uma única janela unificada esticada até as bordas (`width: canvas.width - 48px`, `height: canvas.height - 94px`).
 - [x] Implementar barra superior com 3 abas de navegação interna: `GRAPHICS`, `AUDIO` e `DEVTOOLS`.
 - [x] Separar os conteúdos por aba:
-  - **GRAPHICS:** Títulos em amarelo ouro `#fef08a` sem prefixos (`CAMERA ZOOM`, `FONT SCALE`, `CURSOR SCALE`), botões `-`, `+` e botão `RESET`.
+  - **GRAPHICS:** Títulos em amarelo ouro `#fef08a` sem prefixos (`CAMERA ZOOM`, `FONT SCALE`, `CURSOR SCALE`), botões `-`, `+` e botão `RESET`. Valores padrão configurados para `Camera Zoom: 390% (3.9x)`, `Font Scale: 130% (1.3x)` e `Cursor Scale: 200% (2.0x)`.
   - **AUDIO:**
     - Master Audio: título em amarelo ouro `#fef08a` com botão de switch geral (`ON` / `OFF`).
     - Sound Effects: título em amarelo ouro `#fef08a` com botão de switch específico para sons de ataques e magias (`ON` / `OFF`).
@@ -866,5 +866,46 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
       - `mb_forge` (5 texturas): Placas de ferro fundido antracite com rebites industriais e juntas de dilatação em brasa (#334155, #1e293b, #f97316, #facc15).
       - `mb_lava` (5 texturas): Basalto negro vulcânico partido por fendas de magma incandescente e poça de lava (#18181b, #dc2626, #facc15, #ffffff).
   - **Script Gerador Reprodutível:** Criado em `scripts/generate_all_walls.cjs` via Node.js nativo com Buffer e `zlib`.
-  - Versão incrementada para `v0.1.044 ALPHA`.
+- [x] **[TASK-23] Integração da Engine de Geração Procedural no Jogo Principal (v0.1.045 ALPHA):**
+  - **Substituição da Arena Estática 1400x1400:** O mundo do jogo agora opera nativamente com o mapa procedural RotMG 64x64 tiles (1024x1024 px base), abrangendo as 24 zonas dos Atos 1, 2 e 3 geradas dinamicamente com base em seeds determinísticas.
+  - **Carregamento Assíncrono com Cache:** Chamada `ProceduralMapEngine.getInstance().loadTextures()` integrada no boot de `GameEngine.init()` carregando floors, props e walls 2.5D sem gargalos de I/O.
+  - **Geração de Zona e Spawn Seguro:**
+    - Ao viajar via Waypoint (`travelToWaypoint`), a engine procedural gera a zona correspondente com seus biomas e prefabs característicos.
+    - O jogador, monstros e NPCs de cidade (`Guardian`, `Shopkeeper`, `Blacksmith`, `Captain`) agora realizam spawn inteligente via `findSafeSpawnTile()`, garantindo que nenhuma entidade nasça presa dentro de paredes, props ou água profunda.
+  - **Matriz de Colisão e Deslize em Paredes (Wall Sliding):**
+    - Movimentação do herói (teclado e clique com mouse) migrada para testes contínuos de colisão por eixo (`isWalkable`), permitindo deslizar suavemente pelas paredes sem travamentos em diagonais.
+    - Monstros em perseguição utilizam o mesmo sistema contínuo de colisão, desviando de obstáculos e paredes sólidas.
+  - **Física Balística de Projéteis com Obstáculos:**
+    - Projéteis agora verificam `blocksProjectiles(x, y)` a cada tick, sendo absorvidos e destruídos em colisões contra paredes e props estruturais sólidos, enquanto atravessam livremente água profunda.
+  - **Camera Culling Estrito e Y-Sorting (Anti-Allocation / Zero-GC):**
+    - `renderFloors()` desenha estritamente os pisos dentro do frustum visível da câmera.
+    - Paredes e props visíveis são coletados no buffer estático pré-alocado `propRenderList` e inseridos em `ySortList`, garantindo ordenação de profundidade 2.5D perfeita junto ao herói, monstros e NPCs com zero alocações dinâmicas no loop de renderização.
+  - Versão incrementada para `v0.1.045 ALPHA`.
+- [x] **[TASK-24] Cidades Fixas dos Atos 1, 2 e 3 e Sub-Abas no Showcase de Prefabs (v0.1.046 ALPHA):**
+  - **Cidades Fixas com Layout Autoritativo (No Seed Randomization):**
+    - Vilarejos e Hubs seguros dos Atos 1, 2 e 3 agora utilizam layouts autoritativos permanentes de 64x64 tiles (1024x1024 px), garantindo permanência espacial de lojas, ferreiros, NPCs, marcos e portais de waypoints sem flutuação procedural.
+  - **Sub-Abas de Cidades no Sandbox (`tests/map_mockup.html`):**
+    - Implementado seletor de modo `EDITOR MODE / SUB-ABAS`:
+      - `PREFABS (1-5)`: Modo clássico de edição de blocos e salas isoladas 24x24 tiles.
+      - `CIDADES (ATOS 1-3)`: Sub-abas dedicadas para as 3 capitais:
+        - `Ato 1: Oakhaven Town (Vila Florestal)`
+        - `Ato 2: Port of Shadows (Palafitas & Píer)`
+        - `Ato 3: Iron Bastion (Cidadela & Forja)`
+    - Grid dinâmico (`getActiveGridSize()`): alterna transparentemente entre 24x24 (prefabs) e 64x64 (cidades inteiras).
+    - Ajuste automático de câmera: centralização em `(512, 512)` com zoom padrão `1.0x` para visualização panorâmica da cidade.
+    - Botões dedicados no painel de ações:
+      - `GERAR BASE PROCEDURAL DA CIDADE`: gera ou reseta a cidade a partir dos parâmetros do bioma.
+      - `SALVAR NO NAVEGADOR`: persiste as alterações no `localStorage` sob a chave `myriad_town_act[1-3]`.
+      - `EXPORTAR CIDADE ATIVA (JSON)`: copia o layout integral da cidade com matrizes completas de pisos e props para a área de transferência.
+  - **Persistência de Dados e Carregamento no Jogo Principal (`ProceduralMapEngine.ts`):**
+    - Criados os arquivos canônicos em `public/data/towns/`:
+      - `town_act1.json` (Oakhaven Town)
+      - `town_act2.json` (Port of Shadows)
+      - `town_act3.json` (Iron Bastion)
+    - Integrado o cache assíncrono `townLayouts` em `ProceduralMapEngine.loadTextures()`.
+    - Ao invocar `generateZone(zone)` onde `zone.type === 'town'`, o motor carrega diretamente o layout estático correspondente ao Ato e reconstrói a matriz de colisão espacial sem gerar ruído randômico.
+  - **Seeds Dinâmicas em Zonas de Combate (RotMG / PoE Style):**
+    - A cada viagem para uma zona de combate (`travelToZone`), é gerada uma nova semente randômica `Math.floor(Math.random() * 90000) + 1000`. Isso garante que toda visita a uma floresta, masmorra ou cemitério crie um relevo, distribuição de doodads e rotação de arenas inéditos, mantendo as cidades 100% permanentes e estáveis.
+  - Versão incrementada para `v0.1.046 ALPHA`.
+
 

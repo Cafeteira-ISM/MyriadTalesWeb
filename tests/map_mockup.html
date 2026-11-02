@@ -403,20 +403,40 @@
       </div>
     </div>
 
-    <!-- Dedicated Prefab Sidebar -->
+    <!-- Dedicated Prefab & Town Sidebar -->
     <div class="sidebar">
       <div class="panel-box">
-        <h3>PREFAB CATALOG</h3>
-        <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 6px;">
-          <button class="action-btn" id="btnPf1" onclick="selectDedicatedPrefab(1)" style="text-align: left; padding: 7px 10px;">1. SQUARE HOUSE (10x8) • TOWN</button>
-          <button class="action-btn" id="btnPf2" onclick="selectDedicatedPrefab(2)" style="text-align: left; padding: 7px 10px;">2. CIRCULAR ARENA (R6) • BOSS / SANCTUARY</button>
-          <button class="action-btn" id="btnPf3" onclick="selectDedicatedPrefab(3)" style="text-align: left; padding: 7px 10px;">3. WOODEN BRIDGE • WATERWAY / HARBOR</button>
-          <button class="action-btn" id="btnPf4" onclick="selectDedicatedPrefab(4)" style="text-align: left; padding: 7px 10px;">4. CROSS CORRIDOR (+) • DUNGEON HALL</button>
-          <button class="action-btn" id="btnPf5" onclick="selectDedicatedPrefab(5)" style="text-align: left; padding: 7px 10px;">5. ANGULAR TRIANGLE BASTION (L-SHAPE)</button>
+        <h3>EDITOR MODE / SUB-ABAS</h3>
+        <div style="display: flex; gap: 4px; margin-bottom: 8px;">
+          <button class="action-btn primary" id="btnModePrefabs" onclick="switchEditorMode('prefabs')" style="flex: 1; padding: 6px 4px; font-size: 8px;">PREFABS (1-5)</button>
+          <button class="action-btn" id="btnModeTowns" onclick="switchEditorMode('towns')" style="flex: 1; padding: 6px 4px; font-size: 8px; background: #064e3b; border-color: #34d399; color: #a7f3d0;">CIDADES (ATOS 1-3)</button>
+        </div>
+
+        <div id="prefabsCatalogBox">
+          <div style="font-size: 8px; color: #94a3b8; margin-bottom: 4px;">CATÁLOGO DE PREFABS MENORES:</div>
+          <div style="display: flex; flex-direction: column; gap: 5px;">
+            <button class="action-btn" id="btnPf1" onclick="selectDedicatedPrefab(1)" style="text-align: left; padding: 6px 8px; font-size: 8px;">1. SQUARE HOUSE (10x8) • TOWN</button>
+            <button class="action-btn" id="btnPf2" onclick="selectDedicatedPrefab(2)" style="text-align: left; padding: 6px 8px; font-size: 8px;">2. CIRCULAR ARENA (R6) • BOSS / SANCTUARY</button>
+            <button class="action-btn" id="btnPf3" onclick="selectDedicatedPrefab(3)" style="text-align: left; padding: 6px 8px; font-size: 8px;">3. WOODEN BRIDGE • WATERWAY / HARBOR</button>
+            <button class="action-btn" id="btnPf4" onclick="selectDedicatedPrefab(4)" style="text-align: left; padding: 6px 8px; font-size: 8px;">4. CROSS CORRIDOR (+) • DUNGEON HALL</button>
+            <button class="action-btn" id="btnPf5" onclick="selectDedicatedPrefab(5)" style="text-align: left; padding: 6px 8px; font-size: 8px;">5. ANGULAR TRIANGLE BASTION (L-SHAPE)</button>
+          </div>
+        </div>
+
+        <div id="townsCatalogBox" style="display: none;">
+          <div style="font-size: 8px; color: #6ee7b7; font-weight: bold; margin-bottom: 4px;">CIDADES FIXAS (GRID COMPLETO 64x64):</div>
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <button class="action-btn primary" id="btnTown1" onclick="selectDedicatedTown(1)" style="text-align: left; padding: 7px 10px; background: #14532d; border-color: #4ade80;">ATO 1: OAKHAVEN TOWN (Vila Florestal)</button>
+            <button class="action-btn" id="btnTown2" onclick="selectDedicatedTown(2)" style="text-align: left; padding: 7px 10px; background: #134e4a; border-color: #2dd4bf;">ATO 2: PORT OF SHADOWS (Palafitas & Píer)</button>
+            <button class="action-btn" id="btnTown3" onclick="selectDedicatedTown(3)" style="text-align: left; padding: 7px 10px; background: #7c2d12; border-color: #fb923c;">ATO 3: IRON BASTION (Cidadela & Forja)</button>
+          </div>
+          <div style="margin-top: 8px;">
+            <button class="action-btn primary" onclick="generateProceduralTownBase()" style="width: 100%; background: #4338ca; border-color: #818cf8;">GERAR BASE PROCEDURAL DA CIDADE</button>
+          </div>
         </div>
       </div>
 
-      <div class="panel-box">
+      <div class="panel-box" id="prefabOrientationBox">
         <h3>PREFAB ORIENTATION & ANGLE</h3>
         <div class="btn-row">
           <button class="action-btn primary" id="btnRotateAngle" onclick="rotatePrefabAngle(1)">ROTATE 90° (R)</button>
@@ -472,17 +492,21 @@
       </div>
 
       <!-- Prefab Actions & Export to Chat -->
-      <div class="panel-box">
-        <h3>PREFAB ACTIONS & EXPORT</h3>
-        <div class="btn-row">
+      <div class="panel-box" id="prefabActionsBox">
+        <h3 id="actionsBoxTitle">PREFAB ACTIONS & EXPORT</h3>
+        <div class="btn-row" id="rowExportPrefab">
           <button class="action-btn primary" onclick="exportPrefabLayoutJson()">EXPORT CURRENT PREFAB</button>
           <button class="action-btn primary" onclick="exportAllPrefabsJson()" style="background:#059669; border-color:#34d399;">EXPORT ALL PREFABS (JSON)</button>
         </div>
-        <div class="btn-row">
-          <button class="action-btn" onclick="clearPrefabGrid()">CLEAR CANVAS</button>
-          <button class="action-btn" onclick="resetActivePrefabTemplate()">RESET ACTIVE PREFAB</button>
+        <div class="btn-row" id="rowExportTown" style="display: none;">
+          <button class="action-btn primary" onclick="exportTownLayoutJson()" style="background:#059669; border-color:#34d399;">EXPORTAR CIDADE ATIVA (JSON)</button>
+          <button class="action-btn primary" onclick="saveTownToLocalStorage()" style="background:#4338ca; border-color:#818cf8;">SALVAR NO NAVEGADOR</button>
         </div>
         <div class="btn-row">
+          <button class="action-btn" onclick="clearPrefabGrid()">CLEAR CANVAS</button>
+          <button class="action-btn" id="btnResetActive" onclick="resetActivePrefabTemplate()">RESET ACTIVE PREFAB</button>
+        </div>
+        <div class="btn-row" id="rowTileRules">
           <button class="action-btn" onclick="exportTileRulesJson()">COPY CONFIG (JSON)</button>
           <button class="action-btn" onclick="resetTileRulesToDefault()">RESET DEFAULT</button>
         </div>
@@ -1993,7 +2017,9 @@
     }
 
     let isPrefabsScreen = false;
+    let activeEditorMode = 'prefabs'; // 'prefabs' | 'towns'
     let selectedPrefabId = 1;
+    let selectedTownAct = 1; // 1, 2, or 3
     let prefabActCode = 'fv';
     let prefabBiomeCode = 'town';
     let prefabCameraZoom = 3.0;
@@ -2001,6 +2027,36 @@
     let prefabCameraY = 160;
     let isPrefabDragging = false;
     let pDragStartX = 0, pDragStartY = 0;
+
+    const TOWN_SPECS = {
+      1: {
+        name: 'Oakhaven Town (Act 1)',
+        dim: '64x64 Tiles (1024x1024 px)',
+        desc: 'Permanent capital hub of the Forsaken Valley. Features central sanctuary altar, forest borders, artisan hall, blacksmith smithy, southern tavern, and waypoint portal.',
+        doors: 'South gateway to Whispering Woods',
+        flooring: 'dirt_path, wood_planks & stone_circular'
+      },
+      2: {
+        name: 'Port of Shadows (Act 2)',
+        dim: '64x64 Tiles (1024x1024 px)',
+        desc: 'Maritime harbor refuge perched above sunken catacomb waters. Features stilt wooden walkways, dock bollards, fish market, smuggler den, and sunken stone quay.',
+        doors: 'Canal docks and sunken catacombs gateway',
+        flooring: 'wood_planks, stone_dungeon & water_deep'
+      },
+      3: {
+        name: 'Iron Bastion (Act 3)',
+        dim: '64x64 Tiles (1024x1024 px)',
+        desc: 'High volcanic fortress and war citadel. Features reinforced iron metal grates, central high forge anvils, lava geysers, chain spires, and southern citadel keep.',
+        doors: 'Obsidian gate to the Molten Depths',
+        flooring: 'metal_grate, obsidian_ground & molten_cracks'
+      }
+    };
+
+    const townSlots = {
+      1: null,
+      2: null,
+      3: null
+    };
 
     // Prefab Specs Catalog
     const PREFAB_SPECS = {
@@ -2074,17 +2130,7 @@
       document.getElementById('btnPrefabsTab').classList.add('active');
       document.getElementById('btnSpritesTab').classList.remove('active');
 
-      // Populate zonesBar with prefab shortcuts
-      const zb = document.getElementById('zonesBar');
-      zb.innerHTML = `
-        <button class="zone-btn ${selectedPrefabId === 1 ? 'active' : ''}" onclick="selectDedicatedPrefab(1)">1. SQUARE HOUSE (10x8)</button>
-        <button class="zone-btn ${selectedPrefabId === 2 ? 'active' : ''}" onclick="selectDedicatedPrefab(2)">2. CIRCULAR ARENA (R6)</button>
-        <button class="zone-btn ${selectedPrefabId === 3 ? 'active' : ''}" onclick="selectDedicatedPrefab(3)">3. WOODEN BRIDGE</button>
-        <button class="zone-btn ${selectedPrefabId === 4 ? 'active' : ''}" onclick="selectDedicatedPrefab(4)">4. CROSS CORRIDOR (+)</button>
-        <button class="zone-btn ${selectedPrefabId === 5 ? 'active' : ''}" onclick="selectDedicatedPrefab(5)">5. L-SHAPED BASTION</button>
-      `;
-
-      selectDedicatedPrefab(selectedPrefabId);
+      switchEditorMode(activeEditorMode || 'prefabs');
     }
 
     function openSpritesScreen() {
@@ -2640,11 +2686,229 @@
       5: null
     };
 
+    function getActiveGridSize() {
+      return activeEditorMode === 'towns' ? 64 : 24;
+    }
+
+    function switchEditorMode(mode) {
+      if (activeEditorMode === 'prefabs' && selectedPrefabId) {
+        saveCurrentPrefabSlot();
+      } else if (activeEditorMode === 'towns' && selectedTownAct) {
+        saveCurrentTownSlot();
+      }
+
+      activeEditorMode = mode;
+      const isTown = (mode === 'towns');
+
+      const btnPf = document.getElementById('btnModePrefabs');
+      const btnTw = document.getElementById('btnModeTowns');
+      if (btnPf && btnTw) {
+        btnPf.classList.toggle('primary', !isTown);
+        btnTw.classList.toggle('primary', isTown);
+      }
+
+      const pfBox = document.getElementById('prefabsCatalogBox');
+      const twBox = document.getElementById('townsCatalogBox');
+      if (pfBox) pfBox.style.display = isTown ? 'none' : 'block';
+      if (twBox) twBox.style.display = isTown ? 'block' : 'none';
+
+      const rotBox = document.getElementById('prefabOrientationBox');
+      if (rotBox) rotBox.style.display = isTown ? 'none' : 'block';
+
+      const rowExpPf = document.getElementById('rowExportPrefab');
+      const rowExpTw = document.getElementById('rowExportTown');
+      if (rowExpPf) rowExpPf.style.display = isTown ? 'none' : 'flex';
+      if (rowExpTw) rowExpTw.style.display = isTown ? 'flex' : 'none';
+
+      const titleEl = document.getElementById('actionsBoxTitle');
+      if (titleEl) {
+        titleEl.innerText = isTown ? 'TOWN ACTIONS & EXPORT' : 'PREFAB ACTIONS & EXPORT';
+      }
+
+      const zb = document.getElementById('zonesBar');
+      if (zb) {
+        zb.innerHTML = '';
+        if (isTown) {
+          const towns = [
+            { id: 1, name: '1. OAKHAVEN TOWN (ACT 1)' },
+            { id: 2, name: '2. PORT OF SHADOWS (ACT 2)' },
+            { id: 3, name: '3. IRON BASTION (ACT 3)' }
+          ];
+          towns.forEach(t => {
+            const btn = document.createElement('button');
+            btn.className = `zone-btn town ${selectedTownAct === t.id ? 'active' : ''}`;
+            btn.innerText = t.name;
+            btn.onclick = () => selectDedicatedTown(t.id);
+            zb.appendChild(btn);
+          });
+        } else {
+          for (let i = 1; i <= 5; i++) {
+            const btn = document.createElement('button');
+            btn.className = `zone-btn town ${selectedPrefabId === i ? 'active' : ''}`;
+            btn.innerText = `PF ${i}. ${PREFAB_SPECS[i]?.name?.substring(0, 16).toUpperCase() || 'PREFAB'}`;
+            btn.onclick = () => selectDedicatedPrefab(i);
+            zb.appendChild(btn);
+          }
+        }
+      }
+
+      if (isTown) {
+        selectDedicatedTown(selectedTownAct || 1);
+      } else {
+        selectDedicatedPrefab(selectedPrefabId || 1);
+      }
+    }
+
+    function saveCurrentTownSlot() {
+      if (!selectedTownAct) return;
+      const cloneTiles = [];
+      const cloneProps = [];
+      for (let y = 0; y < 64; y++) {
+        cloneTiles[y] = [...(pTiles[y] || [])];
+        cloneProps[y] = [...(pProps[y] || [])];
+      }
+      townSlots[selectedTownAct] = {
+        act: selectedTownAct,
+        name: TOWN_SPECS[selectedTownAct]?.name || `Town Act ${selectedTownAct}`,
+        width: 64,
+        height: 64,
+        floors: cloneTiles,
+        props: cloneProps
+      };
+    }
+
+    function loadTownSlot(act) {
+      if (!townSlots[act]) {
+        // Try loading from localStorage first
+        try {
+          const savedLocal = localStorage.getItem(`myriad_town_act${act}`);
+          if (savedLocal) {
+            townSlots[act] = JSON.parse(savedLocal);
+          }
+        } catch (e) {}
+      }
+
+      if (!townSlots[act]) {
+        // Fetch baseline town json synchronously/asynchronously or fallback to procedural base
+        generateProceduralTownBase(act);
+        return;
+      }
+
+      const slot = townSlots[act];
+      for (let y = 0; y < 64; y++) {
+        pTiles[y] = [...(slot.floors[y] || [])];
+        pProps[y] = [...(slot.props[y] || [])];
+        pWalls[y] = [];
+        for (let x = 0; x < 64; x++) pWalls[y][x] = false;
+      }
+    }
+
+    function selectDedicatedTown(act) {
+      if (activeEditorMode === 'towns' && selectedTownAct && selectedTownAct !== act) {
+        saveCurrentTownSlot();
+      }
+      selectedTownAct = act;
+
+      document.querySelectorAll('#townsCatalogBox .action-btn').forEach((b) => {
+        if (b.id && b.id.startsWith('btnTown')) {
+          b.classList.toggle('primary', b.id === `btnTown${act}`);
+        }
+      });
+      document.querySelectorAll('#zonesBar .zone-btn').forEach((b, i) => {
+        b.classList.toggle('active', i + 1 === act);
+      });
+
+      const spec = TOWN_SPECS[act];
+      document.getElementById('prefabNameText').innerText = spec.name;
+      document.getElementById('prefabDimText').innerText = spec.dim;
+      document.getElementById('prefabSpecText').innerHTML = `
+        <div style="color: #6ee7b7; font-weight: bold; margin-bottom: 4px;">${spec.name}</div>
+        <p style="margin: 0 0 6px 0;">${spec.desc}</p>
+        <div><strong>• Dimensions:</strong> <span style="color:#38bdf8;">${spec.dim}</span></div>
+        <div><strong>• Floor Type:</strong> <span style="color:#4ade80;">${spec.flooring}</span></div>
+        <div><strong>• Access / Portals:</strong> <span style="color:#fbbf24;">${spec.doors}</span></div>
+      `;
+
+      loadTownSlot(act);
+      resetTownView();
+      renderDedicatedPrefab();
+    }
+
+    function resetTownView() {
+      prefabCameraZoom = 1.0;
+      prefabCameraX = 512;
+      prefabCameraY = 512;
+      document.getElementById('prefabZoomText').innerText = '1.0x';
+      renderDedicatedPrefab();
+    }
+
+    async function generateProceduralTownBase(actOverride) {
+      const act = actOverride || selectedTownAct;
+      try {
+        // Try loading authoritative baseline from public/data/towns/
+        const res = await fetch(`/data/towns/town_act${act}.json`);
+        if (res.ok) {
+          const json = await res.json();
+          townSlots[act] = json;
+          for (let y = 0; y < 64; y++) {
+            pTiles[y] = [...json.floors[y]];
+            pProps[y] = [...json.props[y]];
+            pWalls[y] = [];
+            for (let x = 0; x < 64; x++) pWalls[y][x] = false;
+          }
+          renderDedicatedPrefab();
+          return;
+        }
+      } catch (err) {}
+
+      // Fallback: generate procedural map for this town zone
+      const zone = ACTS_DATA[act].zones[0];
+      generateZoneMap(zone, 1337 + act * 100);
+      for (let y = 0; y < 64; y++) {
+        pTiles[y] = [...mapTiles[y]];
+        pProps[y] = [...mapProps[y]];
+        pWalls[y] = [];
+        for (let x = 0; x < 64; x++) pWalls[y][x] = false;
+      }
+      saveCurrentTownSlot();
+      renderDedicatedPrefab();
+    }
+
+    function saveTownToLocalStorage() {
+      saveCurrentTownSlot();
+      const slot = townSlots[selectedTownAct];
+      if (!slot) return;
+      try {
+        localStorage.setItem(`myriad_town_act${selectedTownAct}`, JSON.stringify(slot));
+        alert(`Layout de ${slot.name} salvo com sucesso no armazenamento local do navegador!`);
+      } catch (e) {
+        alert('Erro ao salvar no LocalStorage: capacidade cheia.');
+      }
+    }
+
+    function exportTownLayoutJson() {
+      saveCurrentTownSlot();
+      const slot = townSlots[selectedTownAct];
+      if (!slot) return;
+
+      // Auto-save to localStorage so the real game immediately updates upon refresh!
+      try {
+        localStorage.setItem(`myriad_town_act${selectedTownAct}`, JSON.stringify(slot));
+      } catch (e) {}
+
+      const jsonStr = JSON.stringify(slot, null, 2);
+      navigator.clipboard.writeText(jsonStr).then(() => {
+        alert(`Layout de ${slot.name} salvo no navegador e copiado para a área de transferência!\nAo voltar para a aba do jogo real e dar refresh (F5), a cidade já estará atualizada na hora!`);
+      }).catch(() => {
+        prompt('Copie o JSON da Cidade abaixo:', jsonStr);
+      });
+    }
+
     function saveCurrentPrefabSlot() {
       if (!selectedPrefabId) return;
       const cloneTiles = [];
       const cloneProps = [];
-      for (let y = 0; y < PREFAB_GRID_SIZE; y++) {
+      for (let y = 0; y < 24; y++) {
         cloneTiles[y] = [...(pTiles[y] || [])];
         cloneProps[y] = [...(pProps[y] || [])];
       }
@@ -2661,24 +2925,28 @@
         prefabSlots[id] = buildTemplatePrefabData(id, 0);
       }
       const slot = prefabSlots[id];
-      for (let y = 0; y < PREFAB_GRID_SIZE; y++) {
+      for (let y = 0; y < 24; y++) {
         pTiles[y] = [...slot.tiles[y]];
         pProps[y] = [...slot.props[y]];
         pWalls[y] = [];
-        for (let x = 0; x < PREFAB_GRID_SIZE; x++) pWalls[y][x] = false;
+        for (let x = 0; x < 24; x++) pWalls[y][x] = false;
       }
       prefabAngle = slot.angle || 0;
       isPrefabCustomMode = !!slot.isCustom;
     }
 
     function resetActivePrefabTemplate() {
+      if (activeEditorMode === 'towns') {
+        generateProceduralTownBase(selectedTownAct);
+        return;
+      }
       prefabSlots[selectedPrefabId] = buildTemplatePrefabData(selectedPrefabId, prefabAngle);
       loadPrefabSlot(selectedPrefabId);
       renderDedicatedPrefab();
     }
 
     function selectDedicatedPrefab(id) {
-      if (selectedPrefabId && selectedPrefabId !== id) {
+      if (activeEditorMode === 'prefabs' && selectedPrefabId && selectedPrefabId !== id) {
         saveCurrentPrefabSlot(); // Persist changes made to previous prefab
       }
       selectedPrefabId = id;
@@ -2711,10 +2979,11 @@
     function setPrefabBiome(act, biome) {
       prefabActCode = act;
       prefabBiomeCode = biome;
+      const gSize = getActiveGridSize();
 
       // Adapt all existing placed walls on canvas to the new biome
-      for (let y = 0; y < PREFAB_GRID_SIZE; y++) {
-        for (let x = 0; x < PREFAB_GRID_SIZE; x++) {
+      for (let y = 0; y < gSize; y++) {
+        for (let x = 0; x < gSize; x++) {
           const propKey = pProps[y][x];
           if (propKey && propKey.startsWith('wall_')) {
             pProps[y][x] = adaptWallToBiome(propKey, prefabActCode, prefabBiomeCode);
@@ -2722,17 +2991,26 @@
         }
       }
 
-      saveCurrentPrefabSlot();
+      if (activeEditorMode === 'towns') {
+        saveCurrentTownSlot();
+      } else {
+        saveCurrentPrefabSlot();
+      }
       renderDedicatedPrefab();
     }
 
     function adjustPrefabZoom(delta) {
-      prefabCameraZoom = Math.max(1.5, Math.min(5.0, prefabCameraZoom + delta));
+      const minZoom = activeEditorMode === 'towns' ? 0.5 : 1.5;
+      prefabCameraZoom = Math.max(minZoom, Math.min(5.0, prefabCameraZoom + delta));
       document.getElementById('prefabZoomText').innerText = `${prefabCameraZoom.toFixed(1)}x`;
       renderDedicatedPrefab();
     }
 
     function resetPrefabView() {
+      if (activeEditorMode === 'towns') {
+        resetTownView();
+        return;
+      }
       prefabCameraZoom = 3.0;
       prefabCameraX = 192;
       prefabCameraY = 192;
@@ -2744,9 +3022,9 @@
     const pCanvas = document.getElementById('prefabCanvas');
     const pCtx = pCanvas.getContext('2d');
     const PREFAB_GRID_SIZE = 24; // 24x24 isolated clean grid for single prefab
-    const pTiles = []; // 24x24 isolated prefab tiles
-    const pWalls = []; // 24x24 isolated prefab walls
-    const pProps = []; // Custom props placed on prefab canvas
+    const pTiles = []; // isolated prefab/town tiles
+    const pWalls = []; // isolated prefab/town walls
+    const pProps = []; // Custom props placed on prefab/town canvas
     let prefabAngle = 0; // 0: 0 deg (South), 1: 90 deg (East), 2: 180 deg (North), 3: 270 deg (West)
 
     const ANGLE_LABELS = [
@@ -2757,6 +3035,7 @@
     ];
 
     function rotatePrefabAngle(direction = 1) {
+      if (activeEditorMode === 'towns') return; // Towns are not rotated by 90 deg
       prefabAngle = (prefabAngle + direction + 4) % 4;
       const angleElem = document.getElementById('prefabAngleText');
       if (angleElem) angleElem.innerText = ANGLE_LABELS[prefabAngle];
@@ -2795,11 +3074,12 @@
     let isPrefabCustomMode = false;
 
     function initPrefabGrid() {
-      for (let y = 0; y < PREFAB_GRID_SIZE; y++) {
+      const gSize = 64;
+      for (let y = 0; y < gSize; y++) {
         pTiles[y] = [];
         pWalls[y] = [];
         pProps[y] = [];
-        for (let x = 0; x < PREFAB_GRID_SIZE; x++) {
+        for (let x = 0; x < gSize; x++) {
           pTiles[y][x] = null; // empty / transparent
           pWalls[y][x] = false;
           pProps[y][x] = null;
@@ -2808,15 +3088,20 @@
     }
 
     function clearPrefabGrid() {
+      const gSize = getActiveGridSize();
       isPrefabCustomMode = true;
-      for (let y = 0; y < PREFAB_GRID_SIZE; y++) {
-        for (let x = 0; x < PREFAB_GRID_SIZE; x++) {
+      for (let y = 0; y < gSize; y++) {
+        for (let x = 0; x < gSize; x++) {
           pTiles[y][x] = null; // clear to empty
           pWalls[y][x] = false;
           pProps[y][x] = null;
         }
       }
-      saveCurrentPrefabSlot();
+      if (activeEditorMode === 'towns') {
+        saveCurrentTownSlot();
+      } else {
+        saveCurrentPrefabSlot();
+      }
       renderDedicatedPrefab();
     }
 
@@ -2834,23 +3119,31 @@
 
       prefabHoverTileX = tileX;
       prefabHoverTileY = tileY;
+      const gSize = getActiveGridSize();
 
-      if (tileX >= 0 && tileX < PREFAB_GRID_SIZE && tileY >= 0 && tileY < PREFAB_GRID_SIZE) {
+      if (tileX >= 0 && tileX < gSize && tileY >= 0 && tileY < gSize) {
         isPrefabCustomMode = true;
         if (selectedBrushType === 'eraser') {
-          pWalls[tileY][tileX] = false;
-          pProps[tileY][tileX] = null;
-          pTiles[tileY][tileX] = null; // transparent/empty: allows world terrain to show through
+          if (pWalls[tileY]) pWalls[tileY][tileX] = false;
+          if (pProps[tileY]) pProps[tileY][tileX] = null;
+          if (pTiles[tileY]) pTiles[tileY][tileX] = null; // transparent/empty
         } else if (selectedBrushType === 'prop') {
-          pWalls[tileY][tileX] = false;
+          if (pWalls[tileY]) pWalls[tileY][tileX] = false;
+          if (!pProps[tileY]) pProps[tileY] = [];
           pProps[tileY][tileX] = selectedBrushKey;
         } else {
+          if (!pTiles[tileY]) pTiles[tileY] = [];
           pTiles[tileY][tileX] = selectedBrushKey;
         }
-        saveCurrentPrefabSlot();
+        if (activeEditorMode === 'towns') {
+          saveCurrentTownSlot();
+        } else {
+          saveCurrentPrefabSlot();
+        }
         renderDedicatedPrefab();
       }
     }
+
 
     function extractPrefabExportData(id, tiles, props, angle, isCustom) {
       let minX = PREFAB_GRID_SIZE, maxX = -1, minY = PREFAB_GRID_SIZE, maxY = -1;
@@ -3090,10 +3383,12 @@
       pCtx.scale(prefabCameraZoom, prefabCameraZoom);
       pCtx.translate(-prefabCameraX, -prefabCameraY);
 
+      const gSize = getActiveGridSize();
+
       // Draw Floor (with checkerboard pattern for empty / transparent tiles)
-      for (let y = 0; y < PREFAB_GRID_SIZE; y++) {
-        for (let x = 0; x < PREFAB_GRID_SIZE; x++) {
-          const tKey = pTiles[y][x];
+      for (let y = 0; y < gSize; y++) {
+        for (let x = 0; x < gSize; x++) {
+          const tKey = pTiles[y] ? pTiles[y][x] : null;
           if (tKey && TILE_CANVASES[tKey]) {
             pCtx.drawImage(TILE_CANVASES[tKey], x * TILE_SIZE, y * TILE_SIZE);
           } else {
@@ -3106,9 +3401,9 @@
       }
 
       // Draw Discrete Static Walls & Props (No Bitmasking Override)
-      for (let y = 0; y < PREFAB_GRID_SIZE; y++) {
-        for (let x = 0; x < PREFAB_GRID_SIZE; x++) {
-          const propKey = pProps[y][x];
+      for (let y = 0; y < gSize; y++) {
+        for (let x = 0; x < gSize; x++) {
+          const propKey = pProps[y] ? pProps[y][x] : null;
           if (propKey && PROP_CANVASES[propKey]) {
             const pCanvasProp = PROP_CANVASES[propKey];
             pCtx.drawImage(pCanvasProp, x * TILE_SIZE, (y + 1) * TILE_SIZE - pCanvasProp.height);
@@ -3117,8 +3412,8 @@
       }
 
       // Draw Ghost Preview of Selected Brush attached to mouse cursor
-      if (prefabHoverTileX >= 0 && prefabHoverTileX < PREFAB_GRID_SIZE &&
-          prefabHoverTileY >= 0 && prefabHoverTileY < PREFAB_GRID_SIZE) {
+      if (prefabHoverTileX >= 0 && prefabHoverTileX < gSize &&
+          prefabHoverTileY >= 0 && prefabHoverTileY < gSize) {
         pCtx.save();
         pCtx.globalAlpha = 0.65;
         if (selectedBrushType === 'eraser') {
