@@ -150,6 +150,7 @@ export class Monster {
   public hitFlash: number = 0;
   public isMiniBoss: boolean = false;
   public isBoss: boolean = false;
+  public isDummy: boolean = false;
   public scale: number = 1.0;
   public attackVariant: number = 1;
   public deathTimer: number = 0;
@@ -790,6 +791,8 @@ export class GameEngine {
   public autoSaveTimer: number = 0.0;
   public readonly autoSaveInterval: number = 180.0; // Auto-save to cloud every 3 minutes
   public networkSyncTimer: number = 0.0;
+  private tintCanvas: HTMLCanvasElement;
+  private tintCtx: CanvasRenderingContext2D;
 
   private lastTime: number = 0;
   private keys: Set<string> = new Set();
@@ -800,6 +803,13 @@ export class GameEngine {
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d')!;
+
+    // Reusable offscreen canvas for silhouette tinting without GC allocations
+    this.tintCanvas = document.createElement('canvas');
+    this.tintCanvas.width = 128;
+    this.tintCanvas.height = 128;
+    this.tintCtx = this.tintCanvas.getContext('2d', { willReadFrequently: false })!;
+    this.tintCtx.imageSmoothingEnabled = false;
 
     this.damageNumberPool = new ObjectPool<DamageNumber>(128, () => new DamageNumber(), (d) => { d.active = true; d.lifeTime = 0; });
     this.monsterPool = new ObjectPool<Monster>(48, () => new Monster(), (m) => {
@@ -815,6 +825,7 @@ export class GameEngine {
       m.barrierRechargeTimer = 0;
       m.isBoss = false;
       m.isMiniBoss = false;
+      m.isDummy = false;
       m.nextPhaseIndex = 0;
       m.staggerCurrent = 0;
       m.staggerMax = 100;
@@ -1344,6 +1355,37 @@ export class GameEngine {
       });
     }
 
+    // Spawn 2 Training Dummies (Dummie and Remiott) in all 3 towns for testing
+    const dummiePos = mapEngine.findSafeSpawnTile(this.player.x + 80, this.player.y, 10);
+    const dummie = this.monsterPool.get();
+    dummie.id = 'dummie_target';
+    dummie.name = 'Dummie';
+    dummie.x = dummiePos.x;
+    dummie.y = dummiePos.y;
+    dummie.hp = 9999999;
+    dummie.maxHp = 9999999;
+    dummie.speed = 0;
+    dummie.animPrefix = 'dummie';
+    dummie.tier = 'common';
+    dummie.isDummy = true;
+    dummie.state = 'Idle';
+    dummie.facingLeft = true;
+
+    const remiottPos = mapEngine.findSafeSpawnTile(this.player.x + 112, this.player.y, 10);
+    const remiott = this.monsterPool.get();
+    remiott.id = 'remiott_target';
+    remiott.name = 'Remiott';
+    remiott.x = remiottPos.x;
+    remiott.y = remiottPos.y;
+    remiott.hp = 9999999;
+    remiott.maxHp = 9999999;
+    remiott.speed = 0;
+    remiott.animPrefix = 'dummie';
+    remiott.tier = 'common';
+    remiott.isDummy = true;
+    remiott.state = 'Idle';
+    remiott.facingLeft = true;
+
     // Initialize Shopkeeper wares for the current act if empty
     this.refreshShopkeeperWares(act);
   }
@@ -1765,6 +1807,8 @@ export class GameEngine {
       ['npc_shopkeeper', '/textures/npcs/shopkeeper_Idle.png'],
       ['npc_guardian', '/textures/npcs/guardian_Idle.png'],
       ['npc_captain', '/textures/npcs/captain_Idle.png'],
+      ['npc_dummie', '/textures/npcs/dummie_Idle.png'],
+      ['dummie_idle', '/textures/npcs/dummie_Idle.png'],
       // NPC Portraits
       ['portrait_blacksmith', '/textures/npcs/portraits/blacksmith.png'],
       ['portrait_shopkeeper', '/textures/npcs/portraits/shopkeeper.png'],
@@ -3477,7 +3521,9 @@ export class GameEngine {
           }
         }
 
-        if (m.hp <= 0) {
+        if (m.isDummy) {
+          m.hp = m.maxHp;
+        } else if (m.hp <= 0) {
           m.hp = 0;
           m.state = 'Death';
           m.animTimer = 0;
@@ -4157,6 +4203,11 @@ export class GameEngine {
       audio.play('hit', 0.75, 0.1);
     }
 
+    if (m.isDummy) {
+      m.hp = m.maxHp;
+      return;
+    }
+
     if (m.hp <= 0) {
       m.hp = 0;
       m.state = 'Death';
@@ -4470,10 +4521,10 @@ export class GameEngine {
       this.player.energyShield = Math.min(this.player.maxEnergyShield, this.player.energyShield + rechargeAmount);
     }
 
-    // Town Proximity: Check if player is near any NPC to prompt interaction
+    // Town Proximity: Check if player is adjacent to any NPC (within the 8 surrounding tiles, ~24px)
     this.nearbyInteractNPC = null;
     if (this.currentZone.isTown && this.activeView === 'game') {
-      let closestDist = 80; // Interaction radius (80px)
+      let closestDist = 24.0; // 1-tile adjacent radius (TILE_SIZE = 16px, 1.5 tiles = 24px)
       for (let i = 0; i < this.activeTownNPCs.length; i++) {
         const npc = this.activeTownNPCs[i];
         const dist = Math.hypot(npc.x - this.player.x, npc.y - this.player.y);
@@ -4490,7 +4541,7 @@ export class GameEngine {
           const npc = this.activeTownNPCs[i];
           if (npc.id === this.activeNPCBubble.npcId) {
             const dist = Math.hypot(npc.x - this.player.x, npc.y - this.player.y);
-            if (dist <= 110) isStillNear = true;
+            if (dist <= 36.0) isStillNear = true;
             break;
           }
         }
@@ -4511,6 +4562,14 @@ export class GameEngine {
       for (let i = this.monsterPool.count - 1; i >= 0; i--) {
         const m = this.monsterPool.getActive(i);
         if (m.hitFlash > 0) m.hitFlash -= dt;
+
+        // Target Dummie stays stationary, peaceful and animates idle
+        if (m.isDummy) {
+          m.animTimer += dt * 4;
+          m.hp = m.maxHp;
+          m.state = 'Idle';
+          continue;
+        }
 
         // If monster is dying, process death animation timer
         if (m.state === 'Death') {
@@ -4845,7 +4904,27 @@ export class GameEngine {
         if (m.state === 'Death' || m.hp <= 0) continue;
         const dist = Math.hypot(m.x - p.x, m.y - p.y);
         if (dist <= 30.0 * (m.scale || 1.0)) {
-          this.applyMonsterDamage(m, p.damage, p.isCrit, p.skillDef!);
+          let hitDmg = p.damage;
+
+          // Point Blank Keystone: Projectiles deal up to +30% More Damage at close range, diminishing with distance traveled
+          if (this.passiveTree.getTotalPassiveStats()['pointBlankMax']) {
+            const d = p.distanceTraveled;
+            let pbMult = 1.0;
+            if (d <= 120.0) {
+              pbMult = 1.30;
+            } else if (d <= 280.0) {
+              // Linear drop from +30% at 120px to 0% at 280px
+              const t = (d - 120.0) / 160.0;
+              pbMult = 1.30 - (0.30 * t);
+            } else {
+              // Linear penalty from 0% at 280px to -30% at max range (400px+)
+              const t = Math.min(1.0, (d - 280.0) / 140.0);
+              pbMult = 1.0 - (0.30 * t);
+            }
+            hitDmg = Math.max(1.0, hitDmg * pbMult);
+          }
+
+          this.applyMonsterDamage(m, hitDmg, p.isCrit, p.skillDef!);
           hasHit = true;
           if (p.pierceRemaining > 0) {
             p.pierceRemaining--;
@@ -5122,6 +5201,39 @@ export class GameEngine {
     this.ctx.restore();
   }
 
+  // -------------------------------------------------------------
+  // SPRITE TINTING UTILITY (Zero-GC Offscreen Masking)
+  // -------------------------------------------------------------
+  // Can be used anywhere for red hurt flashes, frozen icy tints, poisonous green auras, etc.
+  public drawTintedSprite(
+    destCtx: CanvasRenderingContext2D,
+    image: HTMLImageElement | HTMLCanvasElement,
+    sx: number, sy: number, sw: number, sh: number,
+    dx: number, dy: number, dw: number, dh: number,
+    color: string,
+    alpha: number
+  ) {
+    if (alpha <= 0.0) return;
+    if (this.tintCanvas.width < sw || this.tintCanvas.height < sh) {
+      this.tintCanvas.width = Math.max(this.tintCanvas.width, sw);
+      this.tintCanvas.height = Math.max(this.tintCanvas.height, sh);
+      this.tintCtx.imageSmoothingEnabled = false;
+    }
+    this.tintCtx.clearRect(0, 0, sw, sh);
+    // 1. Draw source frame
+    this.tintCtx.drawImage(image, sx, sy, sw, sh, 0, 0, sw, sh);
+    // 2. Composite tint color strictly over non-transparent silhouette pixels
+    this.tintCtx.globalCompositeOperation = 'source-in';
+    this.tintCtx.fillStyle = color;
+    this.tintCtx.fillRect(0, 0, sw, sh);
+    this.tintCtx.globalCompositeOperation = 'source-over';
+    // 3. Render tinted silhouette to target canvas with desired opacity
+    destCtx.save();
+    destCtx.globalAlpha = alpha;
+    destCtx.drawImage(this.tintCanvas, 0, 0, sw, sh, dx, dy, dw, dh);
+    destCtx.restore();
+  }
+
   private draw() {
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
@@ -5341,15 +5453,17 @@ export class GameEngine {
             }
             this.ctx.restore();
 
-            // Nameplate (Clean name only, no role subtitle)
+            // Nameplate (Clean name with font matching Dummie, positioned just above head)
+            const isSmallSprite = !isSpritesheet || npcTex.height <= 32;
+            const nameY = npc.y - (isSmallSprite ? 28.0 : 38.0);
             this.ctx.save();
-            this.ctx.font = this.getFont(6);
+            this.ctx.font = this.getFont(4.0);
             this.ctx.textAlign = 'center';
             // Subtle drop shadow
             this.ctx.fillStyle = '#000000';
-            this.ctx.fillText(npc.name.toUpperCase(), npc.x + 1, npc.y - 48);
+            this.ctx.fillText(npc.name.toUpperCase(), npc.x + 0.8, nameY + 0.8);
             this.ctx.fillStyle = '#fbbf24'; // Warm gold for NPC names
-            this.ctx.fillText(npc.name.toUpperCase(), npc.x, npc.y - 49);
+            this.ctx.fillText(npc.name.toUpperCase(), npc.x, nameY);
             this.ctx.restore();
           }
         }
@@ -5471,11 +5585,27 @@ export class GameEngine {
           const halfH = spriteSize * (42 / 72);
 
           this.ctx.save();
-          this.ctx.translate(m.x, m.y);
+          // Dummie light hopping displacement when receiving damage
+          const dummyHopY = (m.isDummy && m.hitFlash > 0) ? -Math.sin((m.hitFlash / 0.18) * Math.PI) * 4.0 : 0.0;
+          this.ctx.translate(m.x, m.y + dummyHopY);
           if (m.facingLeft) this.ctx.scale(-1, 1);
           if (m.hitFlash > 0) this.ctx.globalAlpha = 0.65;
 
           this.ctx.drawImage(tex, currentFrame * frameSize, 0, frameSize, frameSize, -halfW, -halfH, spriteSize, spriteSize);
+
+          // Dummie transparent red flash effect over sprite silhouette when hit
+          if (m.isDummy && m.hitFlash > 0) {
+            const tintAlpha = Math.min(0.60, (m.hitFlash / 0.18) * 0.60);
+            this.drawTintedSprite(
+              this.ctx,
+              tex,
+              currentFrame * frameSize, 0, frameSize, frameSize,
+              -halfW, -halfH, spriteSize, spriteSize,
+              '#ef4444',
+              tintAlpha
+            );
+          }
+
           this.ctx.restore();
 
           // HP bar & Nameplate (only if monster is alive)
@@ -5502,7 +5632,9 @@ export class GameEngine {
               barColor = '#3b82f6';
             }
 
-            const barY = m.y - halfH - (m.isMiniBoss ? 18 : (m.tier === 'elite' ? 14 : 9));
+            const barY = m.isDummy 
+              ? (m.y - 20.0) 
+              : (m.y - halfH - (m.isMiniBoss ? 18 : (m.tier === 'elite' ? 14 : 9)));
 
             // Background bar
             this.ctx.fillStyle = '#1c1c1e';
@@ -5551,7 +5683,16 @@ export class GameEngine {
             }
 
             // Title & Badges above bar
-            if (m.tier !== 'common') {
+            if (m.isDummy) {
+              this.ctx.save();
+              this.ctx.font = this.getFont(4.0);
+              this.ctx.textAlign = 'center';
+              this.ctx.fillStyle = '#000000';
+              this.ctx.fillText(m.name.toUpperCase(), m.x + 0.8, barY - 2.5);
+              this.ctx.fillStyle = '#38bdf8';
+              this.ctx.fillText(m.name.toUpperCase(), m.x, barY - 3.2);
+              this.ctx.restore();
+            } else if (m.tier !== 'common') {
               this.ctx.save();
               this.ctx.font = this.getFont(3.5);
               this.ctx.textAlign = 'center';

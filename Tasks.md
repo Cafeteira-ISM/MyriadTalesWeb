@@ -22,6 +22,18 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
 
 ---
 
+### [TASK-27] DevTools: Exibição de Coordenadas de Tile do Jogador no HUD (Planejado)
+- [ ] **Botão de Alternância no Menu DevTools (`Settings > DEVTOOLS`):**
+  - Adicionar um switch/toggle na aba `DEVTOOLS` (acessível nas Configurações por administradores) para ativar/desativar a sobreposição visual `Show Player Tile Coordinates`.
+- [ ] **Overlay HUD com Coordenadas de Grid (Tile X, Tile Y):**
+  - Quando habilitado, renderizar no canto superior da tela in-game as coordenadas exatas do tile onde o jogador está pisando (`tileX = Math.floor(player.x / TILE_SIZE)`, `tileY = Math.floor(player.y / TILE_SIZE)`), além das coordenadas de mundo em pixels.
+  - Exibir também a indicação se o tile atual é caminhável (`isWalkable`) segundo a matriz de colisão do `ProceduralMapEngine`.
+- [ ] **Objetivo e Utilidade de Design:**
+  - Permitir mapear e posicionar com precisão cirúrgica cada NPC nas cidades dos Atos (Ato 1: Oakhaven Town, Ato 2: Port of Shadows, Ato 3: Iron Bastion), incluindo Guardian, Shopkeeper, Blacksmith, Captain e o Dummie de treino.
+
+
+---
+
 ### [TASK-01] Janela de Configurações (`SettingsModal` / Dedicated Screen)
 - [x] Implementar a tela dedicada de Configurações conectada ao botão `CFG` na barra superior e comutável com `Escape`.
 - [x] Ocultar cenário de combate, monstros e HUD inferior durante a exibição de configurações, mantendo unicamente a barra superior e uma única janela unificada esticada até as bordas (`width: canvas.width - 48px`, `height: canvas.height - 94px`).
@@ -907,5 +919,61 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
   - **Seeds Dinâmicas em Zonas de Combate (RotMG / PoE Style):**
     - A cada viagem para uma zona de combate (`travelToZone`), é gerada uma nova semente randômica `Math.floor(Math.random() * 90000) + 1000`. Isso garante que toda visita a uma floresta, masmorra ou cemitério crie um relevo, distribuição de doodads e rotação de arenas inéditos, mantendo as cidades 100% permanentes e estáveis.
   - Versão incrementada para `v0.1.046 ALPHA`.
+- [x] **[TASK-25] Implementação da Keystone Point Blank (v0.1.047 ALPHA):**
+  - **Mecânica de Projéteis com Dano Escalonado por Distância:**
+    - Keystone pertencente à constelação *The Phantom Archer* (id 405).
+    - Projéteis disparam o multiplicador dinâmico de dano durante o tick de colisão (`applyMonsterDamage`):
+      - **Curta Distância (0 a 120px):** Concede o bônus máximo de **+30% More Damage** (`x1.30`).
+      - **Média Distância (120px a 280px):** Redução linear do bônus de **+30%** até **0%** (`x1.0`).
+- [x] **[TASK-26] Criação do NPC de Teste Dummie nas Cidades (v0.1.048 ALPHA):**
+  - **NPC de Treino e Validação de Dano (Target Dummie):**
+    - Adicionado 1 NPC de teste chamado **Dummie** em cada uma das 3 cidades seguras do jogo (Ato 1: Oakhaven Town, Ato 2: Port of Shadows, Ato 3: Iron Bastion).
+    - Utiliza o spritesheet de animação ociosa `public/textures/npcs/dummie_Idle.png` (dimensão 600x100px, 6 frames de 100x100px).
+    - Pré-carregado no `loadGameTextures()` sob as chaves `npc_dummie` e `dummie_idle`.
+    - Spawna com posição segura no mapa via `findSafeSpawnTile(player.x + 96, player.y)`.
+    - **Comportamento Autoritativo e Pacífico:**
+      - Não se move e não executa ataques contra o jogador (`speed = 0`, AI ignorada no loop de simulação com avanço contínuo do `animTimer`).
+      - Vida virtual infinita (`hp = 9999999`, `maxHp = 9999999`).
+      - Registra e exibe todos os números de dano (`damageNumberPool`), efeitos elementais (queimadura, choque), acertos críticos, hitFlash e cálculos de Keystone (como o dano escalonado do *Point Blank*).
+- [x] **[TASK-28] Calibração de Proximidade para Interação com NPCs (v0.1.049 ALPHA):**
+  - **Ajuste Cirúrgico do Raio de [F] INTERACT:**
+    - O raio de detecção de proximidade de NPCs em cidades foi calibrado de 80px (equivalente a 5 tiles de distância) para **24.0px** (1.5 tiles).
+    - O herói agora só recebe o aviso `[F] INTERACT` e pode abrir diálogos quando estiver no tile imediatamente adjacente (ocupando o tile central e interagindo nos 8 tiles à sua volta).
+    - O raio de tolerância para dismiss automático do balão de fala foi reduzido proporcionalmente de 110px para **36.0px** (~2 tiles).
+  - Versão incrementada para `v0.1.049 ALPHA`.
+- [x] **[TASK-29] Calibração de Tipografia e Posição dos Nomes dos NPCs (v0.1.050 ALPHA):**
+  - **Padronização Visual das Placas de Nome de NPCs de Cidade:**
+    - A fonte dos nomes de todos os NPCs de cidade (Guardian, Shopkeeper, Blacksmith, Captain) foi redimensionada de `getFont(6)` para **`getFont(4.0)`**, alinhando-se com a escala do Target Dummie e mantendo a leitura harmônica e nítida em CozetteVector.
+    - O posicionamento vertical (`nameY`) foi corrigido de `npc.y - 48` para **`npc.y - 28.0`** (em sprites de 32px como Guardian e Shopkeeper) e **`npc.y - 38.0`** (em sprites de 100px), repousando o título diretamente sobre a cabeça do personagem.
+- [x] **[TASK-30] Calibração de Altura da Barra de Vida e Nome do Dummie (v0.1.051 ALPHA):**
+  - **Padronização Visual da Entidade de Treino (Target Dummie):**
+    - A elevação vertical da barra de vida (`barY`) e da insígnia `[TARGET DUMMIE]` foi rebaixada de `m.y - halfH - 9` (~m.y - 51px) para **`m.y - 20.0px`**.
+    - O conjunto de placa e barra de vida agora repousa rente e proporcional sobre a cabeça do Dummie, eliminando a folga excessiva e ficando em perfeita harmonia com a altura dos outros NPCs urbanos.
+  - Versão incrementada para `v0.1.051 ALPHA`.
+- [x] **[TASK-31] Efeitos Visuais de Impacto no Dummie (v0.1.052 ALPHA):**
+  - **Pulos Leves de Impacto:**
+    - Ao receber dano de ataques básicos ou magias, o Dummie agora executa um pulinho elástico sutil para cima (`dummyHopY = -sin((hitFlash / 0.18) * PI) * 4.0px`), gerando excelente resposta física retro.
+    - Zero alocações de memória com precisão trigonométrica float no ciclo de renderização.
+  - Versão incrementada para `v0.1.052 ALPHA`.
+- [x] **[TASK-32] Utilitário de Tinting de Silhueta de Sprite e Flash do Dummie (v0.1.053 ALPHA):**
+  - **Filtro de Silhueta Reutilizável (`drawTintedSprite`):**
+    - Criado o utilitário modular `drawTintedSprite()` no `GameEngine.ts` utilizando um canvas offscreen estático e máscara composta `source-in` com zero alocações dinâmicas de memória.
+    - O filtro tinge com precisão cirúrgica de pixel apenas a silhueta opaca da sprite original, preservando transparências e contornos transparentes de qualquer imagem ou frame.
+    - Aplicado no Dummie durante o `hitFlash > 0` com vermelho suave (`#ef4444` e opacidade proporcional), cobrindo exatamente o corpo do boneco sem formatos geométricos artificiais.
+  - Versão incrementada para `v0.1.053 ALPHA`.
+- [x] **[TASK-33] Atualização de Nome do Dummie e Criação do Remiott (v0.1.054 ALPHA):**
+  - **Ajuste de Placa de Identificação:**
+    - O texto sobre a cabeça do Dummie foi alterado de `[TARGET DUMMIE]` para exibir diretamente o nome da entidade (`m.name.toUpperCase()`, ficando `DUMMIE`), alinhando-se com a identidade dos demais NPCs de cidade.
+  - **Spawn da Segunda Entidade de Treino (Remiott):**
+    - Adicionado o segundo NPC de treino, **Remiott**, posicionado lado a lado com o Dummie em todas as 3 cidades (`Oakhaven Town`, `Port of Shadows` e `Iron Bastion`).
+    - Utiliza o mesmo comportamento autoritativo (`isDummy: true`), imortalidade, reações táteis a danos (pulos leves e flash de silhueta vermelha via `drawTintedSprite`), preparado para receber linhas de diálogo e dublagem exclusivas.
+  - Versão incrementada para `v0.1.054 ALPHA`.
+
+
+
+
+
+
+
 
 

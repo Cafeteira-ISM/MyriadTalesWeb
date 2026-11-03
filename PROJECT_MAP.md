@@ -1218,6 +1218,63 @@
       - Ao gerar qualquer zona do tipo `town` (`zone.type === 'town'`), a engine carrega o layout exato do JSON sem aplicar ruído estocástico e reconstrói a matriz de colisão espacial autoritativa.
     - Versão incrementada para `v0.1.046 ALPHA`.
 
+74. **Keystone Point Blank na Árvore de Passivas (`PassiveTree.ts` & `GameEngine.ts` - v0.1.047 ALPHA):**
+    - **Escalonamento Dinâmico de Dano Balístico:**
+      - Alocação do nó 405 na constelação *The Phantom Archer*.
+      - Cálculo de modificador dinâmico em `applyMonsterDamage` baseado em `p.distanceTraveled`:
+        - Projéteis a menos de 120px do ponto de disparo causam **+30% More Damage**.
+        - Entre 120px e 280px, o bônus decresce suavemente de +30% até +0%.
+        - Além de 280px até a distância máxima de alcance, o projétil sofre redução progressiva de até -30% Less Damage.
+      - Compatível com todas as habilidades de projétil (Quick Shot, Snipe, Split Arrow, Firebolt) e sem garbage collection allocations.
+75. **NPC de Teste Dummie nas Cidades (`GameEngine.ts` - v0.1.048 ALPHA):**
+    - **Validação de Dano e Habilidades em Ambientes Seguros:**
+      - Spawna 1 entidade de treino **Dummie** em cada uma das 3 cidades principais (Atos 1, 2 e 3).
+      - Integrado à simulação autoritativa e ao sistema de detecção de acertos do `monsterPool` em modo passivo (`isDummy: true`).
+      - Renderizado com o spritesheet `public/textures/npcs/dummie_Idle.png` (6 frames de 100x100px).
+      - Permite atacar livremente usando o ataque básico ou qualquer habilidade ativa de projétil/área para inspecionar popups numéricos de dano e validar o efeito das passivas (incluindo o multiplicador de distância do *Point Blank*).
+      - Totalmente pacífico, estacionário e imortal (`hp = maxHp = 9999999`), sem acionamento de drops ou limpezas de zona.
+    - Versão incrementada para `v0.1.048 ALPHA`.
+
+76. **DevTools: Alternador de Coordenadas de Tile no HUD (Planejado):**
+    - Adição de botão de alternância na aba `DEVTOOLS` para exibir sobreposição in-game com as coordenadas de grid (`tileX`, `tileY`) do ladrilho que o jogador está pisando.
+    - Ferramenta destinada a fornecer leitura precisa para o posicionamento de cada NPC nas cidades dos Atos 1, 2 e 3.
+
+77. **Calibração de Raio de Proximidade para NPCs (`GameEngine.ts` - v0.1.049 ALPHA):**
+    - Redução do raio de detecção de proximidade de 80px para 24.0px (1.5 tiles), garantindo que o aviso `[F] INTERACT` e as conversas com NPCs só ocorram quando o herói estiver em um dos 8 tiles ao redor (adjacência imediata).
+    - Redução da distância de fechamento automático do balão de fala para 36.0px.
+    - Versão incrementada para `v0.1.049 ALPHA`.
+
+78. **Calibração de Tipografia e Posição dos Nomes dos NPCs (`GameEngine.ts` - v0.1.050 ALPHA):**
+    - Uniformização da tipografia dos nomes dos NPCs urbanos para `getFont(4.0)`, correspondendo com a escala do Target Dummie.
+    - Ajuste de elevação vertical para repousar o texto diretamente sobre a cabeça dos personagens (`npc.y - 28.0` para sprites de 32px e `npc.y - 38.0` para sprites de 100px).
+    - Versão incrementada para `v0.1.050 ALPHA`.
+
+79. **Calibração de Altura da Barra e Nome do Dummie (`GameEngine.ts` - v0.1.051 ALPHA):**
+    - Rebaixamento vertical da barra de vida e insígnia `[TARGET DUMMIE]` para `m.y - 20.0px`.
+    - Harmonização visual com os demais NPCs urbanos, posicionando a identificação exatamente sobre a cabeça da entidade de treino.
+    - Versão incrementada para `v0.1.051 ALPHA`.
+
+80. **Efeitos Visuais de Impacto no Dummie (`GameEngine.ts` - v0.1.052 ALPHA):**
+    - Deslocamento elástico vertical sutil ao sofrer dano (`dummyHopY` via função seno com base em `hitFlash / 0.18`).
+    - Versão incrementada para `v0.1.052 ALPHA`.
+
+81. **Utilitário de Tinting de Silhueta de Sprite (`GameEngine.ts` - v0.1.053 ALPHA):**
+    - Implementação de `drawTintedSprite()` para coloração de silhueta por `source-in` sem alocações dinâmicas de memória.
+    - Aplicado no Dummie com flash avermelhado (`#ef4444`) estritamente sobre a forma e transparências da sprite original.
+    - Versão incrementada para `v0.1.053 ALPHA`.
+
+82. **Atualização de Nome do Dummie e Adição do Remiott (`GameEngine.ts` - v0.1.054 ALPHA):**
+    - Simplificação do nome do Dummie para exibir diretamente seu identificador sem colchetes (`DUMMIE`).
+    - Spawn da segunda entidade de treino, **Remiott**, posicionado nas cidades dos 3 Atos, com reações físicas e pronto para dublagem/falas futuras.
+    - Versão incrementada para `v0.1.054 ALPHA`.
+
+
+
+
+
+
+
+
 
 
 
