@@ -671,7 +671,8 @@ export class ProceduralMapEngine {
         const floorKey = this.tiles[gy][gx];
         const tex = this.floorTextures.get(floorKey);
         if (tex) {
-          ctx.drawImage(tex, gx * TILE_SIZE, gy * TILE_SIZE);
+          // Render with 1px overlap to prevent subpixel seams / tile bleeding gaps under camera zoom
+          ctx.drawImage(tex, gx * TILE_SIZE, gy * TILE_SIZE, TILE_SIZE + 1, TILE_SIZE + 1);
         }
       }
     }

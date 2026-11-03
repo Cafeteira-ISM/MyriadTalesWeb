@@ -22,15 +22,29 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
 
 ---
 
-### [TASK-27] DevTools: Exibição de Coordenadas de Tile do Jogador no HUD (Planejado)
-- [ ] **Botão de Alternância no Menu DevTools (`Settings > DEVTOOLS`):**
-  - Adicionar um switch/toggle na aba `DEVTOOLS` (acessível nas Configurações por administradores) para ativar/desativar a sobreposição visual `Show Player Tile Coordinates`.
-- [ ] **Overlay HUD com Coordenadas de Grid (Tile X, Tile Y):**
-  - Quando habilitado, renderizar no canto superior da tela in-game as coordenadas exatas do tile onde o jogador está pisando (`tileX = Math.floor(player.x / TILE_SIZE)`, `tileY = Math.floor(player.y / TILE_SIZE)`), além das coordenadas de mundo em pixels.
-  - Exibir também a indicação se o tile atual é caminhável (`isWalkable`) segundo a matriz de colisão do `ProceduralMapEngine`.
-- [ ] **Objetivo e Utilidade de Design:**
-  - Permitir mapear e posicionar com precisão cirúrgica cada NPC nas cidades dos Atos (Ato 1: Oakhaven Town, Ato 2: Port of Shadows, Ato 3: Iron Bastion), incluindo Guardian, Shopkeeper, Blacksmith, Captain e o Dummie de treino.
+### [TASK-27] DevTools: Exibição de Coordenadas de Tile do Jogador no HUD (v0.1.056 ALPHA)
+- [x] **Botão de Alternância no Menu DevTools (`Settings > DEVTOOLS`):**
+  - Adicionado botão interativo `TILE COORDS: [ON / OFF]` na Coluna 3 da aba `DEVTOOLS`, com indicador ciano ativo e preservação de estado visual.
+- [x] **Overlay HUD com Coordenadas de Grid (Tile X, Tile Y):**
+  - Renderizado no canto superior direito in-game com moldura 9-slice escura `mainPanel9-Slice` exibindo:
+    - Coordenadas de Tile atuais: `TILE: [ X: tileX, Y: tileY ]` computadas via `Math.floor(player / TILE_SIZE)`.
+    - Indicação de colisão: `WALKABLE: YES / NO` com detecção de raio 8px via `ProceduralMapEngine.getInstance().isWalkable()`.
+    - Coordenadas precisas de mundo em pixels: `PIXELS: (x, y)`.
+- [x] **Objetivo e Utilidade de Design:**
+  - Permite mapear e posicionar com precisão cirúrgica cada NPC nas cidades dos Atos (Ato 1: Oakhaven Town, Ato 2: Port of Shadows, Ato 3: Iron Bastion).
 
+---
+
+### [TASK-35] DevTools: Botão de Reset de Nível do Personagem para o Level 1 (v0.1.056 ALPHA)
+- [x] **Botão de Ação no Painel DevTools (`Settings > DEVTOOLS`):**
+  - Adicionado botão de depuração `RESET TO LEVEL 1` em vermelho suave na Coluna 3 do painel `DEVTOOLS`.
+- [x] **Comportamento e Reset de Atributos:**
+  - Redefine o nível do jogador para 1 (`level = 1`), zera a experiência atual (`currentXp = 0`) e restaura a meta do próximo nível (`nextLevelXp = 100`).
+  - Limpa todas as passivas alocadas (`passiveTree.allocatedNodes.clear()`) e zera os pontos disponíveis (`passiveTree.availablePoints = 0`).
+  - Aciona `recalculateStats()` restaurando os vitais, dano base e mitigações correspondentes ao nível 1 da classe ativa, enchendo vida, mana e escudo de energia.
+  - Persiste a redefinição no save ativo via `saveActiveCharacterData()` e emite áudio confirmatório.
+- [x] **Objetivo e Utilidade de Design:**
+  - Permite testes rápidos de progressão, curvas de XP e balanceamento de habilidades/monstros sem necessidade de recriar heróis.
 
 ---
 
@@ -968,6 +982,33 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
     - Adicionado o segundo NPC de treino, **Remiott**, posicionado lado a lado com o Dummie em todas as 3 cidades (`Oakhaven Town`, `Port of Shadows` e `Iron Bastion`).
     - Utiliza o mesmo comportamento autoritativo (`isDummy: true`), imortalidade, reações táteis a danos (pulos leves e flash de silhueta vermelha via `drawTintedSprite`), preparado para receber linhas de diálogo e dublagem exclusivas.
   - Versão incrementada para `v0.1.054 ALPHA`.
+- [x] **[TASK-34] Redesenho e Implementacao da Keystone Acrobatics (v0.1.055 ALPHA):**
+  - **Redesenho da Mecanica de Evasao:**
+    - Como Spell Suppression nao existe no jogo, a Keystone **Acrobatics** (Node `id: 406` na constelacao *The Phantom Archer*) foi reformulada para conceder **+15% de Chance de Evasao (Dodge Chance)** contra todos os acertos diretos recebidos.
+    - Penalidades severas de mitigacao passiva balanceadas: **-40% Menos Armadura (Less Armor)** e **-30% Menos Escudo de Energia (Less Energy Shield)**.
+  - **Pipeline de Combate e Calculo Float:**
+    - Em `recalculateStats()`, a propriedade `this.player.dodgeChance` e computada com limites de seguranca (`Math.min(75, Math.round(dodgeChance))`), aplicando os multiplicadores negativos em `totalArmor` e `flatEnergyShield`.
+    - No tick de dano de monstros contra o jogador, a checagem de esquiva e avaliada prioritariamente antes do bloqueio e da mitigacao de armadura/escudo.
+    - Se a esquiva ocorrer com sucesso: reproduz som de deslocamento rapido (`arrow_shot`), cria callout flutuante ciano `DODGE` sobre a cabeca do heroi via `DamageNumberPool` e anula completamente o dano e efeitos do golpe.
+  - **Interface e HUD de Estatisticas:**
+    - Atualizada a `DamageNumber` com a propriedade `text: string` para renderizacao de textos dedicados (`DODGE`, `BLOCK`, `LEVEL UP!`).
+    - Adicionada a linha `DODGE CHANCE` na secao de Defesa da Ficha de Personagem (`CharacterSheet`).
+- [x] **[TASK-36] Redução de Escala dos Textos e Números Flutuantes (v0.1.057 ALPHA):**
+  - **Calibração de Tipografia (75% menores / 1/4 do tamanho):**
+    - A fonte padrão de números de dano (`dn.amount`) foi reduzida de `getFont(10)` para **`getFont(2.5)`**.
+    - A fonte dos callouts de texto (`DODGE`, `BLOCK`) foi reduzida de `getFont(11)` para **`getFont(2.8)`**.
+    - A fonte de avisos visuais (`LEVEL UP!`) foi ajustada de `getFont(12)` para **`getFont(3.2)`**.
+  - **Melhorias de Renderização e Contraste:**
+    - Alinhamento horizontal centralizado (`textAlign = 'center'`) em vez do deslocamento fixo `-12px`, centralizando perfeitamente números de 1 a 6 dígitos sobre a entidade.
+    - Adicionado drop shadow escuro sutil (+0.6px) para legibilidade nítida sobre qualquer terreno ou efeito gráfico.
+    - Reduzida a velocidade vertical de subida de 45px/s para 25px/s e eliminada iteração duplicada desnecessária no tick loop.
+- [x] **[TASK-37] Correção de Frestas e Linhas Entre Tiles - Bleeding Seam Overlap (v0.1.058 ALPHA):**
+  - **Eliminação de Vãos Subpixel em Pisos (`ProceduralMapEngine.ts`):**
+    - Em `renderFloors()`, adicionada sobreposição de 1 pixel (`TILE_SIZE + 1`, resultando em 17x17px para cada tile de 16x16px).
+    - Evita que arredondamentos de ponto flutuante durante transformações de câmera e zoom (ex: 3.9x) exponham o fundo escuro da tela entre as bordas de tiles adjacentes.
+  - **Eliminação de Frestas entre Paredes e Props (`GameEngine.ts`):**
+    - No desenho da fila de Y-Sort para itens do tipo `prop`, as texturas de paredes contíguas e estruturas agora usam sobreposição horizontal e vertical (`propTex.width + 1`, `propTex.height + 1`), garantindo emendas sólidas e perfeitas.
+  - Versão incrementada para `v0.1.058 ALPHA`.
 
 
 

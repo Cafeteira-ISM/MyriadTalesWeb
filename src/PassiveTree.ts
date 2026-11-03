@@ -981,8 +981,8 @@ export class PassiveTree {
         x: 480,
         y: -80,
         connections: [404, 405],
-        description: 'Spell Suppression is converted to Spell Dodge. 30% Less Armor.',
-        stats: { spellDodge: 0.3 }
+        description: 'Grants +15% Chance to Dodge all hits. 40% Less Armor and 30% Less Energy Shield.',
+        stats: { acrobatics: 1, dodgeChance: 15, lessArmor: 0.40, lessES: 0.30 }
       },
 
       // =========================================================================

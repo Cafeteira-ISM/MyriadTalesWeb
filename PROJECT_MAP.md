@@ -1268,6 +1268,33 @@
     - Spawn da segunda entidade de treino, **Remiott**, posicionado nas cidades dos 3 Atos, com reações físicas e pronto para dublagem/falas futuras.
     - Versão incrementada para `v0.1.054 ALPHA`.
 
+83. **Redesenho e Implementação da Keystone Acrobatics (`PassiveTree.ts`, `GameEngine.ts` - v0.1.055 ALPHA):**
+    - Atualização do Node `id: 406` (The Phantom Archer) para conceder +15% de Chance de Esquiva de Golpes (`dodgeChance: 15`), com penalidades de 40% Menos Armadura (`lessArmor: 0.40`) e 30% Menos Escudo de Energia (`lessES: 0.30`).
+    - Integração de `dodgeChance` no cálculo de atributos float de `recalculateStats()`.
+    - Checagem prioritária de esquiva no ciclo de dano de monstros: som de evasão rápida (`arrow_shot`), emissão de callout visual ciano `DODGE` e anulação de dano.
+    - Exibição de `DODGE CHANCE` no painel de defesa da Ficha de Personagem.
+    - Versão incrementada para `v0.1.055 ALPHA`.
+
+84. **DevTools: Botão de Reset de Nível do Personagem para o Level 1 (`GameEngine.ts` - v0.1.056 ALPHA):**
+    - Adição de botão de utilitário na Coluna 3 da aba `DEVTOOLS` para redefinir o nível do herói para 1 (`level = 1`), zerar a experiência acumulada (`currentXp = 0`), redefinir a meta de XP (`nextLevelXp = 100`), limpar passivas da árvore e restaurar os atributos iniciais da classe ativa via `recalculateStats()`.
+    - Persistência imediata via `saveActiveCharacterData()`.
+    - Versão incrementada para `v0.1.056 ALPHA`.
+
+85. **DevTools: Overlay de Coordenadas de Tile do Jogador no HUD (`GameEngine.ts` - v0.1.056 ALPHA):**
+    - Adição de switch `TILE COORDS: [ON / OFF]` na aba `DEVTOOLS` e renderização de painel HUD no canto superior direito do jogo.
+    - Exibe `TILE: [ X, Y ]`, verificação de caminhabilidade `WALKABLE: YES / NO` e coordenadas de mundo em pixels.
+    - Versão incrementada para `v0.1.056 ALPHA`.
+
+86. **Calibração de Escala dos Textos e Números Flutuantes (`GameEngine.ts` - v0.1.057 ALPHA):**
+    - Redução de escala em 75% (1/4 do tamanho original): números de dano ajustados para `getFont(2.5)`, callouts (`DODGE`, `BLOCK`) para `getFont(2.8)` e `LEVEL UP!` para `getFont(3.2)`.
+    - Alinhamento centralizado com sombra sutil escura e desaceleração da subida vertical para legibilidade e visual retro refinado.
+    - Versão incrementada para `v0.1.057 ALPHA`.
+
+87. **Correção de Frestas e Linhas Entre Tiles - Bleeding Seam Overlap (`ProceduralMapEngine.ts`, `GameEngine.ts` - v0.1.058 ALPHA):**
+    - Aplicação de sobreposição de 1 pixel (`TILE_SIZE + 1`, 17x17px) na renderização de tiles de chão (`renderFloors`), eliminando frestas subpixel causadas por transformações contínuas de câmera e zoom.
+    - Aplicação de 1px de sobreposição em paredes e props 2.5D na ordenação de profundidade Y-Sort (`propTex.width + 1`, `propTex.height + 1`).
+    - Versão incrementada para `v0.1.058 ALPHA`.
+
 
 
 

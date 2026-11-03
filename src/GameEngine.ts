@@ -101,6 +101,7 @@ export class DamageNumber {
   public x: number = 0;
   public y: number = 0;
   public amount: number = 0;
+  public text: string = '';
   public lifeTime: number = 0;
   public color: string = '#ffffff';
 }
@@ -239,6 +240,7 @@ export class GameEngine {
   public satchelTab: 'bag' | 'materials' = 'bag';
   public spellbookTab: 'warrior' | 'mage' | 'hunter' | 'rogue' | null = null;
   public isGodMode: boolean = false;
+  public showTileCoords: boolean = false;
 
   // Title & Authentication Screen State
   public authMode: 'signin' | 'signup' = 'signin';
@@ -688,6 +690,7 @@ export class GameEngine {
     totalArmor: 40,
     physMitigation: 15.0,
     blockChance: 0,
+    dodgeChance: 0,
     lifeRegen: 2.0,
     manaRegen: 4.0,
     resists: {
@@ -811,7 +814,7 @@ export class GameEngine {
     this.tintCtx = this.tintCanvas.getContext('2d', { willReadFrequently: false })!;
     this.tintCtx.imageSmoothingEnabled = false;
 
-    this.damageNumberPool = new ObjectPool<DamageNumber>(128, () => new DamageNumber(), (d) => { d.active = true; d.lifeTime = 0; });
+    this.damageNumberPool = new ObjectPool<DamageNumber>(128, () => new DamageNumber(), (d) => { d.active = true; d.lifeTime = 0; d.text = ''; });
     this.monsterPool = new ObjectPool<Monster>(48, () => new Monster(), (m) => {
       m.active = true;
       m.hitFlash = 0;
@@ -1426,6 +1429,7 @@ export class GameEngine {
     let critMulti = 150.0;
     let totalArmor = currentClass.baseArmor || 40.0;
     let blockChance = 0.0;
+    let dodgeChance = 0.0;
     let lifeRegen = currentClass.lifeRegen || 2.0;
     let manaRegen = currentClass.manaRegen || 4.0;
     let resistFire = 0.0;
@@ -1605,6 +1609,18 @@ export class GameEngine {
     if (passiveTotals['chaosResist']) resistChaos += passiveTotals['chaosResist'];
 
     // Keystones special modifiers
+    if (passiveTotals['acrobatics']) {
+      dodgeChance += (passiveTotals['dodgeChance'] || 15.0);
+      if (passiveTotals['lessArmor']) {
+        totalArmor *= (1.0 - passiveTotals['lessArmor']);
+      }
+      if (passiveTotals['lessES']) {
+        flatEnergyShield *= (1.0 - passiveTotals['lessES']);
+      }
+    } else if (passiveTotals['dodgeChance']) {
+      dodgeChance += passiveTotals['dodgeChance'];
+    }
+
     if (passiveTotals['avatarOfFlame']) {
       // 50% of Physical and Cold converted to Fire:
       // Half of physical damage bonuses convert to Fire
@@ -1661,6 +1677,7 @@ export class GameEngine {
     this.player.totalArmor = Math.round(totalArmor);
     this.player.physMitigation = parseFloat(Math.min(75, totalArmor / (totalArmor + 200) * 100).toFixed(1));
     this.player.blockChance = Math.min(75, Math.round(blockChance));
+    this.player.dodgeChance = Math.min(75, Math.round(dodgeChance));
     this.player.lifeRegen = parseFloat(lifeRegen.toFixed(1));
     this.player.manaRegen = parseFloat(manaRegen.toFixed(1));
     this.player.resists = {
@@ -4790,14 +4807,24 @@ export class GameEngine {
 
           const rawDmg = m.damage * (0.85 + Math.random() * 0.30);
           
-          // Check player block chance
-          if (Math.random() * 100.0 < (this.player.blockChance || 0)) {
+          // Check player dodge chance (Acrobatics Keystone & passive dodge)
+          if (Math.random() * 100.0 < (this.player.dodgeChance || 0)) {
+            audio.play('arrow_shot', 0.6, 0.15); // Agile whoosh evasion sound
+            const dnDodge = this.damageNumberPool.get();
+            dnDodge.x = this.player.x;
+            dnDodge.y = this.player.y - 30;
+            dnDodge.amount = 0;
+            dnDodge.text = 'DODGE';
+            dnDodge.color = '#38bdf8'; // Cyan "DODGE"
+          } else if (Math.random() * 100.0 < (this.player.blockChance || 0)) {
+            // Check player block chance
             audio.play('blunt_hit', 0.8, 0.1);
             const dnBlock = this.damageNumberPool.get();
             dnBlock.x = this.player.x;
             dnBlock.y = this.player.y - 30;
             dnBlock.amount = 0;
-            dnBlock.color = '#38bdf8'; // Blue "BLOCK"
+            dnBlock.text = 'BLOCK';
+            dnBlock.color = '#60a5fa'; // Blue "BLOCK"
           } else {
             const pMit = (this.player.physMitigation || 0) / 100.0;
             const finalDmg = this.isGodMode ? 0 : Math.max(1, Math.round(rawDmg * (1.0 - pMit)));
@@ -4875,13 +4902,7 @@ export class GameEngine {
     for (let i = this.damageNumberPool.count - 1; i >= 0; i--) {
       const dn = this.damageNumberPool.getActive(i);
       dn.lifeTime += dt;
-      dn.y -= dt * 45;
-    }
-
-    for (let i = this.damageNumberPool.count - 1; i >= 0; i--) {
-      const dn = this.damageNumberPool.getActive(i);
-      dn.lifeTime += dt;
-      dn.y -= dt * 45;
+      dn.y -= dt * 25;
       if (dn.lifeTime >= 0.8) this.damageNumberPool.release(i);
     }
 
@@ -5510,11 +5531,11 @@ export class GameEngine {
           }
         }
       } else if (item.type === 'prop') {
-        // Draw Procedural Prop or 2.5D Wall
+        // Draw Procedural Prop or 2.5D Wall with 1px overlap to prevent seams between wall segments
         if (item.propTex && typeof item.gx === 'number' && typeof item.gy === 'number') {
           const worldX = item.gx * TILE_SIZE;
           const worldY = (item.gy + 1) * TILE_SIZE - item.propTex.height;
-          this.ctx.drawImage(item.propTex, worldX, worldY);
+          this.ctx.drawImage(item.propTex, worldX, worldY, item.propTex.width + 1, item.propTex.height + 1);
         }
       } else {
         // Draw Monster
@@ -5823,20 +5844,32 @@ export class GameEngine {
       }
     }
 
-    // 5. Damage Numbers & Visual Callouts
+    // 5. Damage Numbers & Visual Callouts (Scaled down to 1/4 size)
     for (let i = 0; i < this.damageNumberPool.count; i++) {
       const dn = this.damageNumberPool.getActive(i);
-      this.ctx.fillStyle = dn.color;
-      if (dn.amount === 0) {
-        // Special Level Up Text Banner
-        this.ctx.font = this.getFont(12);
-        this.ctx.textAlign = 'center';
+      this.ctx.save();
+      this.ctx.textAlign = 'center';
+      if (dn.text) {
+        this.ctx.font = this.getFont(2.8);
+        this.ctx.fillStyle = '#000000';
+        this.ctx.fillText(dn.text, dn.x + 0.6, dn.y + 0.6);
+        this.ctx.fillStyle = dn.color;
+        this.ctx.fillText(dn.text, dn.x, dn.y);
+      } else if (dn.amount === 0) {
+        // Special Visual Callouts (e.g. LEVEL UP!)
+        this.ctx.font = this.getFont(3.2);
+        this.ctx.fillStyle = '#000000';
+        this.ctx.fillText('LEVEL UP!', dn.x + 0.6, dn.y + 0.6);
+        this.ctx.fillStyle = dn.color;
         this.ctx.fillText('LEVEL UP!', dn.x, dn.y);
-        this.ctx.textAlign = 'left';
       } else {
-        this.ctx.font = this.getFont(10);
-        this.ctx.fillText(`${dn.amount}`, dn.x - 12, dn.y);
+        this.ctx.font = this.getFont(2.5);
+        this.ctx.fillStyle = '#000000';
+        this.ctx.fillText(`${dn.amount}`, dn.x + 0.6, dn.y + 0.6);
+        this.ctx.fillStyle = dn.color;
+        this.ctx.fillText(`${dn.amount}`, dn.x, dn.y);
       }
+      this.ctx.restore();
     }
 
     // Restore context so UI, HUD, and Modals are rendered 1:1 on screen without any distortion
@@ -6258,6 +6291,28 @@ export class GameEngine {
         this.ctx.fillStyle = '#cbd5e1';
         this.ctx.fillText('NEXT WAYPOINT UNLOCKED ON WORLD MAP', this.canvas.width / 2, by + 42);
         this.ctx.restore();
+      }
+
+      // 7. DevTools: Player Tile Coordinates Overlay
+      if (this.showTileCoords) {
+        const tX = Math.floor(this.player.x / TILE_SIZE);
+        const tY = Math.floor(this.player.y / TILE_SIZE);
+        const walkable = ProceduralMapEngine.getInstance().isWalkable(this.player.x, this.player.y, 8);
+        
+        const boxW = 270;
+        const boxH = 46;
+        const boxX = this.canvas.width - boxW - 20;
+        const boxY = 68;
+
+        this.draw9Slice('mainPanel9-Slice', boxX, boxY, boxW, boxH);
+        
+        this.ctx.font = this.getFont(8);
+        this.ctx.fillStyle = '#38bdf8';
+        this.ctx.fillText(`TILE: [ X: ${tX}, Y: ${tY} ]`, boxX + 16, boxY + 20);
+
+        this.ctx.fillStyle = walkable ? '#4ade80' : '#f87171';
+        this.ctx.font = this.getFont(7.5);
+        this.ctx.fillText(`WALKABLE: ${walkable ? 'YES' : 'NO'} • PIXELS: (${Math.round(this.player.x)}, ${Math.round(this.player.y)})`, boxX + 16, boxY + 36);
       }
     }
   }
@@ -6726,6 +6781,7 @@ export class GameEngine {
           { label: 'ENERGY SHIELD', val: `${Math.round(this.player.energyShield)} / ${Math.round(this.player.maxEnergyShield)}`, color: '#38bdf8' },
           { label: 'PHY MITIG', val: `${this.player.physMitigation.toFixed(1)}%` },
           { label: 'BLOCK CHANCE', val: `${this.player.blockChance}%` },
+          { label: 'DODGE CHANCE', val: `${this.player.dodgeChance || 0}%`, color: '#38bdf8' },
           { label: 'FIRE RESIST', val: `${this.player.resists.fire}%`, color: '#f87171' },
           { label: 'COLD RESIST', val: `${this.player.resists.cold}%`, color: '#38bdf8' },
           { label: 'LIGHT RESIST', val: `${this.player.resists.lightning}%`, color: '#facc15' },
@@ -9058,7 +9114,7 @@ export class GameEngine {
         }
       }
 
-      // 3. Column 3 Clicks: Switch Hero Class
+      // 3. Column 3 Clicks: Switch Hero Class & Debug Tools
       for (let c = 0; c < this.characterClasses.length; c++) {
         const by = topY + 22 + c * (btnH + btnGap);
         if (x >= col3X && x <= col3X + colW && y >= by && y <= by + btnH) {
@@ -9070,6 +9126,33 @@ export class GameEngine {
           this.recalculateStats();
           return true;
         }
+      }
+
+      // Column 3 Tool 1: Reset to Level 1
+      const resetLvlY = topY + 22 + 4 * (btnH + btnGap);
+      if (x >= col3X && x <= col3X + colW && y >= resetLvlY && y <= resetLvlY + btnH) {
+        audio.play('ui_click', 0.6);
+        this.player.level = 1;
+        this.player.currentXp = 0;
+        this.player.nextLevelXp = 100;
+        // Reset allocated passives and available points to fresh level 1 baseline
+        this.passiveTree.allocatedNodes.clear();
+        this.passiveTree.availablePoints = 0;
+        this.recalculateStats();
+        this.player.hp = this.player.maxHp;
+        this.player.mana = this.player.maxMana;
+        this.player.energyShield = this.player.maxEnergyShield;
+        this.saveActiveCharacterData();
+        audio.play('potion_drink', 0.9);
+        return true;
+      }
+
+      // Column 3 Tool 2: Toggle Tile Coordinates Overlay
+      const coordsY = topY + 22 + 5 * (btnH + btnGap);
+      if (x >= col3X && x <= col3X + colW && y >= coordsY && y <= coordsY + btnH) {
+        audio.play('ui_click', 0.6);
+        this.showTileCoords = !this.showTileCoords;
+        return true;
       }
     }
 
@@ -9430,6 +9513,25 @@ export class GameEngine {
           this.ctx.fillText('ACTIVE', col3X + colW - 14, by + 24);
         }
       }
+
+      // Tool 1: Reset to Level 1 Button
+      const resetLvlY = topY + 22 + 4 * (btnH + btnGap);
+      const isResetLvlHover = this.mouseX >= col3X && this.mouseX <= col3X + colW && this.mouseY >= resetLvlY && this.mouseY <= resetLvlY + btnH;
+      this.draw9Slice(isResetLvlHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', col3X, resetLvlY, colW, btnH);
+      this.ctx.textAlign = 'center';
+      this.ctx.fillStyle = isResetLvlHover ? '#ffffff' : '#f87171';
+      this.ctx.font = this.getFont(8);
+      this.ctx.fillText('RESET TO LEVEL 1', col3X + colW / 2, resetLvlY + 23);
+
+      // Tool 2: Toggle Tile Coordinates Overlay Button
+      const coordsY = topY + 22 + 5 * (btnH + btnGap);
+      const isCoordsHover = this.mouseX >= col3X && this.mouseX <= col3X + colW && this.mouseY >= coordsY && this.mouseY <= coordsY + btnH;
+      const coordsSlice = this.showTileCoords ? 'buttonPressed9-Slice' : (isCoordsHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice');
+      this.draw9Slice(coordsSlice, col3X, coordsY, colW, btnH);
+      this.ctx.textAlign = 'center';
+      this.ctx.fillStyle = this.showTileCoords ? '#38bdf8' : (isCoordsHover ? '#ffffff' : '#94a3b8');
+      this.ctx.font = this.getFont(8);
+      this.ctx.fillText(`TILE COORDS: ${this.showTileCoords ? 'ON' : 'OFF'}`, col3X + colW / 2, coordsY + 23);
     }
 
     // ==========================================
