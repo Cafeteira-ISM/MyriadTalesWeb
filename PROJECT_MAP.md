@@ -1402,6 +1402,27 @@
     - **Chroma Key e Transparência Nativa:** As 6 imagens salvas na pasta `constellations/` tiveram o fundo rosa magenta (`#FF00FF`) convertido com precisão para transparência total em canal alfa PNG 512x512.
     - **Renderização Astral Sutil:** Implementado `drawConstellationSilhouettes()` em `PassiveTree.ts`. Cada constelação (Colossus, Phoenix, Storm, Windrunner, Serpent, Reaper) é renderizada em 230x230px com opacidade etérea de 50% por trás das linhas e nós da árvore, ancorada no centro de cada constelação e acompanhando dinamicamente o pan e zoom com foco no cursor.
     - Versão incrementada para `v0.1.076 ALPHA`.
+104. **Ajuste de Nós Menores & Sangramento Físico em Monstros (`GameEngine.ts`, `PassiveTree.ts` - v0.1.077 ALPHA):**
+    - **Nós Menores Atualizados:**
+      - **104 Titan Stride:** `+25 Armor, -4% Movement Speed` (substitui o antigo *Iron Bastion*).
+      - **202 Warmth Surge:** `+20 Maximum Mana, +1.5 Mana Regeneration per second` (substitui o antigo *Phoenix Tail Glow*).
+      - **402 Windrunner Flow:** `+10% Increased Attack Damage` (substitui bônus antigo de evasão/crítico).
+      - **601 Sanguine Rite:** `+25 Maximum Life, +10% Bleed Chance on Hit (Physical skills only)`.
+    - **Efeito Negativo de Sangramento (Bleed Status):**
+      - O sangramento foi implementado de forma autoritativa no motor de combate para monstros e boneco de treino (*Target Dummie*).
+      - Aplicação restrita: somente acerta e causa sangramento se o ataque/habilidade for da tag `PHYSICAL` (`damageType === 'PHYSICAL'` ou golpe melee padrão sem habilidade).
+      - Causa ticks de dano DoT carmesim (`#ef4444`) a cada 0.5s durante 4 segundos e projeta o ícone oficial `tex_debuff_bleed` na barra de vida do inimigo.
+    - Versão incrementada para `v0.1.077 ALPHA`.
+105. **Colossus Stride (-5% Move Speed) & Auditoria das Notables (`GameEngine.ts`, `PassiveTree.ts` - v0.1.078 ALPHA):**
+    - **Ajuste de Penalidade de Movimento:** Nó 103 `Colossus Stride` atualizado de `+5%` para `-5% Movement Speed` (`moveSpeed: -5`).
+    - **Auditoria e Conexão de Mecânicas das 6 Notables:**
+      - `Colossus Stride (103)`: Aplica +15% dano físico, +60 vida e desconta 5% da velocidade.
+      - `Phoenix Wing Flame (203)`: Aplica +25% dano de fogo e +15% chance de incendiar inimigos.
+      - `Thunder Crest (303)`: Aplica +20% multiplicador de crítico para magias e +20% dano de feitiços (integrado para escalar dano mágico de Fogo, Frio, Raio e Cósmico).
+      - `Deadeye Precision (403)`: Aplica +15% de dano em projéteis balísticos e +1 perfuração adicional (`pierceRemaining`) em todas as habilidades de projétil linear.
+      - `Acidic Secretion (503)`: Aplica +15% resistência cósmica e -10% de resistência cósmica em inimigos envenenados/decaídos (`enemyChaosPen: 0.10`).
+      - `Hemorrhage Surge (603)`: Aplica +35 de vida máxima e +18% de dano de sangramento (`incBleed: 0.18`) escalando diretamente o DPS de sangramento em alvos atingidos por dano físico.
+    - Versão incrementada para `v0.1.078 ALPHA`.
 
 
 

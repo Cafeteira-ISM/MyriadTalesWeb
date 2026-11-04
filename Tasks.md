@@ -1173,8 +1173,28 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
   - **Renderização Integrada ao Espaço de Mundo da Árvore:**
     - Método `drawConstellationSilhouettes` implementado em `PassiveTree.ts`.
     - Cada constelação é centralizada perfeitamente em torno de seu cluster de nós com escala 230x230px e opacidade suave de 50% (`globalAlpha = 0.50`), desenhada em camada de fundo imediatamente antes das linhas de conexão estelares.
-    - As silhuetas acompanham dinamicamente todo o pan e zoom com foco no cursor do mouse.
-  - Versão incrementada para `v0.1.076 ALPHA`.
+- [x] **[TASK-54] Ajuste dos Nós Menores das Constelações & Sangramento Físico em Monstros (v0.1.077 ALPHA):**
+  - **Correção dos 4 Nós Menores Solicitados (`PassiveTree.ts`):**
+    - **Nó 104 (`Titan Stride` - *The Colossus*):** Renomeado de *Iron Bastion* para *Titan Stride*, concedendo `+25 Armor, -4% Movement Speed` (`stats: { armor: 25, moveSpeed: -4 }`).
+    - **Nó 202 (`Warmth Surge` - *The Solar Phoenix*):** Renomeado de *Phoenix Tail Glow* para *Warmth Surge*, concedendo `+20 Maximum Mana, +1.5 Mana Regeneration per second` (`stats: { maxMana: 20, manaRegen: 1.5 }`).
+    - **Nó 402 (`Windrunner Flow` - *The Phantom Archer*):** Ajustado para conceder `+10% Increased Attack Damage` (`stats: { incPhys: 0.10 }`).
+    - **Nó 601 (`Sanguine Rite` - Estrela de Entrada de *The Blood Reaper*):** Descrição atualizada para `+25 Maximum Life, +10% Bleed Chance on Hit (Physical skills only)`.
+  - **Mecânica de Sangramento (Bleed Status) em Monstros (`GameEngine.ts`):**
+    - **Aplicação Estrita a Habilidades Físicas:** A chance de sangramento (`bleedChance`) é avaliada e aplicada exclusivamente caso o golpe seja de tag física (`damageType === 'PHYSICAL'` ou ataque básico melee sem skill). Habilidades elementais ou cósmicas não ativam sangramento.
+    - **Cálculo de Dano e DoT:** Inimigos sangram por 4 segundos, recebendo 25% do dano físico causado por segundo (amplificado por passivas de aumento de dano de sangramento `incBleed`).
+    - **Ciclo de Atualização e Feedback Visual:** Ticks a cada 0.5s exibindo números de dano flutuante em vermelho carmesim (`#ef4444`) tanto em monstros normais quanto no *Target Dummie*.
+    - **Ícone de Debuff na Barra de Vida:** Quando o monstro está sangrando (`m.bleedTimer > 0`), o ícone oficial `tex_debuff_bleed` é renderizado na fileira de debuffs abaixo da barra de vida do inimigo.
+- [x] **[TASK-55] Correção de Velocidade Negativa no Colosso & Auditoria Completa das Notables (v0.1.078 ALPHA):**
+  - **Ajuste de Velocidade Negativa no Nó Notável 103 (`Colossus Stride`):**
+    - Descrição e atributos corrigidos de `+5% Movement Speed` para `-5% Movement Speed` (`stats: { incPhys: 0.15, maxLife: 60, moveSpeed: -5 }`).
+  - **Auditoria e Integração Completa das 6 Notables no Motor de Combate (`GameEngine.ts`):**
+    - **103 Colossus Stride:** `incPhys: 0.15` (+15% Dano Físico), `maxLife: 60` (+60 Vida), `moveSpeed: -5` (-5% Velocidade de Movimento) funcionando em `recalculateStats`.
+    - **203 Phoenix Wing Flame:** `incFire: 0.25` (+25% Dano de Fogo em `recalculateStats`), `igniteChance: 0.15` (+15% Chance de Queimadura avaliada em `applyMonsterDamage`).
+    - **303 Thunder Crest:** `incSpell: 0.20` (+20% Dano de Feitiços escalando elementos mágicos Fogo/Frio/Raio/Caos em `recalculateStats`), `spellCritMulti: 0.20` (+20% Multiplicador Crítico somado em `critMulti`).
+    - **403 Deadeye Precision:** `incProj: 0.15` (+15% Dano de Projéteis lineares balísticos aplicado no disparo), `pierceCount: 1` (+1 Perfuração adicional somado ao total de perfuração de projéteis em `castSkill`).
+    - **503 Acidic Secretion:** `chaosResist: 15` (+15% Resistência Cósmica/Caos), `enemyChaosPen: 0.10` (-10% Resistência Cósmica do monstro somado ao multiplicador de dano cósmico contra alvos infectados em `applyMonsterDamage`).
+    - **603 Hemorrhage Surge:** `incBleed: 0.18` (+18% Dano de Sangramento escalando o DPS contínuo de Bleed em `applyMonsterDamage`), `maxLife: 35` (+35 Vida Máxima somado na vida base).
+  - Versão incrementada para `v0.1.078 ALPHA`.
 
 
 

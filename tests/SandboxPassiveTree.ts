@@ -715,20 +715,20 @@ export class SandboxPassiveTree {
         x: -480,
         y: 20,
         connections: [102, 105],
-        description: '+15% Increased Physical Damage, +60 Maximum Life, +5% Movement Speed.',
-        stats: { incPhys: 0.15, maxLife: 60, moveSpeed: 5 }
+        description: '+15% Increased Physical Damage, +60 Maximum Life, -5% Movement Speed.',
+        stats: { incPhys: 0.15, maxLife: 60, moveSpeed: -5 }
       },
       {
         id: 104,
         constellation: 'The Colossus',
-        name: 'Iron Bastion',
+        name: 'Titan Stride',
         type: 'minor',
         archetype: 'strength',
         x: -420,
         y: -40,
         connections: [102, 106],
-        description: '+8% Chance to Block Attacks, +25 Armor.',
-        stats: { blockChance: 8, armor: 25 }
+        description: '+25 Armor, -4% Movement Speed.',
+        stats: { armor: 25, moveSpeed: -4 }
       },
       {
         id: 105,
@@ -777,14 +777,14 @@ export class SandboxPassiveTree {
       {
         id: 202,
         constellation: 'The Solar Phoenix',
-        name: 'Phoenix Tail Glow',
+        name: 'Warmth Surge',
         type: 'minor',
         archetype: 'intelligence',
         x: -240,
         y: -330,
         connections: [201, 203, 204],
-        description: '+15% Burning Damage, +2.5 Life Regeneration per second.',
-        stats: { burnDot: 0.15, lifeRegen: 2.5 }
+        description: '+20 Maximum Mana, +1.5 Mana Regeneration per second.',
+        stats: { maxMana: 20, manaRegen: 1.5 }
       },
       {
         id: 203,
@@ -943,8 +943,8 @@ export class SandboxPassiveTree {
         x: 420,
         y: 40,
         connections: [401, 403, 404],
-        description: '+15% Critical Strike Chance, +50 Evasion Rating.',
-        stats: { critChance: 15, evasion: 50 }
+        description: '+10% Increased Attack Damage.',
+        stats: { incPhys: 0.10 }
       },
       {
         id: 403,
@@ -1091,7 +1091,7 @@ export class SandboxPassiveTree {
         x: -200,
         y: 280,
         connections: [602],
-        description: '+25 Maximum Life, +10% Bleed Chance on Hit. Entry star of The Blood Reaper.',
+        description: '+25 Maximum Life, +10% Bleed Chance on Hit (Physical skills only). Entry star of The Blood Reaper.',
         stats: { maxLife: 25, bleedChance: 0.10 }
       },
       {

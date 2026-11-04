@@ -212,6 +212,11 @@ export class Monster {
   public poisonTimer: number = 0.0;
   public poisonDps: number = 0.0;
   public poisonTickTimer: number = 0.0;
+
+  // Bleed Status Effect (Physical skills only)
+  public bleedTimer: number = 0.0;
+  public bleedDps: number = 0.0;
+  public bleedTickTimer: number = 0.0;
 }
 
 // -------------------------------------------------------------
@@ -873,6 +878,9 @@ export class GameEngine {
       m.poisonTimer = 0.0;
       m.poisonDps = 0.0;
       m.poisonTickTimer = 0.0;
+      m.bleedTimer = 0.0;
+      m.bleedDps = 0.0;
+      m.bleedTickTimer = 0.0;
       m.stuckTimer = 0.0;
       m.unstuckDirX = 0.0;
       m.unstuckDirY = 0.0;
@@ -1638,6 +1646,15 @@ export class GameEngine {
       incFirePct += passiveTotals['inc_elemental_damage'];
       incColdPct += passiveTotals['inc_elemental_damage'];
       incLightningPct += passiveTotals['inc_elemental_damage'];
+    }
+
+    // Spell damage bonus applies to all magical elements
+    if (passiveTotals['incSpell']) {
+      const spellBonus = passiveTotals['incSpell'] * 100.0;
+      incFirePct += spellBonus;
+      incColdPct += spellBonus;
+      incLightningPct += spellBonus;
+      incChaosPct += spellBonus;
     }
 
     // Chaos & resistances
@@ -3947,9 +3964,10 @@ export class GameEngine {
           p.vx = Math.cos(angleToTarget) * spd;
           p.vy = Math.sin(angleToTarget) * spd;
           p.rotation = angleToTarget;
-          p.maxRange = skill.range || 420.0;
-          p.pierceRemaining = skill.pierceCount ?? (skill.id === 'snipe' ? 99 : 0);
-          p.damage = rawPlayerDmg;
+          const extraPierce = Math.round(passiveTotals['pierceCount'] || 0);
+          p.pierceRemaining = (skill.pierceCount ?? (skill.id === 'snipe' ? 99 : 0)) + extraPierce;
+          const incProj = 1.0 + (passiveTotals['incProj'] || 0.0);
+          p.damage = rawPlayerDmg * incProj;
           p.isCrit = isCrit;
         }
         break;
@@ -4307,9 +4325,11 @@ export class GameEngine {
   private applyMonsterDamage(m: Monster, rawDamage: number, isCrit: boolean, skill?: ActiveSkillDefinition, fromRemote: boolean = false) {
     // Shock Damage Amplification: Shocked monsters take +20% (up to +50% with Stormcaller Apex) increased damage
     const shockMultiplier = m.shockTimer > 0 ? (1.0 + m.shockEffect) : 1.0;
-    // Cosmic Decay Vulnerability: Targets afflicted by Cosmic Decay take +10% increased Cosmic/Total damage from resistance shred
+    // Cosmic Decay Vulnerability & Acidic Secretion Pen: Targets afflicted by Cosmic Decay take increased Cosmic/Total damage
     const isCosmicSkill = skill && (skill.damageType === 'CHAOS' || skill.id === 'poison_blade' || skill.id === 'toxic_miasma');
-    const cosmicMultiplier = (m.poisonTimer > 0 && isCosmicSkill) ? 1.10 : 1.0;
+    const passiveTotals = this.passiveTree.getTotalPassiveStats();
+    const chaosPen = passiveTotals['enemyChaosPen'] || 0.0;
+    const cosmicMultiplier = (m.poisonTimer > 0 && isCosmicSkill) ? (1.10 + chaosPen) : 1.0;
     const finalDmg = rawDamage > 0 ? Math.max(1, Math.round(rawDamage * (1.0 + (Math.random() * 0.2 - 0.1)) * shockMultiplier * cosmicMultiplier)) : 0;
     const p2p = MultiplayerP2PManager.getInstance();
 
@@ -4394,6 +4414,21 @@ export class GameEngine {
           const calculatedDecayDps = Math.max(8.0, finalDmg * 0.35);
           if (calculatedDecayDps > m.poisonDps || m.poisonTimer <= 0) {
             m.poisonDps = calculatedDecayDps;
+          }
+        }
+      }
+
+      // Bleed Application: Strictly applied only by skills/attacks with PHYSICAL damage tag
+      const isPhysicalHit = !skill || skill.damageType === 'PHYSICAL';
+      const bleedChance = passiveTotals['bleedChance'] || 0.0;
+      if (isPhysicalHit && bleedChance > 0.0) {
+        if (Math.random() < bleedChance) {
+          m.bleedTimer = 4.0;
+          // Bleed deals 25% of physical hit damage per second over 4.0s (amplified by incBleed passives)
+          const incBleed = 1.0 + (passiveTotals['incBleed'] || 0.0);
+          const calculatedBleedDps = Math.max(6.0, finalDmg * 0.25 * incBleed);
+          if (calculatedBleedDps > m.bleedDps || m.bleedTimer <= 0) {
+            m.bleedDps = calculatedBleedDps;
           }
         }
       }
@@ -4897,6 +4932,22 @@ export class GameEngine {
             }
           }
 
+          // Process Bleed DoT on Dummy
+          if (m.bleedTimer > 0) {
+            m.bleedTimer = Math.max(0.0, m.bleedTimer - dt);
+            m.bleedTickTimer += dt;
+            if (m.bleedTickTimer >= 0.5) {
+              m.bleedTickTimer = 0.0;
+              const tickDmg = Math.max(1, Math.round(m.bleedDps * 0.5));
+              m.hitFlash = 0.12;
+              const dnBleed = this.damageNumberPool.get();
+              dnBleed.x = m.x + (Math.random() * 16 - 8);
+              dnBleed.y = m.y - 28;
+              dnBleed.amount = tickDmg;
+              dnBleed.color = '#ef4444'; // Bleed Crimson Red
+            }
+          }
+
           if (m.shockTimer > 0) {
             m.shockTimer = Math.max(0.0, m.shockTimer - dt);
           }
@@ -4968,9 +5019,14 @@ export class GameEngine {
             m.burnTimer = 0.0;
             m.burnDps = 0.0;
             m.burnTickTimer = 0.0;
-            m.solarCoronaTickTimer = 0.0;
             m.shockTimer = 0.0;
             m.shockEffect = 0.20;
+            m.poisonTimer = 0.0;
+            m.poisonDps = 0.0;
+            m.poisonTickTimer = 0.0;
+            m.bleedTimer = 0.0;
+            m.bleedDps = 0.0;
+            m.bleedTickTimer = 0.0;
             m.stuckTimer = 0.0;
             m.unstuckDirX = 0.0;
             m.unstuckDirY = 0.0;
@@ -5096,6 +5152,29 @@ export class GameEngine {
           dnCosmic.y = m.y - 28;
           dnCosmic.amount = tickDmg;
           dnCosmic.color = '#c084fc'; // Cosmic Decay purple
+
+          if (m.hp <= 0) {
+            this.applyMonsterDamage(m, 0, false);
+            continue;
+          }
+        }
+      }
+
+      // Monster Bleed DoT Ticking (Physical Crimson Red)
+      if (m.bleedTimer > 0) {
+        m.bleedTimer = Math.max(0.0, m.bleedTimer - dt);
+        m.bleedTickTimer += dt;
+        if (m.bleedTickTimer >= 0.5) {
+          m.bleedTickTimer = 0.0;
+          const tickDmg = Math.max(1, Math.round(m.bleedDps * 0.5));
+          m.hp = Math.max(0, m.hp - tickDmg);
+          m.hitFlash = 0.12;
+
+          const dnBleed = this.damageNumberPool.get();
+          dnBleed.x = m.x + (Math.random() * 16 - 8);
+          dnBleed.y = m.y - 28;
+          dnBleed.amount = tickDmg;
+          dnBleed.color = '#ef4444'; // Bleed Crimson Red
 
           if (m.hp <= 0) {
             this.applyMonsterDamage(m, 0, false);
@@ -6218,6 +6297,13 @@ export class GameEngine {
               const poisonTex = this.textures.get('tex_debuff_poison');
               if (poisonTex && poisonTex.complete && poisonTex.naturalWidth > 0) {
                 this.ctx.drawImage(poisonTex, m.x - barW / 2 + iconOffset, barY + barH + 1.5, 6.0, 6.0);
+                iconOffset += 7.5;
+              }
+            }
+            if (m.bleedTimer > 0) {
+              const bleedTex = this.textures.get('tex_debuff_bleed');
+              if (bleedTex && bleedTex.complete && bleedTex.naturalWidth > 0) {
+                this.ctx.drawImage(bleedTex, m.x - barW / 2 + iconOffset, barY + barH + 1.5, 6.0, 6.0);
                 iconOffset += 7.5;
               }
             }
