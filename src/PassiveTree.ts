@@ -1041,14 +1041,14 @@ export class PassiveTree {
       {
         id: 505,
         constellation: 'The Night Serpent',
-        name: 'Toxic Catalyst',
+        name: 'Cosmic Catalyst',
         type: 'keystone',
         archetype: 'dexterity',
         icon: 'keystone_venom',
         x: 360,
         y: 430,
         connections: [503, 506],
-        description: 'Poisons inflict virulent rotting miasmas that spread to nearby enemies upon death.',
+        description: 'Cosmic skills afflict targets with Cosmic Decay (-10% Cosmic Resist). Slain decaying foes detonate in a Cosmic Miasma.',
         stats: { poisonProlif: 1.0 }
       },
       {

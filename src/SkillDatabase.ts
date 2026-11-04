@@ -854,8 +854,8 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
     },
     {
       id: 'poison_blade',
-      name: 'POISON BLADE',
-      shortName: 'POIS',
+      name: 'COSMIC BLADE',
+      shortName: 'COSM',
       className: 'rogue',
       damageType: 'CHAOS',
       typeColor: '#c084fc',
@@ -868,19 +868,19 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       radius: 50.0,
       dotDuration: 5.00,
       dotDamagePercent: 32.0,
-      statusEffect: 'POISON DOT (5.00S)',
+      statusEffect: 'COSMIC DECAY (-10% RES) (5.00S)',
       renderAbovePlayer: false,
       spriteSheetPath: '/assets/skills/rogue/poison_blade.png',
       frameCount: 6,
       fps: 12,
       descLines: [
-        'Rapid surgical thrust coating the target',
-        'in virulent venom dealing 160.0% chaos',
-        'damage over 5.00 seconds.'
+        'Rapid surgical thrust infusing the target',
+        'with cosmic decay dealing 160.0% cosmic',
+        'damage and shredding 10% cosmic resistance.'
       ],
       flavorLines: [
-        '"A needle\'s prick soaked in black venom',
-        'that liquefies sinew."'
+        '"A needle\'s prick infused with cosmic void',
+        'that unravels reality."'
       ]
     },
     {

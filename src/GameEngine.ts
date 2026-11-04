@@ -127,7 +127,7 @@ export interface DebuffDefinition {
 export const DEBUFF_DEFINITIONS: readonly DebuffDefinition[] = [
   { key: 'chill', tex: 'tex_debuff_chill', name: 'FROSTBIND (CHILL)', effect: '-35.0% MOVEMENT SPEED', color: '#38bdf8' },
   { key: 'bleed', tex: 'tex_debuff_bleed', name: 'DEEP BLEED', effect: 'PHYSICAL DAMAGE OVER TIME', color: '#f87171' },
-  { key: 'poison', tex: 'tex_debuff_poison', name: 'VILE POISON', effect: 'COSMIC DAMAGE OVER TIME', color: '#4ade80' },
+  { key: 'poison', tex: 'tex_debuff_poison', name: 'COSMIC DECAY', effect: 'COSMIC DoT / -10% COSMIC RESIST', color: '#c084fc' },
   { key: 'burn', tex: 'tex_debuff_burn', name: 'IGNITE (BURN)', effect: 'FIRE DAMAGE OVER TIME', color: '#fb923c' },
   { key: 'shock', tex: 'tex_debuff_shock', name: 'SHOCK', effect: '+20.0% DAMAGE TAKEN', color: '#facc15' },
   { key: 'stun', tex: 'tex_debuff_stun', name: 'STUNNED', effect: 'CANNOT MOVE OR ACT', color: '#e2e8f0' },
@@ -164,6 +164,19 @@ export class Monster {
   public level: number = 1;
   public ccTenacity: number = 0.0; // 0.0 to 1.0 (resists stuns / slows)
   public knockbackResist: number = 0.0; // 0.0 to 1.0 (0 = full KB, 1 = immune)
+  public stuckTimer: number = 0.0;
+  public unstuckDirX: number = 0.0;
+  public unstuckDirY: number = 0.0;
+  public lastMoveDirX: number = 0.0;
+  public lastMoveDirY: number = 0.0;
+  public lastProbeBlocked: boolean = false;
+
+  // Grid Pathfinding Waypoints (Zero-GC Pre-allocated buffer for Bosses & Mini-Bosses)
+  public pathX: Float32Array = new Float32Array(32);
+  public pathY: Float32Array = new Float32Array(32);
+  public pathLength: number = 0;
+  public pathIndex: number = 0;
+  public pathRecalcTimer: number = 0;
 
   // Affixes & Modifiers
   public affixes: MonsterAffix[] = [];
@@ -194,6 +207,11 @@ export class Monster {
   // Shock Status & Stormcaller Apex Keystone
   public shockTimer: number = 0.0;
   public shockEffect: number = 0.20; // Default +20% damage taken, up to +50% with Stormcaller Apex
+
+  // Poison Status & Toxic Catalyst Keystone
+  public poisonTimer: number = 0.0;
+  public poisonDps: number = 0.0;
+  public poisonTickTimer: number = 0.0;
 }
 
 // -------------------------------------------------------------
@@ -241,6 +259,9 @@ export class GameEngine {
   public spellbookTab: 'warrior' | 'mage' | 'hunter' | 'rogue' | null = null;
   public isGodMode: boolean = false;
   public showTileCoords: boolean = false;
+  public showMonsterPaths: boolean = false;
+  public isDiscardMode: boolean = false;
+  public markedForDiscard: Set<number> = new Set<number>();
 
   // Title & Authentication Screen State
   public authMode: 'signin' | 'signup' = 'signin';
@@ -661,6 +682,7 @@ export class GameEngine {
     esRechargeDelay: 4.0, // 4 seconds without damage to start recharge
     esRechargeRate: 0.20,  // 20% of max ES per second
     hasEldritchBattery: false,
+    hasBloodMagic: false,
     mana: 140,
     maxMana: 140,
     speed: 180,
@@ -845,6 +867,18 @@ export class GameEngine {
       m.solarCoronaTickTimer = 0.0;
       m.shockTimer = 0.0;
       m.shockEffect = 0.20;
+      m.poisonTimer = 0.0;
+      m.poisonDps = 0.0;
+      m.poisonTickTimer = 0.0;
+      m.stuckTimer = 0.0;
+      m.unstuckDirX = 0.0;
+      m.unstuckDirY = 0.0;
+      m.lastMoveDirX = 0.0;
+      m.lastMoveDirY = 0.0;
+      m.lastProbeBlocked = false;
+      m.pathLength = 0;
+      m.pathIndex = 0;
+      m.pathRecalcTimer = 0.0;
     });
     this.projectilePool = new ObjectPool<Projectile>(128, () => new Projectile(), (p) => {
       p.active = true;
@@ -1085,10 +1119,11 @@ export class GameEngine {
     const dn = this.damageNumberPool.get();
     dn.x = this.player.x;
     dn.y = this.player.y - 50;
-    dn.amount = 0; // Handled specially or displayed in gold
-    dn.color = '#fef08a';
+    dn.amount = 0;
+    dn.text = 'LEVEL UP!';
+    dn.color = '#fde047';
 
-    // Play level up fanfarre
+    // Play level up fanfare
     audio.play('level_up', 1.0);
   }
 
@@ -1569,6 +1604,7 @@ export class GameEngine {
     if (passiveTotals['incEnergyShield']) incEnergyShieldPct += (passiveTotals['incEnergyShield'] * 100.0);
     if (passiveTotals['inc_energy_shield']) incEnergyShieldPct += passiveTotals['inc_energy_shield'];
     if (passiveTotals['moreEnergyShield']) moreEnergyShieldPct += (passiveTotals['moreEnergyShield'] * 100.0);
+    if (passiveTotals['moreES']) moreEnergyShieldPct += (passiveTotals['moreES'] * 100.0);
 
     if (passiveTotals['armor']) totalArmor += passiveTotals['armor'];
     if (passiveTotals['lifeRegen']) lifeRegen += passiveTotals['lifeRegen'];
@@ -1660,6 +1696,7 @@ export class GameEngine {
     this.player.maxEnergyShield = parseFloat(finalES.toFixed(1));
     this.player.energyShield = Math.min(this.player.energyShield, this.player.maxEnergyShield);
     this.player.hasEldritchBattery = !!passiveTotals['eldritchBattery'];
+    this.player.hasBloodMagic = !!passiveTotals['bloodMagic'];
 
     this.player.speed = baseSpeed;
 
@@ -1684,7 +1721,7 @@ export class GameEngine {
       fire: Math.min(75, Math.round(resistFire)),
       cold: Math.min(75, Math.round(resistCold)),
       lightning: Math.min(75, Math.round(resistLightning)),
-      chaos: Math.min(75, Math.round(resistChaos))
+      chaos: passiveTotals['chaosImmune'] ? 100 : Math.min(75, Math.round(resistChaos))
     };
   }
 
@@ -1867,6 +1904,7 @@ export class GameEngine {
       ['skill_thors_wrath_shockwave', '/assets/passives/thors_wrath_shockwave.png'],
       ['skill_solar_corona', '/assets/passives/solar_corona.png'],
       ['skill_stormcaller_shock', '/assets/passives/stormcaller_shock.png'],
+      ['skill_toxic_miasma', '/textures/skills/toxic_miasma.png'],
       // Forge Materials
       ['mat_scrap', '/textures/items/materials/iron_scraps.png'],
       ['mat_arcane_dust', '/textures/items/materials/arcane_dust.png'],
@@ -2248,25 +2286,37 @@ export class GameEngine {
 
       if (e.code === 'KeyB') {
         this.activeView = this.activeView === 'spellbook' ? 'game' : 'spellbook';
+        this.keys.clear();
+        this.targetMovePos = null;
         audio.play('ui_click', 0.6);
       }
       if (e.code === 'KeyP') {
         this.activeView = this.activeView === 'tree' ? 'game' : 'tree';
+        this.keys.clear();
+        this.targetMovePos = null;
         audio.play('ui_click', 0.6);
       }
       if (e.code === 'KeyI') {
         if (this.activeNPCId) this.closeActiveNPCModal();
+        this.isDiscardMode = false;
+        this.markedForDiscard.clear();
         this.activeView = this.activeView === 'inventory' ? 'game' : 'inventory';
+        this.keys.clear();
+        this.targetMovePos = null;
         audio.play('ui_click', 0.6);
       }
       if (e.code === 'KeyK') {
         if (this.activeNPCId) this.closeActiveNPCModal();
         this.activeView = this.activeView === 'ascendancy' ? 'game' : 'ascendancy';
+        this.keys.clear();
+        this.targetMovePos = null;
         audio.play('ui_click', 0.6);
       }
       if (e.code === 'KeyM') {
         if (this.activeNPCId) this.closeActiveNPCModal();
         this.activeView = this.activeView === 'map' ? 'game' : 'map';
+        this.keys.clear();
+        this.targetMovePos = null;
         audio.play('ui_click', 0.6);
       }
       if (e.code === 'KeyF') {
@@ -2303,13 +2353,21 @@ export class GameEngine {
         }
         // If an in-game modal is open, return to gameplay
         if (['inventory', 'tree', 'ascendancy', 'map', 'spellbook'].includes(this.activeView)) {
+          this.isDiscardMode = false;
+          this.markedForDiscard.clear();
           this.activeView = 'game';
+          this.keys.clear();
+          this.targetMovePos = null;
           return;
         }
       }
     });
 
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    window.addEventListener('blur', () => {
+      this.keys.clear();
+      this.targetMovePos = null;
+    });
 
     this.canvas.addEventListener('mousemove', (e) => {
       const rect = this.canvas.getBoundingClientRect();
@@ -2360,6 +2418,8 @@ export class GameEngine {
           const cfgY = 16;
           if (this.mouseX >= cfgX && this.mouseX <= cfgX + cfgSize && this.mouseY >= cfgY && this.mouseY <= cfgY + cfgSize) {
             audio.play('ui_click', 0.6);
+            this.keys.clear();
+            this.targetMovePos = null;
             this.settingsReturnView = 'game';
             this.activeView = 'settings';
             return;
@@ -2374,6 +2434,8 @@ export class GameEngine {
         } else if (this.activeView === 'inventory' || this.activeView === 'tree' || this.activeView === 'ascendancy' || this.activeView === 'spellbook') {
           if (this.mouseX >= midX - 75 && this.mouseX <= midX + 75) {
             audio.play('ui_click', 0.6);
+            this.keys.clear();
+            this.targetMovePos = null;
             if (this.activeNPCId) this.closeActiveNPCModal();
             this.activeView = 'game';
             return;
@@ -2383,10 +2445,14 @@ export class GameEngine {
           const t2X = midX + tabGap / 2;
           if (this.mouseX >= t1X && this.mouseX <= t1X + tabW) {
             audio.play('ui_click', 0.6);
+            this.keys.clear();
+            this.targetMovePos = null;
             this.activeView = 'game';
             return;
           } else if (this.mouseX >= t2X && this.mouseX <= t2X + tabW) {
             audio.play('ui_click', 0.6);
+            this.keys.clear();
+            this.targetMovePos = null;
             this.activeView = this.activeView === 'map' ? 'game' : 'map';
             return;
           }
@@ -2552,6 +2618,8 @@ export class GameEngine {
         const ux = utilStartX + i * (utilSlotW + utilSpacing);
         if (this.mouseX >= ux && this.mouseX <= ux + utilSlotW && this.mouseY >= utilY && this.mouseY <= utilY + utilSlotH) {
           audio.play('ui_click', 0.6);
+          this.keys.clear();
+          this.targetMovePos = null;
           if (this.activeNPCId) this.closeActiveNPCModal();
           if (i === 0) this.activeView = 'tree';
           if (i === 1) this.activeView = 'ascendancy';
@@ -2966,12 +3034,45 @@ export class GameEngine {
     }
 
     if (this.satchelTab === 'bag') {
-      // Check Inventory Grid drag start (Satchel panel at 1448, 600)
       const gridStartX = 1448;
       const gridStartY = 600;
       const slotSize = 48;
       const gap = 12;
 
+      // Trash / Confirm Button (Aligned with column 1 at 1448, y: 856, size: 44)
+      const trashX = gridStartX;
+      const trashY = gridStartY + 4 * (slotSize + gap) + 16;
+      const trashSize = 44;
+      if (this.mouseX >= trashX && this.mouseX <= trashX + trashSize && this.mouseY >= trashY && this.mouseY <= trashY + trashSize) {
+        if (!this.isDiscardMode) {
+          // Enter Discard Mode
+          this.isDiscardMode = true;
+          this.markedForDiscard.clear();
+          audio.play('ui_click', 0.6);
+        } else {
+          // In Discard Mode: Clicking Confirm ("check") discards all marked items
+          if (this.markedForDiscard.size > 0) {
+            let discardedCount = 0;
+            this.markedForDiscard.forEach((idx) => {
+              const item = this.inventory[idx];
+              if (item && !item.isLocked) {
+                this.inventory[idx] = null;
+                discardedCount++;
+              }
+            });
+            this.markedForDiscard.clear();
+            this.isDiscardMode = false;
+            audio.play('blunt_hit', 0.7);
+          } else {
+            // Nothing marked: simply exit Discard Mode
+            this.isDiscardMode = false;
+            audio.play('ui_click', 0.5);
+          }
+        }
+        return;
+      }
+
+      // Check Inventory Grid slots
       for (let i = 0; i < 20; i++) {
         const col = i % 5;
         const row = Math.floor(i / 5);
@@ -2980,6 +3081,25 @@ export class GameEngine {
 
         if (this.mouseX >= sx && this.mouseX <= sx + slotSize && this.mouseY >= sy && this.mouseY <= sy + slotSize) {
           const item = this.inventory[i];
+          if (this.isDiscardMode) {
+            // In Discard Mode: click marks / unmarks the item (locked/favorite items cannot be marked)
+            if (item) {
+              if (item.isLocked) {
+                audio.play('ui_reject', 0.8);
+                return;
+              }
+              if (this.markedForDiscard.has(i)) {
+                this.markedForDiscard.delete(i);
+                audio.play('ui_click', 0.4);
+              } else {
+                this.markedForDiscard.add(i);
+                audio.play('ui_click', 0.7);
+              }
+            }
+            return;
+          }
+
+          // Normal Mode: Start drag & drop
           if (item) {
             this.draggedItem = { item, source: 'inventory', index: i };
           }
@@ -2994,6 +3114,9 @@ export class GameEngine {
       const sortH = 34;
       if (this.mouseX >= sortX && this.mouseX <= sortX + sortW && this.mouseY >= sortY && this.mouseY <= sortY + sortH) {
         audio.play('ui_click', 0.6);
+        // If in discard mode, exit discard mode before sorting
+        this.isDiscardMode = false;
+        this.markedForDiscard.clear();
         const existing = this.inventory.slice(0, 20).filter((item): item is EquipmentItem => item !== null);
         existing.sort((a, b) => {
           const order: Record<string, number> = { 'Unique': 0, 'Rare': 1, 'Magic': 2, 'Normal': 3 };
@@ -3518,13 +3641,17 @@ export class GameEngine {
           dnReflect.color = '#fb923c'; // Orange thorns
         }
 
-        // Tactical Blink affix: Teleports away on low HP / heavy damage
+        // Tactical Blink affix: Teleports away on low HP / heavy damage to a safe walkable tile
         if (m.affixes.includes('blink') && m.blinkCooldown <= 0 && m.hp < m.maxHp * 0.50 && m.hp > 0) {
           m.blinkCooldown = 7.5;
           const angle = Math.atan2(m.y - this.player.y, m.x - this.player.x) + (Math.random() - 0.5);
           const distBlink = 190 + Math.random() * 80;
-          m.x = Math.max(120, Math.min(1280, m.x + Math.cos(angle) * distBlink));
-          m.y = Math.max(120, Math.min(1280, m.y + Math.sin(angle) * distBlink));
+          const targetBlinkX = Math.max(120, Math.min(1280, m.x + Math.cos(angle) * distBlink));
+          const targetBlinkY = Math.max(120, Math.min(1280, m.y + Math.sin(angle) * distBlink));
+          const safeBlinkPos = ProceduralMapEngine.getInstance().findSafeSpawnTile(targetBlinkX, targetBlinkY, 10);
+          m.x = safeBlinkPos.x;
+          m.y = safeBlinkPos.y;
+          m.stuckTimer = 0.0;
         }
 
         // Boss Stagger / Posture Accumulation
@@ -3678,25 +3805,33 @@ export class GameEngine {
     const skill = ALL_SKILLS_MAP[skillId];
     if (!skill) return false;
 
-    // Check mana / ES cost (With Eldritch Battery, Energy Shield can pay for skills before Mana)
-    const availablePool = this.player.hasEldritchBattery 
-      ? (this.player.mana + this.player.energyShield) 
-      : this.player.mana;
-
-    if (availablePool < skill.manaCost) {
-      return false;
-    }
-
-    // Deduct cost with float precision
-    if (this.player.hasEldritchBattery && this.player.energyShield > 0) {
-      const esSpent = Math.min(this.player.energyShield, skill.manaCost);
-      this.player.energyShield -= esSpent;
-      const remainingCost = skill.manaCost - esSpent;
-      if (remainingCost > 0) {
-        this.player.mana = Math.max(0.0, this.player.mana - remainingCost);
+    // Check resource cost: Blood Magic spends Life; Eldritch Battery spends ES before Mana; otherwise standard Mana
+    if (this.player.hasBloodMagic) {
+      // Cannot spend more life than current HP (keep at least 1 HP or prevent cast if not enough life)
+      if (this.player.hp <= skill.manaCost) {
+        return false;
       }
+      this.player.hp = Math.max(1, this.player.hp - skill.manaCost);
     } else {
-      this.player.mana = Math.max(0.0, this.player.mana - skill.manaCost);
+      const availablePool = this.player.hasEldritchBattery 
+        ? (this.player.mana + this.player.energyShield) 
+        : this.player.mana;
+
+      if (availablePool < skill.manaCost) {
+        return false;
+      }
+
+      // Deduct cost with float precision
+      if (this.player.hasEldritchBattery && this.player.energyShield > 0) {
+        const esSpent = Math.min(this.player.energyShield, skill.manaCost);
+        this.player.energyShield -= esSpent;
+        const remainingCost = skill.manaCost - esSpent;
+        if (remainingCost > 0) {
+          this.player.mana = Math.max(0.0, this.player.mana - remainingCost);
+        }
+      } else {
+        this.player.mana = Math.max(0.0, this.player.mana - skill.manaCost);
+      }
     }
     // Set cooldown
     this.skillCooldowns[slotIndex] = skill.cooldown;
@@ -4141,11 +4276,14 @@ export class GameEngine {
   private applyMonsterDamage(m: Monster, rawDamage: number, isCrit: boolean, skill?: ActiveSkillDefinition, fromRemote: boolean = false) {
     // Shock Damage Amplification: Shocked monsters take +20% (up to +50% with Stormcaller Apex) increased damage
     const shockMultiplier = m.shockTimer > 0 ? (1.0 + m.shockEffect) : 1.0;
-    const finalDmg = Math.max(1, Math.round(rawDamage * (1.0 + (Math.random() * 0.2 - 0.1)) * shockMultiplier));
+    // Cosmic Decay Vulnerability: Targets afflicted by Cosmic Decay take +10% increased Cosmic/Total damage from resistance shred
+    const isCosmicSkill = skill && (skill.damageType === 'CHAOS' || skill.id === 'poison_blade' || skill.id === 'toxic_miasma');
+    const cosmicMultiplier = (m.poisonTimer > 0 && isCosmicSkill) ? 1.10 : 1.0;
+    const finalDmg = rawDamage > 0 ? Math.max(1, Math.round(rawDamage * (1.0 + (Math.random() * 0.2 - 0.1)) * shockMultiplier * cosmicMultiplier)) : 0;
     const p2p = MultiplayerP2PManager.getInstance();
 
     // If client in multiplayer room hits a monster, send monster_damage packet to Host
-    if (p2p.roomId && !p2p.isHost && !fromRemote) {
+    if (p2p.roomId && !p2p.isHost && !fromRemote && finalDmg > 0) {
       // Find index of monster
       for (let i = 0; i < this.monsterPool.count; i++) {
         if (this.monsterPool.getActive(i) === m) {
@@ -4161,30 +4299,31 @@ export class GameEngine {
       }
     }
 
-    m.hp -= finalDmg;
-    m.hitFlash = 0.18;
+    if (finalDmg > 0) {
+      m.hp -= finalDmg;
+      m.hitFlash = 0.18;
 
-    const dn = this.damageNumberPool.get();
-    dn.x = m.x;
-    dn.y = m.y - 25;
-    dn.amount = finalDmg;
+      const dn = this.damageNumberPool.get();
+      dn.x = m.x;
+      dn.y = m.y - 25;
+      dn.amount = finalDmg;
 
-    // Avatar of Flame: If active and skill is Physical or Cold, color turns into fire orange (#f97316)
-    const passiveTotals = this.passiveTree.getTotalPassiveStats();
-    let dmgColor = isCrit ? '#ffd60a' : (skill ? skill.typeColor : '#ffffff');
-    const isFireHit = (skill && skill.damageType === 'FIRE') || 
-                      (passiveTotals['avatarOfFlame'] && (!skill || skill.damageType === 'PHYSICAL' || skill.damageType === 'COLD' || skill.damageType === 'FIRE'));
+      // Avatar of Flame: If active and skill is Physical or Cold, color turns into fire orange (#f97316)
+      const passiveTotals = this.passiveTree.getTotalPassiveStats();
+      let dmgColor = isCrit ? '#ffd60a' : (skill ? skill.typeColor : '#ffffff');
+      const isFireHit = (skill && skill.damageType === 'FIRE') || 
+                        (passiveTotals['avatarOfFlame'] && (!skill || skill.damageType === 'PHYSICAL' || skill.damageType === 'COLD' || skill.damageType === 'FIRE'));
 
-    if (!isCrit && isFireHit) {
-      dmgColor = '#f97316'; // Avatar of Flame blazing fire text
-    } else if (!isCrit && m.shockTimer > 0) {
-      dmgColor = '#facc15'; // Electric yellow if struck while shocked
-    }
-    dn.color = dmgColor;
+      if (!isCrit && isFireHit) {
+        dmgColor = '#f97316'; // Avatar of Flame blazing fire text
+      } else if (!isCrit && m.shockTimer > 0) {
+        dmgColor = '#facc15'; // Electric yellow if struck while shocked
+      }
+      dn.color = dmgColor;
 
-    // Ignite Application: Fire damage (or converted fire) has high chance to ignite
-    if (isFireHit) {
-      const igniteChance = (passiveTotals['igniteChance'] || 0.0) + (isCrit ? 100.0 : 40.0);
+      // Ignite Application: Fire damage (or converted fire) has high chance to ignite
+      if (isFireHit) {
+        const igniteChance = (passiveTotals['igniteChance'] || 0.0) + (isCrit ? 100.0 : 40.0);
       if (Math.random() * 100.0 < igniteChance) {
         m.burnTimer = 3.5;
         // Burning deals 30% of hit damage per second over 3.5s
@@ -4196,28 +4335,43 @@ export class GameEngine {
       }
     }
 
-    // Shock Application: Lightning hits (Chain Lightning or Lightning damage skills) or critical spells apply Shock
-    const isLightningHit = skill && skill.damageType === 'LIGHTNING';
-    if (isLightningHit || (isCrit && skill && skill.damageType !== 'PHYSICAL')) {
-      const shockChance = (passiveTotals['shockChance'] || 0.0) + (isLightningHit ? 60.0 : 0.0) + (isCrit ? 100.0 : 0.0);
-      if (Math.random() * 100.0 < shockChance) {
-        m.shockTimer = 3.5;
-        // Stormcaller Apex Keystone: Shock increases damage taken by up to 50% (default 20%)
-        const maxShock = passiveTotals['stormcallerApex'] ? 0.50 : 0.20;
-        // Scale shock effect proportionally to hit severity (up to maxShock)
-        const hitRatio = Math.min(1.0, finalDmg / Math.max(10, m.maxHp * 0.15));
-        const appliedShock = Math.max(0.20, maxShock * hitRatio);
-        if (appliedShock > m.shockEffect || m.shockTimer <= 0) {
-          m.shockEffect = appliedShock;
+      // Shock Application: Lightning hits (Chain Lightning or Lightning damage skills) or critical spells apply Shock
+      const isLightningHit = skill && skill.damageType === 'LIGHTNING';
+      if (isLightningHit || (isCrit && skill && skill.damageType !== 'PHYSICAL')) {
+        const shockChance = (passiveTotals['shockChance'] || 0.0) + (isLightningHit ? 60.0 : 0.0) + (isCrit ? 100.0 : 0.0);
+        if (Math.random() * 100.0 < shockChance) {
+          m.shockTimer = 3.5;
+          // Stormcaller Apex Keystone: Shock increases damage taken by up to 50% (default 20%)
+          const maxShock = passiveTotals['stormcallerApex'] ? 0.50 : 0.20;
+          // Scale shock effect proportionally to hit severity (up to maxShock)
+          const hitRatio = Math.min(1.0, finalDmg / Math.max(10, m.maxHp * 0.15));
+          const appliedShock = Math.max(0.20, maxShock * hitRatio);
+          if (appliedShock > m.shockEffect || m.shockTimer <= 0) {
+            m.shockEffect = appliedShock;
+          }
+          audio.play('lightning', 0.8, 0.08);
         }
-        audio.play('lightning', 0.8, 0.08);
       }
-    }
 
-    if (isCrit) {
-      audio.play('crit_hit', 1.0, 0.05);
-    } else {
-      audio.play('hit', 0.75, 0.1);
+      // Cosmic Decay Application: Strictly restricted to Cosmic/Chaos skills (Cosmic Blade, Miasma) or dedicated cosmic decay passives
+      const isCosmicSkill = skill && (skill.damageType === 'CHAOS' || skill.id === 'poison_blade' || skill.id === 'toxic_miasma');
+      if (isCosmicSkill) {
+        const decayChance = (passiveTotals['poisonChance'] || 0.0) + 100.0;
+        if (Math.random() * 100.0 < decayChance) {
+          m.poisonTimer = 4.0;
+          // Cosmic Decay deals 35% of hit damage per second over 4.0s
+          const calculatedDecayDps = Math.max(8.0, finalDmg * 0.35);
+          if (calculatedDecayDps > m.poisonDps || m.poisonTimer <= 0) {
+            m.poisonDps = calculatedDecayDps;
+          }
+        }
+      }
+
+      if (isCrit) {
+        audio.play('crit_hit', 1.0, 0.05);
+      } else {
+        audio.play('hit', 0.75, 0.1);
+      }
     }
 
     if (m.isDummy) {
@@ -4233,6 +4387,67 @@ export class GameEngine {
 
       audio.play('monster_death', 0.8, 0.05);
       audio.play('coin', 0.7, 0.08);
+
+      // Toxic Catalyst Keystone: Envenomed enemies detonate in a toxic miasma cloud upon death, spreading poison to nearby foes
+      const passiveTotals = this.passiveTree.getTotalPassiveStats();
+      if ((m.poisonTimer > 0 || m.poisonDps > 0) && passiveTotals['poisonProlif']) {
+        audio.play('fireball', 0.7, 0.15); // soft burst sfx
+        const miasmaRadius = 80.0 * (1.0 + (passiveTotals['areaRadius'] || 0.0));
+        const miasmaDuration = 3.0;
+        const miasmaDamage = Math.max(6.0, m.poisonDps * 0.5);
+
+        // Spawn Toxic Miasma visual ground cloud
+        const miasmaFx = this.skillEffectPool.get();
+        miasmaFx.skillId = 'toxic_miasma';
+        miasmaFx.x = m.x;
+        miasmaFx.y = m.y;
+        miasmaFx.duration = miasmaDuration;
+        miasmaFx.maxDuration = miasmaDuration;
+        miasmaFx.radius = miasmaRadius;
+        miasmaFx.damage = miasmaDamage;
+        miasmaFx.tickRate = 0.5;
+        miasmaFx.tickTimer = 0.0;
+        miasmaFx.isOneShotAnim = false;
+        miasmaFx.renderAbovePlayer = false;
+        miasmaFx.followPlayer = false;
+        miasmaFx.skillDef = {
+          id: 'toxic_miasma',
+          name: 'COSMIC MIASMA',
+          shortName: 'MIAS',
+          className: 'rogue',
+          damageType: 'CHAOS',
+          typeColor: '#c084fc',
+          targetShape: 'continuous_dot',
+          manaCost: 0,
+          cooldown: 0,
+          castPoint: 0,
+          multiplier: 1.0,
+          range: 0,
+          radius: miasmaRadius,
+          duration: miasmaDuration,
+          statusEffect: 'COSMIC DECAY (-10% RES) (3.0S)',
+          renderAbovePlayer: false,
+          spriteSheetPath: '/textures/skills/toxic_miasma.png',
+          frameCount: 6,
+          fps: 10,
+          descLines: ['Erupts in a cosmic miasma cloud upon death.'],
+          flavorLines: ['"The cosmic rift consumes all flesh."']
+        };
+
+        // Proliferate poison to all nearby living enemies immediately
+        for (let j = 0; j < this.monsterPool.count; j++) {
+          const targetM = this.monsterPool.getActive(j);
+          if (targetM === m || targetM.state === 'Death' || targetM.hp <= 0) continue;
+          const distToTarget = Math.hypot(targetM.x - m.x, targetM.y - m.y);
+          if (distToTarget <= miasmaRadius) {
+            targetM.poisonTimer = 4.0;
+            if (miasmaDamage > targetM.poisonDps || targetM.poisonTimer <= 0) {
+              targetM.poisonDps = miasmaDamage;
+            }
+            targetM.hitFlash = 0.15;
+          }
+        }
+      }
 
       this.player.gold += m.isMiniBoss ? 250 : 45;
       const xpGained = m.isBoss ? 450 : (m.isMiniBoss ? 180 : 35);
@@ -4334,7 +4549,11 @@ export class GameEngine {
     // Decrement debuff timers
     if (this.playerChillTimer > 0) this.playerChillTimer -= dt;
     if (this.playerBleedTimer > 0) this.playerBleedTimer -= dt;
-    if (this.playerPoisonTimer > 0) this.playerPoisonTimer -= dt;
+    if (this.passiveTree.getTotalPassiveStats()['chaosImmune']) {
+      this.playerPoisonTimer = 0;
+    } else if (this.playerPoisonTimer > 0) {
+      this.playerPoisonTimer -= dt;
+    }
     if (this.playerBurnTimer > 0) this.playerBurnTimer -= dt;
     if (this.playerShockTimer > 0) this.playerShockTimer -= dt;
     if (this.playerStunTimer > 0) this.playerStunTimer -= dt;
@@ -4423,12 +4642,18 @@ export class GameEngine {
     let targetX = this.screenToWorldX(this.mouseX);
 
     // 1. Manual Player Movement (WASD/Arrows OR Mouse Click-to-Move / Hold-to-Walk)
+    // Strictly disable player movement inputs if modal windows are open (inventory, tree, spellbook, ascendancy, map, settings, or NPC dialogue)
+    const isModalOpen = this.activeView !== 'game' || !!this.activeNPCId;
     let vx = 0;
     let vy = 0;
-    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) vy -= 1;
-    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) vy += 1;
-    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) vx -= 1;
-    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) vx += 1;
+    if (!isModalOpen) {
+      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) vy -= 1;
+      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) vy += 1;
+      if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) vx -= 1;
+      if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) vx += 1;
+    } else {
+      this.targetMovePos = null;
+    }
 
     const mapEngine = ProceduralMapEngine.getInstance();
     const heroRadius = 7.0; // Hero collision radius in world pixels
@@ -4580,11 +4805,48 @@ export class GameEngine {
         const m = this.monsterPool.getActive(i);
         if (m.hitFlash > 0) m.hitFlash -= dt;
 
-        // Target Dummie stays stationary, peaceful and animates idle
+        // Target Dummie stays stationary, peaceful and animates idle, but processes DoTs and status effects for DPS testing
         if (m.isDummy) {
           m.animTimer += dt * 4;
           m.hp = m.maxHp;
           m.state = 'Idle';
+
+          // Process Cosmic Decay DoT on Dummy
+          if (m.poisonTimer > 0) {
+            m.poisonTimer = Math.max(0.0, m.poisonTimer - dt);
+            m.poisonTickTimer += dt;
+            if (m.poisonTickTimer >= 0.5) {
+              m.poisonTickTimer = 0.0;
+              const tickDmg = Math.max(1, Math.round(m.poisonDps * 0.5));
+              m.hitFlash = 0.12;
+              const dnCosmic = this.damageNumberPool.get();
+              dnCosmic.x = m.x + (Math.random() * 16 - 8);
+              dnCosmic.y = m.y - 28;
+              dnCosmic.amount = tickDmg;
+              dnCosmic.color = '#c084fc'; // Cosmic Decay Purple
+            }
+          }
+
+          // Process Burn DoT on Dummy
+          if (m.burnTimer > 0) {
+            m.burnTimer = Math.max(0.0, m.burnTimer - dt);
+            m.burnTickTimer += dt;
+            if (m.burnTickTimer >= 0.5) {
+              m.burnTickTimer = 0.0;
+              const tickDmg = Math.max(1, Math.round(m.burnDps * 0.5));
+              m.hitFlash = 0.12;
+              const dnBurn = this.damageNumberPool.get();
+              dnBurn.x = m.x + (Math.random() * 16 - 8);
+              dnBurn.y = m.y - 28;
+              dnBurn.amount = tickDmg;
+              dnBurn.color = '#f97316'; // Burn Orange
+            }
+          }
+
+          if (m.shockTimer > 0) {
+            m.shockTimer = Math.max(0.0, m.shockTimer - dt);
+          }
+
           continue;
         }
 
@@ -4635,9 +4897,10 @@ export class GameEngine {
           if (m.isMiniBoss) {
             this.monsterPool.release(i);
           } else {
-            // Respawn normal mob elsewhere with clean reset
-            m.x = 100 + Math.random() * 1200;
-            m.y = 80 + Math.random() * 1200;
+            // Respawn normal mob elsewhere with clean reset in safe walkable coordinates
+            const safeSpawn = mapEngine.findSafeSpawnTile(100 + Math.random() * 1200, 80 + Math.random() * 1200, 8);
+            m.x = safeSpawn.x;
+            m.y = safeSpawn.y;
             m.hp = m.maxHp;
             m.barrierHp = m.maxBarrierHp;
             m.state = 'Idle';
@@ -4654,6 +4917,9 @@ export class GameEngine {
             m.solarCoronaTickTimer = 0.0;
             m.shockTimer = 0.0;
             m.shockEffect = 0.20;
+            m.stuckTimer = 0.0;
+            m.unstuckDirX = 0.0;
+            m.unstuckDirY = 0.0;
           }
         }
         continue;
@@ -4761,6 +5027,29 @@ export class GameEngine {
         m.shockTimer = Math.max(0.0, m.shockTimer - dt);
       }
 
+      // Monster Poison DoT Ticking (Vile Cosmic Green)
+      if (m.poisonTimer > 0) {
+        m.poisonTimer = Math.max(0.0, m.poisonTimer - dt);
+        m.poisonTickTimer += dt;
+        if (m.poisonTickTimer >= 0.5) {
+          m.poisonTickTimer = 0.0;
+          const tickDmg = Math.max(1, Math.round(m.poisonDps * 0.5));
+          m.hp = Math.max(0, m.hp - tickDmg);
+          m.hitFlash = 0.12;
+
+          const dnCosmic = this.damageNumberPool.get();
+          dnCosmic.x = m.x + (Math.random() * 16 - 8);
+          dnCosmic.y = m.y - 28;
+          dnCosmic.amount = tickDmg;
+          dnCosmic.color = '#c084fc'; // Cosmic Decay purple
+
+          if (m.hp <= 0) {
+            this.applyMonsterDamage(m, 0, false);
+            continue;
+          }
+        }
+      }
+
       // If monster is hurt, process hurt animation timer
       if (m.state === 'Hurt') {
         m.hurtTimer -= dt;
@@ -4778,16 +5067,98 @@ export class GameEngine {
 
       if (dist > 45 && dist < 420) {
         const stepDist = m.speed * dt;
-        const stepX = (dx / dist) * stepDist;
-        const stepY = (dy / dist) * stepDist;
-        const mRadius = 8.0;
+        const normDx = dx / dist;
+        const normDy = dy / dist;
+        const mRadius = m.isMiniBoss ? 12.0 : 8.0;
 
-        // Axis-separated movement sliding for monsters around walls
-        if (mapEngine.isWalkable(m.x + stepX, m.y, mRadius)) {
-          m.x += stepX;
+        // All monsters ignore small props (trees, rocks, destructibles) but respect walls and deep water
+        const directDist = Math.max(stepDist * 2.0, mRadius + 14.0);
+        const isDirectBlocked = !mapEngine.isWalkable(m.x + normDx * directDist, m.y + normDy * directDist, mRadius, true);
+        m.lastProbeBlocked = isDirectBlocked;
+
+        let moveDirX = normDx;
+        let moveDirY = normDy;
+
+        // Grid BFS Pathfinding routing for all monsters (ignores small props, navigates around solid walls/water)
+        m.pathRecalcTimer -= dt;
+
+        // Recalculate path periodically or if path is exhausted or blocked by a wall
+        if (m.pathRecalcTimer <= 0 || m.pathIndex >= m.pathLength || m.stuckTimer > 0.15) {
+          m.pathRecalcTimer = 0.25; // 4Hz refresh rate (lightweight Zero-GC)
+          m.pathLength = mapEngine.findPath(m.x, m.y, this.player.x, this.player.y, m.pathX, m.pathY, 32, true);
+          m.pathIndex = 0;
         }
-        if (mapEngine.isWalkable(m.x, m.y + stepY, mRadius)) {
-          m.y += stepY;
+
+        // Advance along waypoints
+        if (m.pathIndex < m.pathLength) {
+          let wpX = m.pathX[m.pathIndex];
+          let wpY = m.pathY[m.pathIndex];
+          let wpDist = Math.hypot(wpX - m.x, wpY - m.y);
+
+          // If arrived within 10px of waypoint and not the final player destination, advance to next
+          if (wpDist < 10.0 && m.pathIndex < m.pathLength - 1) {
+            m.pathIndex++;
+            wpX = m.pathX[m.pathIndex];
+            wpY = m.pathY[m.pathIndex];
+            wpDist = Math.hypot(wpX - m.x, wpY - m.y);
+          }
+
+          if (wpDist > 0.001) {
+            moveDirX = (wpX - m.x) / wpDist;
+            moveDirY = (wpY - m.y) / wpDist;
+          }
+        }
+
+        m.lastMoveDirX = moveDirX;
+        m.lastMoveDirY = moveDirY;
+
+        let moved = false;
+        const targetStepX = moveDirX * stepDist;
+        const targetStepY = moveDirY * stepDist;
+
+        // 1. Try full composite diagonal step (ignoring small props)
+        if (mapEngine.isWalkable(m.x + targetStepX, m.y + targetStepY, mRadius, true)) {
+          m.x += targetStepX;
+          m.y += targetStepY;
+          moved = true;
+        } else {
+          // 2. Axis-separated movement sliding if composite hit corner
+          if (mapEngine.isWalkable(m.x + targetStepX, m.y, mRadius, true)) {
+            m.x += targetStepX;
+            moved = true;
+          }
+          if (mapEngine.isWalkable(m.x, m.y + targetStepY, mRadius, true)) {
+            m.y += targetStepY;
+            moved = true;
+          }
+        }
+
+        // Unstuck Accumulator & Self-Dislodging
+        if (!moved) {
+          m.stuckTimer += dt;
+          if (m.stuckTimer >= 0.25 && (m.unstuckDirX === 0 && m.unstuckDirY === 0)) {
+            // Pick an unstuck lateral vector
+            const side = Math.random() < 0.5 ? 1 : -1;
+            m.unstuckDirX = -normDy * side;
+            m.unstuckDirY = normDx * side;
+          }
+
+          // If completely trapped or spawned inside a solid wall for >= 1.0 second
+          if (m.stuckTimer >= 1.0) {
+            const safeSpot = mapEngine.findSafeSpawnTile(m.x, m.y, mRadius, true);
+            m.x = safeSpot.x;
+            m.y = safeSpot.y;
+            m.stuckTimer = 0.0;
+            m.unstuckDirX = 0.0;
+            m.unstuckDirY = 0.0;
+          }
+        } else {
+          // Progress was made, dissipate stuck accumulator smoothly
+          m.stuckTimer = Math.max(0.0, m.stuckTimer - dt * 2.5);
+          if (m.stuckTimer <= 0.02) {
+            m.unstuckDirX = 0.0;
+            m.unstuckDirY = 0.0;
+          }
         }
 
         m.x = Math.max(mRadius + 1.0, Math.min(this.mapWidth - mRadius - 1.0, m.x));
@@ -5719,26 +6090,21 @@ export class GameEngine {
               this.ctx.textAlign = 'center';
 
               let titleColor = '#e2e8f0';
-              let badgePrefix = '';
               if (m.tier === 'boss') {
                 titleColor = '#fca5a5';
-                badgePrefix = '[BOSS] ';
               } else if (m.tier === 'miniboss') {
                 titleColor = '#e9d5ff';
-                badgePrefix = '[MINI-BOSS] ';
               } else if (m.tier === 'elite') {
                 titleColor = '#fef08a';
-                badgePrefix = '[ELITE] ';
               } else if (m.tier === 'champion') {
                 titleColor = '#93c5fd';
-                badgePrefix = '[CHAMPION] ';
               }
 
               // Text outline & fill (compact and crisp above HP bar)
               this.ctx.fillStyle = '#000000';
-              this.ctx.fillText(`${badgePrefix}${m.name}`.toUpperCase(), m.x + 0.8, barY - 2.5);
+              this.ctx.fillText(m.name.toUpperCase(), m.x + 0.8, barY - 2.5);
               this.ctx.fillStyle = titleColor;
-              this.ctx.fillText(`${badgePrefix}${m.name}`.toUpperCase(), m.x, barY - 3.2);
+              this.ctx.fillText(m.name.toUpperCase(), m.x, barY - 3.2);
 
               // Affixes list badges
               if (m.affixes.length > 0) {
@@ -5768,9 +6134,99 @@ export class GameEngine {
                 iconOffset += 7.5;
               }
             }
+            if (m.poisonTimer > 0) {
+              const poisonTex = this.textures.get('tex_debuff_poison');
+              if (poisonTex && poisonTex.complete && poisonTex.naturalWidth > 0) {
+                this.ctx.drawImage(poisonTex, m.x - barW / 2 + iconOffset, barY + barH + 1.5, 6.0, 6.0);
+                iconOffset += 7.5;
+              }
+            }
           }
         }
       }
+    }
+
+    // 4a. DevTools Realtime Path & Avoidance Vectors (All Monsters)
+    if (this.showMonsterPaths) {
+      this.ctx.save();
+      for (let i = 0; i < this.monsterPool.count; i++) {
+        const m = this.monsterPool.getActive(i);
+        if (!m || m.state === 'Death') continue;
+
+        // 1. Multi-segment Calculated Path contouring obstacles (or dashed sightline if no path)
+        if (m.pathLength > 0 && m.pathIndex < m.pathLength) {
+          // Draw the true planned path route contouring around obstacles
+          this.ctx.beginPath();
+          this.ctx.setLineDash([]);
+          this.ctx.lineWidth = 1.6;
+          this.ctx.strokeStyle = m.lastProbeBlocked ? 'rgba(245, 158, 11, 0.85)' : 'rgba(56, 189, 248, 0.85)';
+          this.ctx.moveTo(m.x, m.y);
+
+          for (let p = m.pathIndex; p < m.pathLength; p++) {
+            this.ctx.lineTo(m.pathX[p], m.pathY[p]);
+          }
+          this.ctx.stroke();
+
+          // Draw small waypoint nodes along the planned route
+          this.ctx.fillStyle = m.lastProbeBlocked ? '#fbbf24' : '#38bdf8';
+          for (let p = m.pathIndex; p < m.pathLength; p++) {
+            this.ctx.beginPath();
+            this.ctx.arc(m.pathX[p], m.pathY[p], 2.0, 0, Math.PI * 2);
+            this.ctx.fill();
+          }
+
+          // Optional dashed straight sightline to show deviation between line-of-sight and detour
+          if (m.lastProbeBlocked) {
+            this.ctx.beginPath();
+            this.ctx.setLineDash([3, 4]);
+            this.ctx.lineWidth = 0.9;
+            this.ctx.strokeStyle = 'rgba(239, 68, 68, 0.45)';
+            this.ctx.moveTo(m.x, m.y);
+            this.ctx.lineTo(this.player.x, this.player.y);
+            this.ctx.stroke();
+          }
+        } else {
+          // Fallback direct line if no path nodes
+          this.ctx.beginPath();
+          this.ctx.setLineDash([4, 4]);
+          this.ctx.lineWidth = 1.2;
+          this.ctx.strokeStyle = m.lastProbeBlocked ? 'rgba(239, 68, 68, 0.75)' : 'rgba(56, 189, 248, 0.65)';
+          this.ctx.moveTo(m.x, m.y);
+          this.ctx.lineTo(this.player.x, this.player.y);
+          this.ctx.stroke();
+        }
+
+        // 2. Realtime steering/movement vector arrow (bright green)
+        if (m.lastMoveDirX !== 0 || m.lastMoveDirY !== 0) {
+          const steerLen = 28;
+          const arrowX = m.x + m.lastMoveDirX * steerLen;
+          const arrowY = m.y + m.lastMoveDirY * steerLen;
+
+          this.ctx.beginPath();
+          this.ctx.setLineDash([]);
+          this.ctx.lineWidth = 2.0;
+          this.ctx.strokeStyle = '#22c55e';
+          this.ctx.moveTo(m.x, m.y);
+          this.ctx.lineTo(arrowX, arrowY);
+          this.ctx.stroke();
+
+          // Arrowhead tip
+          this.ctx.fillStyle = '#22c55e';
+          this.ctx.beginPath();
+          this.ctx.arc(arrowX, arrowY, 2.5, 0, Math.PI * 2);
+          this.ctx.fill();
+        }
+
+        // 3. Collision circle around monster
+        const mRad = m.isMiniBoss ? 12.0 : 8.0;
+        this.ctx.beginPath();
+        this.ctx.setLineDash([]);
+        this.ctx.lineWidth = 1.0;
+        this.ctx.strokeStyle = m.lastProbeBlocked ? '#f59e0b' : '#38bdf8';
+        this.ctx.arc(m.x, m.y, mRad, 0, Math.PI * 2);
+        this.ctx.stroke();
+      }
+      this.ctx.restore();
     }
 
     // 4b. Draw Skill Effects (Ground AoEs & Below Player Decals)
@@ -5850,18 +6306,12 @@ export class GameEngine {
       this.ctx.save();
       this.ctx.textAlign = 'center';
       if (dn.text) {
-        this.ctx.font = this.getFont(2.8);
+        const fontSize = dn.text === 'LEVEL UP!' ? 3.2 : 2.8;
+        this.ctx.font = this.getFont(fontSize);
         this.ctx.fillStyle = '#000000';
         this.ctx.fillText(dn.text, dn.x + 0.6, dn.y + 0.6);
         this.ctx.fillStyle = dn.color;
         this.ctx.fillText(dn.text, dn.x, dn.y);
-      } else if (dn.amount === 0) {
-        // Special Visual Callouts (e.g. LEVEL UP!)
-        this.ctx.font = this.getFont(3.2);
-        this.ctx.fillStyle = '#000000';
-        this.ctx.fillText('LEVEL UP!', dn.x + 0.6, dn.y + 0.6);
-        this.ctx.fillStyle = dn.color;
-        this.ctx.fillText('LEVEL UP!', dn.x, dn.y);
       } else {
         this.ctx.font = this.getFont(2.5);
         this.ctx.fillStyle = '#000000';
@@ -6091,7 +6541,10 @@ export class GameEngine {
 
       this.ctx.fillStyle = '#ffffff';
       this.ctx.font = this.getFont(8);
-      if (this.player.maxEnergyShield > 0 && this.player.hasEldritchBattery) {
+      if (this.player.hasBloodMagic) {
+        this.ctx.fillStyle = '#ef4444';
+        this.ctx.fillText('0 MP', barX + barW / 2, vPanelY + 45);
+      } else if (this.player.maxEnergyShield > 0 && this.player.hasEldritchBattery) {
         this.ctx.fillText(`${Math.round(this.player.mana)} / ${this.player.maxMana} MP  |  ${Math.round(this.player.energyShield)} / ${Math.round(this.player.maxEnergyShield)} ES`, barX + barW / 2, vPanelY + 45);
       } else {
         this.ctx.fillText(`${Math.round(this.player.mana)} / ${this.player.maxMana} MP`, barX + barW / 2, vPanelY + 45);
@@ -6731,7 +7184,10 @@ export class GameEngine {
 
     this.ctx.fillStyle = '#ffffff';
     this.ctx.font = this.getFont(7);
-    if (this.player.maxEnergyShield > 0 && this.player.hasEldritchBattery) {
+    if (this.player.hasBloodMagic) {
+      this.ctx.fillStyle = '#ef4444';
+      this.ctx.fillText('0 MP', 165, 215);
+    } else if (this.player.maxEnergyShield > 0 && this.player.hasEldritchBattery) {
       this.ctx.fillText(`${Math.round(this.player.mana)} / ${this.player.maxMana} MP  |  ${Math.round(this.player.energyShield)} / ${Math.round(this.player.maxEnergyShield)} ES`, 130, 215);
     } else {
       this.ctx.fillText(`${Math.round(this.player.mana)} / ${this.player.maxMana} MP`, 165, 215);
@@ -6957,8 +7413,10 @@ export class GameEngine {
         const sx = gridStartX + col * (slotSize + gap);
         const sy = gridStartY + row * (slotSize + gap);
 
+        const isMarked = this.isDiscardMode && this.markedForDiscard.has(i);
         const isHover = this.mouseX >= sx && this.mouseX <= sx + slotSize && this.mouseY >= sy && this.mouseY <= sy + slotSize;
-        const bg = isHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice';
+        // When marked for discard or hovered by mouse, display the active buttonHovered9-Slice frame
+        const bg = (isMarked || isHover) ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice';
         this.draw9Slice(bg, sx, sy, slotSize, slotSize);
 
         const item = this.inventory[i];
@@ -7000,22 +7458,50 @@ export class GameEngine {
         }
       }
 
-      // Trash / Destroy Slot (Aligned with column 1)
+      // Trash / Confirm Discard Button (Aligned with column 1)
       const trashX = gridStartX;
       const trashY = gridStartY + 4 * (slotSize + gap) + 16;
       const trashSize = 44;
       const isHoverTrash = this.mouseX >= trashX && this.mouseX <= trashX + trashSize && this.mouseY >= trashY && this.mouseY <= trashY + trashSize;
-      this.draw9Slice(isHoverTrash ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', trashX, trashY, trashSize, trashSize);
+      const trashBtnFrame = (this.isDiscardMode || isHoverTrash) ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice';
+      this.draw9Slice(trashBtnFrame, trashX, trashY, trashSize, trashSize);
 
-      // Red X icon
-      this.ctx.strokeStyle = isHoverTrash ? '#ef4444' : '#991b1b';
-      this.ctx.lineWidth = 3;
-      this.ctx.beginPath();
-      this.ctx.moveTo(trashX + 12, trashY + 12);
-      this.ctx.lineTo(trashX + trashSize - 12, trashY + trashSize - 12);
-      this.ctx.moveTo(trashX + trashSize - 12, trashY + 12);
-      this.ctx.lineTo(trashX + 12, trashY + trashSize - 12);
-      this.ctx.stroke();
+      if (this.isDiscardMode) {
+        // Green Checkmark icon (Confirm Discard)
+        this.ctx.save();
+        this.ctx.strokeStyle = isHoverTrash ? '#4ade80' : '#22c55e';
+        this.ctx.lineWidth = 3.5;
+        this.ctx.lineCap = 'round';
+        this.ctx.lineJoin = 'round';
+        this.ctx.beginPath();
+        // Checkmark geometry inside 44x44 slot
+        this.ctx.moveTo(trashX + 11, trashY + 23);
+        this.ctx.lineTo(trashX + 19, trashY + 31);
+        this.ctx.lineTo(trashX + 33, trashY + 13);
+        this.ctx.stroke();
+
+        // Counter of marked items if > 0
+        if (this.markedForDiscard.size > 0) {
+          this.ctx.fillStyle = '#fef08a';
+          this.ctx.font = this.getFont(6);
+          this.ctx.textAlign = 'right';
+          this.ctx.fillText(`${this.markedForDiscard.size}`, trashX + trashSize - 4, trashY + trashSize - 4);
+          this.ctx.textAlign = 'start';
+        }
+        this.ctx.restore();
+      } else {
+        // Red X icon (Enter Discard Mode)
+        this.ctx.save();
+        this.ctx.strokeStyle = isHoverTrash ? '#ef4444' : '#991b1b';
+        this.ctx.lineWidth = 3;
+        this.ctx.beginPath();
+        this.ctx.moveTo(trashX + 12, trashY + 12);
+        this.ctx.lineTo(trashX + trashSize - 12, trashY + trashSize - 12);
+        this.ctx.moveTo(trashX + trashSize - 12, trashY + 12);
+        this.ctx.lineTo(trashX + 12, trashY + trashSize - 12);
+        this.ctx.stroke();
+        this.ctx.restore();
+      }
 
       // Sort Bag Button (Right-aligned under column 5)
       const sortW = 108;
@@ -9154,6 +9640,14 @@ export class GameEngine {
         this.showTileCoords = !this.showTileCoords;
         return true;
       }
+
+      // Column 3 Tool 3: Toggle Monster Paths Overlay (Mini-Boss & Boss)
+      const pathsY = topY + 22 + 6 * (btnH + btnGap);
+      if (x >= col3X && x <= col3X + colW && y >= pathsY && y <= pathsY + btnH) {
+        audio.play('ui_click', 0.6);
+        this.showMonsterPaths = !this.showMonsterPaths;
+        return true;
+      }
     }
 
     // --- GENERAL TAB CONTENT (IN-GAME ONLY) ---
@@ -9532,6 +10026,16 @@ export class GameEngine {
       this.ctx.fillStyle = this.showTileCoords ? '#38bdf8' : (isCoordsHover ? '#ffffff' : '#94a3b8');
       this.ctx.font = this.getFont(8);
       this.ctx.fillText(`TILE COORDS: ${this.showTileCoords ? 'ON' : 'OFF'}`, col3X + colW / 2, coordsY + 23);
+
+      // Tool 3: Toggle Monster Paths Overlay Button (Mini-Boss & Boss)
+      const pathsY = topY + 22 + 6 * (btnH + btnGap);
+      const isPathsHover = this.mouseX >= col3X && this.mouseX <= col3X + colW && this.mouseY >= pathsY && this.mouseY <= pathsY + btnH;
+      const pathsSlice = this.showMonsterPaths ? 'buttonPressed9-Slice' : (isPathsHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice');
+      this.draw9Slice(pathsSlice, col3X, pathsY, colW, btnH);
+      this.ctx.textAlign = 'center';
+      this.ctx.fillStyle = this.showMonsterPaths ? '#4ade80' : (isPathsHover ? '#ffffff' : '#94a3b8');
+      this.ctx.font = this.getFont(8);
+      this.ctx.fillText(`MONSTER PATHS: ${this.showMonsterPaths ? 'ON' : 'OFF'}`, col3X + colW / 2, pathsY + 23);
     }
 
     // ==========================================

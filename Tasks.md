@@ -1007,8 +1007,146 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
     - Em `renderFloors()`, adicionada sobreposição de 1 pixel (`TILE_SIZE + 1`, resultando em 17x17px para cada tile de 16x16px).
     - Evita que arredondamentos de ponto flutuante durante transformações de câmera e zoom (ex: 3.9x) exponham o fundo escuro da tela entre as bordas de tiles adjacentes.
   - **Eliminação de Frestas entre Paredes e Props (`GameEngine.ts`):**
-    - No desenho da fila de Y-Sort para itens do tipo `prop`, as texturas de paredes contíguas e estruturas agora usam sobreposição horizontal e vertical (`propTex.width + 1`, `propTex.height + 1`), garantindo emendas sólidas e perfeitas.
-  - Versão incrementada para `v0.1.058 ALPHA`.
+- [x] **[TASK-38] Correção do Bug Visual de Texto Flutuante "LEVEL UP!" Azul Espúrio (v0.1.059 ALPHA):**
+  - **Identificação da Causa Raiz:**
+    - No loop de desenho de números de dano (`damageNumberPool`), havia uma cláusula cega `else if (dn.amount === 0)` que renderizava o texto `'LEVEL UP!'` para qualquer instância que não tivesse texto definido e cujo valor numérico fosse `0`.
+    - Quando monstros sofriam dano periódico (DoT de queimadura ou aura Solar Corona) e tinham `applyMonsterDamage(m, 0, false)` chamado para processar o golpe letal final, ou quando sofriam absorção de dano / impactos elementais frios ou de raio onde a quantidade resultava em 0, era alocado um `DamageNumber` com `amount = 0` e cor elemental azul ciano (`#38bdf8`), fazendo com que o texto "LEVEL UP!" azul subisse espuriamente sobre monstros ou perto do herói.
+  - **Correções Implementadas:**
+    - **Definição Explícita de Texto:** Em `triggerLevelUp()`, o callout agora define explicitamente `dn.text = 'LEVEL UP!'` e cor dourada `#fde047`.
+    - **Remoção do Fallback Cego:** No renderizador, removida a ramificação `else if (dn.amount === 0)` que forçava a string 'LEVEL UP!'. O texto só é desenhado se `dn.text` for uma string não vazia (`fontSize = dn.text === 'LEVEL UP!' ? 3.2 : 2.8`).
+    - **Guarda em Dano Zero:** Em `applyMonsterDamage()`, se `rawDamage <= 0`, o processamento agora evita criar números de dano zerados ou disparar pacotes multiplayer vazios de dano.
+- [x] **[TASK-39] Sistema Anti-Stuck e Desvio Inteligente de Obstáculos para Monstros (v0.1.060 ALPHA):**
+  - **Identificação das Causas de Bloqueio:**
+    - Monstros normais, ao renascerem após a morte (`deathTimer <= 0`), eram posicionados com coordenadas puramente aleatórias (`m.x = 100 + Math.random() * 1200; m.y = 80 + Math.random() * 1200`), sem validação de colisão (`findSafeSpawnTile`), o que podia fazê-los surgir dentro de árvores mortas (`prop_tree_dead`), rochas ou paredes sólidas.
+    - O afixo tático `blink` teleportava o monstro para uma distância angular arbitrária sem validação de caminhabilidade no ponto de chegada.
+    - O algoritmo de perseguição linear em linha reta (`dx`, `dy`) não possuía rota de contorno tangencial: se um obstáculo sólido bloqueasse os eixos X e Y diretamente, o monstro empacava contra o prop indefinidamente.
+  - **Correções e Melhorias Implementadas (`GameEngine.ts`):**
+    - **Spawn Seguro em Respawn e Teleporte:** Tanto o respawn contínuo de monstros comuns quanto a evasão do afixo `blink` agora invocam obrigatoriamente `findSafeSpawnTile()`, garantindo que os monstros sempre iniciem em solo 100% caminhável.
+    - **Raio de Colisão Adaptativo por Porte:** Monstros de grande porte (`isMiniBoss`) agora utilizam raio de colisão de 12px (em vez de 8px padrão), compatível com seu tamanho visual expandido.
+    - **Direcionamento Tangencial e Desvio de Obstáculos:** Se a rota direta em direção ao herói estiver bloqueada, o monstro testa vetores ortogonais tangenciais (+90° e -90° em relação à linha de visão), permitindo contornar árvores, pilares e pedregulhos com fluidez.
+    - **Detector Acumulador de Bloqueio (Unstuck Timer):** Se o monstro não conseguir se mover em nenhum eixo por mais de 0.35s, ativa um vetor temporário de escape lateral. Se permanecer preso por mais de 1.0s (ex: cercado em canto fechado), o sistema o desloca automaticamente para a coordenada segura mais próxima via `findSafeSpawnTile()`.
+- [x] **[TASK-40] Remoção de Tags Redundantes de Raridade nos Nomes de Monstros (v0.1.061 ALPHA):**
+  - **Identificação da Redundância Visual:**
+    - Monstros de raridade especial (Boss, Mini-Boss, Elite, Champion) exibiam prefixos textuais entre colchetes em seus títulos acima da barra de vida (ex: `[MINI-BOSS] GOREFANG THE BEHEMOTH`, `[BOSS] MALAKOR`, `[ELITE]`, `[CHAMPION]`).
+    - Como o jogo já possui o ícone gráfico dedicado de caveira de raridade (`Skull`) posicionado logo abaixo da barra de vida com cores distintas para cada tier (azul para Champion, amarelo para Elite, roxo para Mini-Boss e vermelho para Boss), os prefixos textuais eram redundantes e poluíam visualmente o cabeçalho das criaturas.
+  - **Alteração Realizada (`GameEngine.ts`):**
+    - Removida a montagem do `badgePrefix` (`[BOSS] `, `[MINI-BOSS] `, `[ELITE] `, `[CHAMPION] `).
+    - O texto acima da barra agora exibe exclusivamente o nome limpo da criatura (`m.name.toUpperCase()`), preservando a cor temático-cromática da fonte e as caveirinhas de raridade.
+- [x] **[TASK-41] Prioridade Proativa de Contorno de Obstáculos e Linhas de Traçado no DevTools (v0.1.062 ALPHA):**
+  - **Inversão de Prioridade no Movimento (Proactive Obstacle Steering):**
+    - Em vez de tentar mover em linha reta e reagir apenas após trombar na árvore ou parede, os monstros agora realizam um teste antecipado (*lookahead probe*) à frente no vetor do herói (`m.x + normDx * probeDist`, `m.y + normDy * probeDist`).
+    - Se o caminho frontal estiver bloqueado por qualquer prop sólido ou quina, a prioridade número 1 torna-se contornar o obstáculo: calcula e testa as rotas tangenciais perpendiculares (+90° e -90°) e diagonais (45°), curvando proativamente antes de se chocar contra o obstáculo.
+    - O cálculo dinâmico é atualizado a cada frame (60 FPS), mantendo a fluidez de perseguição mesmo enquanto o jogador corre e altera sua trajetória continuamente.
+  - **Ferramenta de Debug no DevTools (`MONSTER PATHS: [ON / OFF]`):**
+    - Adicionado botão interativo na Coluna 3 da aba `DEVTOOLS` para visualização em tempo real das rotas de Mini-Bosses e Chefes.
+    - Linha tracejada projetada do monstro até o herói: ciano quando a linha de visão direta estiver desobstruída e vermelha quando houver obstáculo sólido à frente.
+    - Vetor de direcionamento ativo desenhado como seta verde brilhante partindo da criatura, exibindo a rota exata de contorno tangencial em tempo real.
+    - Círculo de colisão destacado em volta do corpo da criatura (12px para Mini-Boss / Boss).
+- [x] **[TASK-42] Resolução de Pontos Cegos da IA com Varredura Multi-Ângulo de 8 Raios (v0.1.063 ALPHA):**
+  - **Identificação do Ponto Cego Visualizado:**
+    - Como visto no traçado visual vermelho/verde enviado pelo usuário, quando um monstro se encontrava entre dois props (ex: árvore morta `prop_tree_dead` à sua direita e pedra à sua frente) e o jogador estava na diagonal oposta, testar unicamente os vetores rígidos de 90° e 45° falhava porque um dos lados batia no segundo obstáculo enquanto o outro forçava 25% do avanço reto contra a árvore, resultando num vetor que apontava para o vazio/trás e travando o monstro.
+  - **Implementação do Algoritmo Multi-Ray Clearance Scoring (`GameEngine.ts`):**
+    - **Varredura Angular em Leque de 8 Raios:** Ao detectar obstrução à frente, o monstro projeta 8 feixes angulares relativos à sua linha de visão: `[±30°, ±60°, ±90°, ±120°]`.
+    - **Validação Dupla de Passo e Folga:** Cada raio valida tanto o passo imediato (`stepDist`) quanto a folga antecipada do corredor (`candidateDist = stepDist * 1.5 + mRadius + 8px`).
+    - **Sistema de Pontuação e Coesão de Desvio:**
+      - Cada ângulo viável pontua pelo produto escalar com a direção do jogador (`dotToPlayer * 10.0`), favorecendo o caminho que contorna mais rápido em direção ao herói.
+      - Recebe bônus de consistência (`+5.0`) para manter o lado de contorno já iniciado, evitando indecisão ou oscilação entre lados.
+    - **Movimento Diagonal Nativo com Fallback em Eixos:** Tenta primeiro o passo diagonal composto; se raspar na quina, desliza nos eixos livres X ou Y sem interrupção.
+  - Versão incrementada para `v0.1.063 ALPHA`.
+- [x] **[TASK-43] Pathfinding em Grade (BFS Zero-GC) para Mini-Bosses e Chefes com Visualização Real de Rota Curva (v0.1.064 ALPHA):**
+  - **Identificação da Limitação Anterior:**
+    - A linha exibida pelo botão `MONSTER PATHS` no DevTools era uma linha direta estática entre o monstro e o jogador, desenhada de ponta a ponta sem refletir o caminho multi-ponto e a rota de contorno calculada ao redor de obstáculos.
+    - Mini-Bosses e Chefes que encontravam formações rochosas ou florestas densas precisavam de um planejador de caminho em grade autoritativo para planejar e percorrer rotas ótimas sem ficar presos em labirintos de props.
+  - **Pathfinding em Grade com Zero-GC no `ProceduralMapEngine`:**
+    - Implementado `findPath(startX, startY, targetX, targetY, outPathX, outPathY, maxWaypoints)` executando Breadth-First-Search (BFS) na grade espacial de colisão 64x64 (4096 tiles).
+    - **Anti-Alocação Total (Zero-GC):** Utiliza buffers estáticos pré-alocados (`PATH_QUEUE`, `PATH_PARENT`, `PATH_VISITED_STAMP`, `PATH_REV_X`, `PATH_REV_Y`) e carimbo de iteração (`pathSearchIteration`), eliminando chamadas a `new` e loops de limpeza de memória no tick de 60 FPS.
+    - Se o alvo for inalcançável diretamente ou estiver dentro de um obstáculo, calcula o caminho ótimo até o tile caminhável mais próximo da linha de visão.
+  - **Navegação de Waypoints para Mini-Bosses e Chefes (`GameEngine.ts`):**
+    - Adicionados buffers de waypoints por entidade (`pathX`, `pathY`, `pathLength`, `pathIndex`, `pathRecalcTimer`).
+    - Recálculo dinâmico a 4 Hz (a cada 0.25s) ou imediatamente ao bloquear.
+    - O monstro segue os nós do caminho sequencialmente, avançando de waypoint quando entra no raio de proximidade (10px).
+  - **Traçado Visual Fiel no DevTools (`MONSTER PATHS: ON`):**
+    - A linha desenhada no DevTools agora é uma polilinha contínua renderizada através de todos os waypoints planejados (`m.pathX[p]`, `m.pathY[p]`), mostrando a linha curvando e contornando os obstáculos no mapa em tempo real.
+    - Desenha nós visuais circulares em cada vértice do caminho e linha tracejada sutil de desvio quando houver bloqueio frontal.
+  - Versão incrementada para `v0.1.064 ALPHA`.
+- [x] **[TASK-44] Travessia de Props para Mini-Bosses e Chefes (Boss Prop Phase-Through) (v0.1.065 ALPHA):**
+  - **Motivação de Design & Gameplay:**
+    - Mini-Bosses e Chefes são criaturas de porte colossal (ex: Ironcrusher Warlord). Ter que contornar tocos de árvore seca (`prop_tree_dead`) ou pequenas pedras reduzia a imponência da criatura e permitia exploits de kiting onde o jogador ficava dando voltas em torno de um único toco.
+    - Prepara o terreno para o futuro sistema de destruição física de props com tremor de tela na caminhada de monstros colossais.
+  - **Regra de Colisão Diferenciada (`ProceduralMapEngine.ts`):**
+    - Adicionado suporte ao parâmetro `ignoreProps` em `isWalkable()`, `findPath()` e `findSafeSpawnTile()`.
+    - **Ignorado por Chefes:** Props estruturais e decorativos (`COLLISION_SOLID_PROP` - árvores, pedras, santuários) e destrutíveis (`COLLISION_DESTRUCTIBLE` - barris, caixas). Mini-Bosses e Chefes atravessam esses elementos sem sofrer retenção ou desvio forçado.
+    - **Respeitado por Chefes:** Bordas absolutas do mapa e paredes sólidas de masmorra (`COLLISION_WALL`), além de água profunda (`COLLISION_WATER`).
+  - **Navegação Agressiva e Direta (`GameEngine.ts`):**
+    - Mini-Bosses e Chefes calculam suas rotas de perseguição e realizam passos físicos considerando props livres, mantendo perseguição direta, imponente e sem risco de ficarem empacados em árvores ou rochas.
+  - Versão incrementada para `v0.1.065 ALPHA`.
+- [x] **[TASK-45] Unificação de Travessia de Props e Pathfinding para Todos os Monstros + Bloqueio de Movimento do Jogador com Telas/Modais Abertos (v0.1.066 ALPHA):**
+  - **Travessia de Props e Pathfinding BFS para Todos os Monstros (`GameEngine.ts`):**
+    - A regra de ignorar props estruturais e decorativos (`COLLISION_SOLID_PROP` - árvores, pedras, santuários) e destrutíveis (`COLLISION_DESTRUCTIBLE`) foi estendida para **100% dos monstros do jogo** (comuns, campeões, elites, mini-bosses e chefes).
+    - Todos os monstros agora navegam utilizando o sistema de Pathfinding em Grade BFS (`mapEngine.findPath` a 4Hz), contornando com precisão exclusivamente paredes de masmorras/bordas do mapa (`COLLISION_WALL`) e água profunda (`COLLISION_WATER`).
+    - O visualizador de rotas do DevTools (`MONSTER PATHS: ON`) agora projeta as polilinhas reais e nós de waypoints para todas as criaturas ativas no mapa.
+  - **Trava de Segurança Estrita de Movimento com Janelas Abertas (`GameEngine.ts`):**
+    - Identificado que o herói continuava respondendo a teclas de movimentação (WASD/Setas) ou cliques do mouse mesmo enquanto telas de interface estavam ativas.
+    - Implementada trava rígida: quando `activeView !== 'game'` (mochila/inventário, árvore de passivas, ascendências, grimório de magias, mapa mundi ou configurações) ou quando houver diálogo de NPC ativo (`activeNPCId`), todo o vetor de movimento manual (`vx`, `vy`), `isMoving` e o alvo de clique (`targetMovePos`) são estritamente zerados/bloqueados.
+    - Ao alternar abas via atalhos de teclado (`I`, `P`, `K`, `B`, `M`), via clique no topo do HUD, via barra de utilidades ou pressionando `Escape`, o conjunto de teclas pressionadas (`this.keys.clear()`) e o alvo de movimento são limpos imediatamente.
+    - Adicionado listener de `window.blur` para evitar que teclas fiquem presas ao perder o foco da janela.
+  - Versão incrementada para `v0.1.066 ALPHA`.
+- [x] **[TASK-46] Keystone Toxic Catalyst: Detonação de Miasma Tóxico e Proliferação de Veneno ao Morrer (v0.1.067 ALPHA):**
+  - **Mecânica da Keystone:**
+    - Ao alocar `Toxic Catalyst` (constelação *The Night Serpent*, nó `505`, tag `poisonProlif`), monstros envenenados que forem eliminados detonam instantaneamente em uma nuvem cáustica de **Miasma Tóxico** (`toxic_miasma.png`).
+  - **Arte do Spritesheet de Miasma (`toxic_miasma.png`):**
+    - Criado spritesheet horizontal de 384x64 px (6 frames de 64x64 px) em Pixel Art 16-bit com borbulhas, névoa esmeralda corrosiva e esporos tóxicos em expansão circular (raio ~80px).
+    - Gerador automatizado em `scripts/generate_passive_toxic_miasma.js` e textura integrada no carregador `skill_toxic_miasma`.
+  - **Sistema de DoT de Veneno e Detonação em Área (`GameEngine.ts`):**
+    - Adicionados campos de veneno na entidade `Monster` (`poisonTimer`, `poisonDps`, `poisonTickTimer`).
+    - Dano periódico a cada 0.5s com números de dano flutuantes em verde tóxico vívido (`#4ade80`).
+    - Exibição dinâmica do ícone de debuff de veneno (`tex_debuff_poison`) abaixo da barra de vida dos monstros afetados.
+    - **Proliferação e Nuvem Contínua:** Ao morrer com veneno ativo, gera o efeito de solo `ActiveSkillEffect` com formato `continuous_dot`, causando dano contínuo aos inimigos que pisarem no miasma por 3.0s e propagando imediatamente o veneno para todos os monstros vivos no raio de 80px.
+- [x] **[TASK-47] Rebalanceamento do Miasma Tóxico & Keystone Chaos Inoculation (v0.1.068 ALPHA):**
+  - **Rebalanceamento do Miasma Tóxico (`Toxic Catalyst`):**
+    - Reduzido o dano geral da nuvem de miasma tóxico e piso corrosivo pela metade: piso base reduzido de 12.0 para 6.0 e escala de DPS diminuída para 50% (`Math.max(6.0, m.poisonDps * 0.5)`).
+  - **Implementação da Keystone Chaos Inoculation (Nó 506):**
+    - Localizada na constelação *The Night Serpent*, conectada aos nós 504 e 505 com ícone cósmico `keystone_void`.
+    - **Vida Máxima Fixada em 1:** Ativação de `maxLifeOverride: 1`, forçando rigorosamente `player.maxHp = 1` e `player.hp = Math.min(player.hp, 1)` em `recalculateStats()`.
+    - **Imunidade Total a Caos / Cósmico:** Ativação de `chaosImmune: 1.0`, garantindo 100% de Resistência ao Caos (`player.resists.chaos = 100%`, contornando o teto normal de 75%), além de expurgar e imunizar o herói contra o status de veneno (`playerPoisonTimer = 0`).
+    - **+30% More Energy Shield:** Aplicação direta do multiplicador de +30% More ES em `moreEnergyShieldPct` sobre o valor total de Escudo de Energia.
+- [x] **[TASK-48] Padronização Cósmica: Cosmic Decay (-10% Res), Cosmic Blade & Suporte a DoTs no Dummie (v0.1.069 ALPHA):**
+  - **Padronização Conceitual Cósmica:**
+    - Substituição do conceito de "Veneno/Poison" por **Cosmic Decay** (tipo de dano Cósmico com cor tema roxo cósmico `#c084fc`).
+    - Habilidade do Rogue renomeada de `POISON BLADE` para `COSMIC BLADE` com status `COSMIC DECAY (-10% RES) (5.00S)`.
+    - Keystone 505 renomeada de `Toxic Catalyst` para `Cosmic Catalyst`.
+    - Miasma no solo padronizado como `COSMIC MIASMA` gerando `COSMIC DECAY (-10% RES)`.
+  - **Efeito Negativo do Cosmic Decay (-10% Resistência Cósmica):**
+    - Alvos sob o efeito de `Cosmic Decay` sofrem fragmentação de resistência cósmica: ataques cósmicos subsequentes recebem amplificação multiplicativa direta de +10% de dano (`finalDmg * 1.10`).
+  - **Restrição Estrita de Infecção por Habilidades Cósmicas:**
+    - O efeito de `Cosmic Decay` agora só pode ser originado por habilidades que causam dano Cósmico (`Cosmic Blade`, `Cosmic Miasma`, ou habilidades com dano Cósmico/Chaos), impedindo que habilidades físicas ou elementais ativem miasmas indevidamente.
+  - **Suporte Total a DoTs e Testes no Boneco de Treino (Target Dummie):**
+    - Corrigido o loop de simulação para processar ticks contínuos de DoTs (`Cosmic Decay`, `Burn`, `Shock`) diretamente no `Target Dummie` e no `Remiott`, mantendo-os pacíficos e com vida cheia enquanto exibem números flutuantes em roxo cósmico (`#c084fc`) e laranja de fogo (`#f97316`).
+- [x] **[TASK-49] Keystone Blood Magic: Custo de Vida em Habilidades & 15% More Life (v0.1.070 ALPHA):**
+  - **Mecânica da Keystone Blood Magic (Nó 605):**
+    - Localizada na constelação *The Blood Reaper*, conectada aos nós 603 e 606 com ícone `keystone_blood`.
+    - **Remoção Completa de Mana:** `baseMaxMana = 0`, `player.maxMana = 0` e `player.mana = 0`.
+    - **+15% More Maximum Life:** Multiplicador multiplicativo de `moreLife: 0.15` aplicado diretamente sobre a vida base total (`baseMaxHp *= 1.15`).
+    - **Conjuração com Gasto de Vida (`castSkill`):** Habilidades ativas consomem diretamente a vida atual do jogador (`player.hp -= skill.manaCost`), com trava de segurança para impedir que a habilidade seja conjurada caso a vida atual seja menor ou igual ao custo de vida necessário (mantendo o herói vivo).
+- [x] **[TASK-50] Sistema de Seleção Múltipla de Descarte de Itens no Inventário (v0.1.071 ALPHA):**
+  - **Fluxo do Modo Descarte (`isDiscardMode`):**
+    - Clicar no botão `X` da mochila entra no Modo Descarte: o ícone do botão muda para um visto/check verde (`#22c55e` / `#4ade80`).
+    - No Modo Descarte, o jogador clica slot por slot para marcar os itens que deseja descartar.
+    - O slot do item marcado utiliza o sprite oficial de destaque `buttonHovered9-Slice` (o mesmo sprite de quando o mouse passa sobre o slot), removendo qualquer camada vermelha ou contorno externo para uma estética limpa e nativa do jogo.
+    - Clicar novamente em um item marcado o desmarca e restaura a moldura normal `buttonNormal9-Slice`.
+    - O botão de visto exibe um contador amarelo no canto inferior direito com a quantidade de itens marcados.
+  - **Proteção Estrita de Itens Favoritos (`isLocked`):**
+    - Itens marcados como Favorito (estrelinha amarela) **não podem ser selecionados para descarte**. Ao tentar clicar, o clique é rejeitado com o som `ui_reject`.
+  - **Confirmação e Limpeza:**
+    - Ao clicar no botão de visto verde, todos os itens marcados são destruídos da mochila com som de descarte e o modo é encerrado.
+    - Se nenhum item estiver marcado, clicar no visto apenas cancela e fecha o Modo Descarte sem alterações.
+    - Alternar abas, fechar o inventário com `I` ou pressionar `Escape` cancela o Modo Descarte com segurança.
+  - Versão incrementada para `v0.1.071 ALPHA`.
+
+
+
+
+
 
 
 

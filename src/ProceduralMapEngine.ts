@@ -610,14 +610,18 @@ export class ProceduralMapEngine {
     return this.collisionGrid[gy * MAP_GRID_SIZE + gx];
   }
 
-  public isWalkable(worldX: number, worldY: number, radius: number = 6): boolean {
+  public isWalkable(worldX: number, worldY: number, radius: number = 6, ignoreProps: boolean = false): boolean {
     // Check 4 bounding points around entity circle
     const c1 = this.getCollisionAt(worldX - radius, worldY - radius);
     const c2 = this.getCollisionAt(worldX + radius, worldY - radius);
     const c3 = this.getCollisionAt(worldX - radius, worldY + radius);
     const c4 = this.getCollisionAt(worldX + radius, worldY + radius);
 
-    const isSolid = (c: number) => c === COLLISION_WALL || c === COLLISION_SOLID_PROP || c === COLLISION_DESTRUCTIBLE || c === COLLISION_WATER;
+    const isSolid = (c: number) => {
+      if (c === COLLISION_WALL || c === COLLISION_WATER) return true;
+      if (!ignoreProps && (c === COLLISION_SOLID_PROP || c === COLLISION_DESTRUCTIBLE)) return true;
+      return false;
+    };
     return !isSolid(c1) && !isSolid(c2) && !isSolid(c3) && !isSolid(c4);
   }
 
@@ -628,8 +632,8 @@ export class ProceduralMapEngine {
   }
 
   // Find the nearest safe walkable world coordinates starting from a target position
-  public findSafeSpawnTile(targetX: number = 512, targetY: number = 512, radius: number = 8): { x: number; y: number } {
-    if (this.isWalkable(targetX, targetY, radius)) {
+  public findSafeSpawnTile(targetX: number = 512, targetY: number = 512, radius: number = 8, ignoreProps: boolean = false): { x: number; y: number } {
+    if (this.isWalkable(targetX, targetY, radius, ignoreProps)) {
       return { x: targetX, y: targetY };
     }
 
@@ -646,7 +650,7 @@ export class ProceduralMapEngine {
           if (gx >= 2 && gx < MAP_GRID_SIZE - 2 && gy >= 2 && gy < MAP_GRID_SIZE - 2) {
             const wx = gx * TILE_SIZE + TILE_SIZE / 2;
             const wy = gy * TILE_SIZE + TILE_SIZE / 2;
-            if (this.isWalkable(wx, wy, radius)) {
+            if (this.isWalkable(wx, wy, radius, ignoreProps)) {
               return { x: wx, y: wy };
             }
           }
@@ -655,6 +659,155 @@ export class ProceduralMapEngine {
     }
 
     return { x: targetX, y: targetY };
+  }
+
+  // Pre-allocated static buffers for Zero-GC grid BFS pathfinding (4096 tiles max)
+  private static readonly PATH_QUEUE = new Uint16Array(4096);
+  private static readonly PATH_PARENT = new Int16Array(4096);
+  private static readonly PATH_VISITED_STAMP = new Uint32Array(4096);
+  private static readonly PATH_REV_X = new Float32Array(128);
+  private static readonly PATH_REV_Y = new Float32Array(128);
+  private static pathSearchIteration: number = 0;
+
+  /**
+   * Zero-GC Breadth-First-Search Pathfinding on the 64x64 spatial collision grid.
+   * Finds a safe walkable route around solid walls, rocks, and trees.
+   * Reuses pre-allocated typed arrays and a search iteration stamp to avoid any memory allocation or array clearance spikes.
+   */
+  public findPath(
+    startX: number,
+    startY: number,
+    targetX: number,
+    targetY: number,
+    outPathX: Float32Array,
+    outPathY: Float32Array,
+    maxWaypoints: number = 32,
+    ignoreProps: boolean = false
+  ): number {
+    const startGx = Math.max(0, Math.min(MAP_GRID_SIZE - 1, Math.floor(startX / TILE_SIZE)));
+    const startGy = Math.max(0, Math.min(MAP_GRID_SIZE - 1, Math.floor(startY / TILE_SIZE)));
+    const targetGx = Math.max(0, Math.min(MAP_GRID_SIZE - 1, Math.floor(targetX / TILE_SIZE)));
+    const targetGy = Math.max(0, Math.min(MAP_GRID_SIZE - 1, Math.floor(targetY / TILE_SIZE)));
+
+    // Already at target tile or invalid grid
+    if (startGx === targetGx && startGy === targetGy) {
+      outPathX[0] = targetX;
+      outPathY[0] = targetY;
+      return 1;
+    }
+
+    // Increment search stamp; reset if integer overflows
+    ProceduralMapEngine.pathSearchIteration++;
+    if (ProceduralMapEngine.pathSearchIteration === 0xFFFFFFFF) {
+      ProceduralMapEngine.PATH_VISITED_STAMP.fill(0);
+      ProceduralMapEngine.pathSearchIteration = 1;
+    }
+    const stamp = ProceduralMapEngine.pathSearchIteration;
+
+    const queue = ProceduralMapEngine.PATH_QUEUE;
+    const parent = ProceduralMapEngine.PATH_PARENT;
+    const visited = ProceduralMapEngine.PATH_VISITED_STAMP;
+
+    const startIdx = startGy * MAP_GRID_SIZE + startGx;
+    const targetIdx = targetGy * MAP_GRID_SIZE + targetGx;
+
+    let head = 0;
+    let tail = 0;
+
+    queue[tail++] = startIdx;
+    visited[startIdx] = stamp;
+    parent[startIdx] = -1;
+
+    let foundTargetIdx = -1;
+    let closestIdx = startIdx;
+    let closestDistSq = (startGx - targetGx) * (startGx - targetGx) + (startGy - targetGy) * (startGy - targetGy);
+
+    // 4 cardinal offsets: East, West, South, North
+    const dxs = [1, -1, 0, 0];
+    const dys = [0, 0, 1, -1];
+
+    // Search BFS queue up to 600 tile expansions for performance
+    while (head < tail && head < 600) {
+      const currIdx = queue[head++];
+      const cgx = currIdx % MAP_GRID_SIZE;
+      const cgy = Math.floor(currIdx / MAP_GRID_SIZE);
+
+      if (currIdx === targetIdx) {
+        foundTargetIdx = currIdx;
+        break;
+      }
+
+      // Track closest walkable tile reached in case target itself is inside a solid block or unreachable
+      const distSq = (cgx - targetGx) * (cgx - targetGx) + (cgy - targetGy) * (cgy - targetGy);
+      if (distSq < closestDistSq) {
+        closestDistSq = distSq;
+        closestIdx = currIdx;
+      }
+
+      for (let d = 0; d < 4; d++) {
+        const ngx = cgx + dxs[d];
+        const ngy = cgy + dys[d];
+
+        if (ngx < 0 || ngx >= MAP_GRID_SIZE || ngy < 0 || ngy >= MAP_GRID_SIZE) continue;
+
+        const nextIdx = ngy * MAP_GRID_SIZE + ngx;
+        if (visited[nextIdx] === stamp) continue;
+
+        const col = this.collisionGrid[nextIdx];
+        const isSolid = col === COLLISION_WALL || col === COLLISION_WATER || (!ignoreProps && (col === COLLISION_SOLID_PROP || col === COLLISION_DESTRUCTIBLE));
+        if (isSolid && nextIdx !== targetIdx) continue;
+
+        visited[nextIdx] = stamp;
+        parent[nextIdx] = currIdx;
+        queue[tail++] = nextIdx;
+
+        if (nextIdx === targetIdx) {
+          foundTargetIdx = nextIdx;
+          break;
+        }
+      }
+
+      if (foundTargetIdx !== -1) break;
+    }
+
+    const endIdx = foundTargetIdx !== -1 ? foundTargetIdx : closestIdx;
+    if (endIdx === startIdx) {
+      // Direct sightline fallback
+      outPathX[0] = targetX;
+      outPathY[0] = targetY;
+      return 1;
+    }
+
+    // Reconstruct path in reverse using static buffer
+    let curr = endIdx;
+    let revCount = 0;
+    const revX = ProceduralMapEngine.PATH_REV_X;
+    const revY = ProceduralMapEngine.PATH_REV_Y;
+
+    while (curr !== -1 && curr !== startIdx && revCount < 120) {
+      const gx = curr % MAP_GRID_SIZE;
+      const gy = Math.floor(curr / MAP_GRID_SIZE);
+      revX[revCount] = gx * TILE_SIZE + TILE_SIZE * 0.5;
+      revY[revCount] = gy * TILE_SIZE + TILE_SIZE * 0.5;
+      revCount++;
+      curr = parent[curr];
+    }
+
+    // Copy forward into output buffer up to maxWaypoints
+    let count = 0;
+    for (let i = revCount - 1; i >= 0 && count < maxWaypoints; i--) {
+      outPathX[count] = revX[i];
+      outPathY[count] = revY[i];
+      count++;
+    }
+
+    // Replace the final waypoint with the exact player target coordinates
+    if (count > 0) {
+      outPathX[count - 1] = targetX;
+      outPathY[count - 1] = targetY;
+    }
+
+    return count;
   }
 
   // ---------------------------------------------------------------------------
@@ -860,26 +1013,26 @@ export class ProceduralMapEngine {
         ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon"],
         ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon"],
         ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon"],
-        ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light"],
-        ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light"],
-        ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light"],
-        ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light"],
-        ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light"],
-        ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","grass_light","grass_light","grass_light","grass_light","grass_light","grass_light"]
+        ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon",null,null,null,null,null,null],
+        ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon",null,null,null,null,null,null],
+        ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon",null,null,null,null,null,null],
+        ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon",null,null,null,null,null,null],
+        ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon",null,null,null,null,null,null],
+        ["stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon","stone_dungeon",null,null,null,null,null,null]
       ],
       walls: [
-        ["wall_fv_town_t_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_t_south"],
-        ["wall_fv_town_pillar",0,0,0,0,0,0,0,0,0,0,"wall_fv_town_pillar"],
-        ["wall_fv_town_pillar",0,0,0,0,0,0,0,0,0,0,"wall_fv_town_pillar"],
-        ["wall_fv_town_pillar",0,0,0,0,0,0,0,0,0,0,"wall_fv_town_pillar"],
-        ["wall_fv_town_pillar",0,0,0,0,0,0,0,0,0,0,"wall_fv_town_pillar"],
-        ["wall_fv_town_pillar",0,0,0,0,"wall_fv_town_t_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_t_south"],
-        ["wall_fv_town_pillar",0,0,0,0,"wall_fv_town_pillar",0,0,0,0,0,0],
-        ["wall_fv_town_pillar",0,0,0,0,"wall_fv_town_pillar",0,0,0,0,0,0],
-        ["wall_fv_town_pillar",0,0,0,0,"wall_fv_town_pillar",0,0,0,0,0,0],
-        ["wall_fv_town_pillar",0,0,0,0,"wall_fv_town_pillar",0,0,0,0,0,0],
-        ["wall_fv_town_pillar",0,0,0,0,"wall_fv_town_pillar",0,0,0,0,0,0],
-        ["wall_fv_town_t_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_south","wall_fv_town_t_south",0,0,0,0,0,0]
+        ["wall_mb_lava_t_south","wall_mb_lava_south","wall_mb_lava_south","wall_mb_lava_south","wall_mb_lava_south","wall_mb_lava_south","wall_mb_lava_south","wall_mb_lava_south","wall_mb_lava_south","wall_mb_lava_south","wall_mb_lava_south","wall_mb_lava_corner_se"],
+        ["wall_mb_lava_pillar",0,0,0,0,0,0,0,0,0,0,"wall_mb_lava_pillar"],
+        ["wall_mb_lava_pillar",0,0,0,0,0,0,0,0,0,0,0],
+        ["wall_mb_lava_pillar",0,0,0,0,0,0,0,0,0,0,0],
+        ["wall_mb_lava_pillar",0,0,0,0,0,0,0,0,0,0,"wall_mb_lava_pillar"],
+        ["wall_mb_lava_pillar",0,0,0,0,"wall_mb_lava_t_south","wall_mb_lava_south","wall_mb_lava_south","wall_mb_lava_south","wall_mb_lava_south","wall_mb_lava_south","wall_mb_lava_corner_se"],
+        ["wall_mb_lava_pillar",0,0,0,0,"wall_mb_lava_pillar",0,0,0,0,0,0],
+        ["wall_mb_lava_pillar",0,0,0,0,"wall_mb_lava_pillar",0,0,0,0,0,0],
+        ["wall_mb_lava_pillar",0,0,0,0,"wall_mb_lava_pillar",0,0,0,0,0,0],
+        ["wall_mb_lava_pillar",0,0,0,0,"wall_mb_lava_pillar",0,0,0,0,0,0],
+        ["wall_mb_lava_pillar",0,0,0,0,"wall_mb_lava_pillar",0,0,0,0,0,0],
+        ["wall_mb_lava_t_south","wall_mb_lava_corner_se",0,0,"wall_mb_lava_corner_sw","wall_mb_lava_t_south",0,0,0,0,0,0]
       ]
     };
   }
