@@ -1151,6 +1151,21 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
     - `openContextMenuAt` agora verifica se a aba ativa é a de itens (`this.satchelTab === 'bag'`), impedindo a abertura acidental de slots de itens enquanto se navega na aba de materiais.
     - No evento `mousedown`, cliques com o botão direito (`e.button === 2`) não fecham mais indevidamente o menu recém-aberto, reservando o fechamento ao clique esquerdo fora da janela do menu de contexto.
   - Versão incrementada para `v0.1.072 ALPHA`.
+- [x] **[TASK-52] Keystone Soul Reaper: Ceifa de Almas, Partículas de Poeira e Dano Físico (v0.1.074 ALPHA):**
+  - **Mecânica da Keystone Soul Reaper (Nó 606):**
+    - Localizada na constelação *The Blood Reaper*, conectada aos nós 604 e 605 com ícone `keystone_reaper`.
+    - Ao abater monstros, ceifa suas almas acumulando até 10 stacks (`soulReaperStacks`).
+    - **Restrição de Dano Físico:** Cada alma acumulada concede estritamente +1% de Dano Físico (aplicado apenas a habilidades e ataques com tag `PHYSICAL`).
+    - **Decaimento Temporário (1 stack a cada 5 segundos):** O efeito não é permanente. O jogador perde 1 stack a cada 5 segundos sem abater inimigos (`soulReaperTimer >= 5.0`). Novos abates renovam a contagem do temporizador.
+  - **Partículas Sutis de Poeira Espectral Contornando o Jogador:**
+    - Bolas pesadas e círculos orbitais foram totalmente substituídos por partículas minúsculas de poeira contornando de perto a silhueta do herói (raio próximo de 18x22px).
+    - Cada partícula consiste em uma suave bruma carmesim/vermelha de 3px (`rgba(239, 68, 68, 0.65)`) com um núcleo pontual brilhante em branco puro (`#ffffff`), alinhando-se com a temática de *The Blood Reaper*.
+  - **Indicador no HUD e Tooltip Informativo:**
+    - Exibe o ícone de buff `keystone_reaper` na fileira de status do jogador com contador numérico dourado.
+    - Tooltip detalhado informando `+X% PHYSICAL DAMAGE` e tempo restante para o próximo decaimento (`Decays in X.Xs (1 stack / 5s)`).
+  - **Persistência e Reset em Morte/Desalocação:**
+    - Ao descarregar a passiva ou sofrer morte, os stacks de almas e timers são expurgados com segurança.
+  - Versão incrementada para `v0.1.075 ALPHA`.
 
 
 

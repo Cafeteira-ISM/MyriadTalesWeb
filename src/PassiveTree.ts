@@ -1141,8 +1141,8 @@ export class PassiveTree {
         x: -270,
         y: 460,
         connections: [604, 605],
-        description: 'Killing blows reap enemy souls, granting 4% Attack and Spell Damage per stack (up to 10).',
-        stats: { soulReapMax: 10, damagePerSoul: 0.04 }
+        description: 'Killing blows reap enemy souls (up to 10 stacks), granting +1% Physical Damage per soul. Loses 1 stack every 5 seconds.',
+        stats: { soulReaper: 1.0, soulReapMax: 10, damagePerSoul: 0.01 }
       }
     ];
 

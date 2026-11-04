@@ -738,6 +738,9 @@ export class GameEngine {
   public playerShockTimer: number = 0;
   public playerStunTimer: number = 0;
   public playerCurseTimer: number = 0;
+  public soulReaperStacks: number = 0;
+  public soulReaperTimer: number = 0.0;
+  public soulOrbitAngle: number = 0.0;
 
   // Helper method to get active debuff count for HUD layout
   public getActiveDebuffCount(): number {
@@ -1677,6 +1680,10 @@ export class GameEngine {
     if (passiveTotals['bloodMagic']) {
       baseMaxMana = 0;
     }
+    if (!passiveTotals['soulReaper']) {
+      this.soulReaperStacks = 0;
+      this.soulReaperTimer = 0.0;
+    }
     if (passiveTotals['maxLifeOverride']) {
       baseMaxHp = passiveTotals['maxLifeOverride'];
     }
@@ -1905,6 +1912,7 @@ export class GameEngine {
       ['skill_solar_corona', '/assets/passives/solar_corona.png'],
       ['skill_stormcaller_shock', '/assets/passives/stormcaller_shock.png'],
       ['skill_toxic_miasma', '/textures/skills/toxic_miasma.png'],
+      ['keystone_reaper', '/textures/passivetree/keystone_reaper.png'],
       // Forge Materials
       ['mat_scrap', '/textures/items/materials/iron_scraps.png'],
       ['mat_arcane_dust', '/textures/items/materials/arcane_dust.png'],
@@ -3598,7 +3606,14 @@ export class GameEngine {
         const affinity = this.bloodlines[this.selectedBloodlineIndex]?.damageAffinities['physical'] || 1.1;
         const isCrit = Math.random() < ((this.player.critChance || 5.0) / 100.0);
         const critMultiplier = isCrit ? ((this.player.critMultiplier || 150.0) / 100.0) : 1.0;
-        const rawPlayerDmg = rolledDmg * affinity * critMultiplier;
+        let rawPlayerDmg = rolledDmg * affinity * critMultiplier;
+
+        // Soul Reaper Keystone: +1% damage per soul stack on Physical attacks
+        const passiveTotals = this.passiveTree.getTotalPassiveStats();
+        if (passiveTotals['soulReaper'] && this.soulReaperStacks > 0) {
+          const perSoul = passiveTotals['damagePerSoul'] || 0.01;
+          rawPlayerDmg *= (1.0 + (this.soulReaperStacks * perSoul));
+        }
 
         // Monster armor mitigation formula: Armor / (Armor + 150 + 10 * zoneLvl)
         const monsterMitigation = Math.min(0.70, m.armor / (m.armor + 150.0 + 10.0 * zoneLvl));
@@ -3777,7 +3792,6 @@ export class GameEngine {
         }
 
         // Thor's Wrath Keystone: Melee hits unleash a massive seismic shockwave
-        const passiveTotals = this.passiveTree.getTotalPassiveStats();
         if (passiveTotals['thorsWrath'] && (currentClassId === 'warrior' || currentClassId === 'rogue')) {
           const shockwaveFx = this.skillEffectPool.get();
           shockwaveFx.skillId = 'thors_wrath_shockwave';
@@ -3879,8 +3893,14 @@ export class GameEngine {
     const skillMultiplier = (skill.multiplier || 100.0) / 100.0;
     let rawPlayerDmg = rolledDmg * affinity * critMultiplier * skillMultiplier;
 
-    // Avatar of Flame: Deal no Cosmic (Chaos) damage
+    // Soul Reaper Keystone: +1% damage per soul stack, strictly applies to Physical skills
     const passiveTotals = this.passiveTree.getTotalPassiveStats();
+    if (passiveTotals['soulReaper'] && skill.damageType === 'PHYSICAL' && this.soulReaperStacks > 0) {
+      const perSoul = passiveTotals['damagePerSoul'] || 0.01;
+      rawPlayerDmg *= (1.0 + (this.soulReaperStacks * perSoul));
+    }
+
+    // Avatar of Flame: Deal no Cosmic (Chaos) damage
     if (passiveTotals['avatarOfFlame']) {
       if (skill.damageType === 'CHAOS') {
         rawPlayerDmg = 0; // Deal no Cosmic damage
@@ -4464,6 +4484,16 @@ export class GameEngine {
       const xpGained = m.isBoss ? 450 : (m.isMiniBoss ? 180 : 35);
       this.addExperience(xpGained);
 
+      // Soul Reaper Keystone: Reap souls upon monster death (up to 10 stacks)
+      if (passiveTotals['soulReaper'] && !m.isDummy) {
+        const maxSouls = Math.round(passiveTotals['soulReapMax'] || 10);
+        if (this.soulReaperStacks < maxSouls) {
+          this.soulReaperStacks = Math.min(maxSouls, this.soulReaperStacks + 1);
+          audio.play('tree_node', 0.5, 0.2); // ethereal chime
+        }
+        this.soulReaperTimer = 0.0; // Refresh stack duration
+      }
+
       // Multiplayer Broadcast: share kill rewards (XP, Gold, Zone Clear) with party members in the same zone
       const p2p = MultiplayerP2PManager.getInstance();
       if (p2p.roomId && !fromRemote) {
@@ -4570,6 +4600,18 @@ export class GameEngine {
     if (this.playerStunTimer > 0) this.playerStunTimer -= dt;
     if (this.playerCurseTimer > 0) this.playerCurseTimer -= dt;
 
+    // Soul Reaper: Orbit angle progression and decay of 1 stack every 5 seconds
+    if (this.soulReaperStacks > 0) {
+      this.soulOrbitAngle = (this.soulOrbitAngle + dt * 2.8) % (Math.PI * 2);
+      this.soulReaperTimer += dt;
+      if (this.soulReaperTimer >= 5.0) {
+        this.soulReaperTimer = 0.0;
+        this.soulReaperStacks--;
+      }
+    } else {
+      this.soulReaperTimer = 0.0;
+    }
+
     // Fade forge status timer
     if (this.forgeStatusTimer > 0) {
       this.forgeStatusTimer -= dt;
@@ -4613,8 +4655,9 @@ export class GameEngine {
         this.playerPoisonTimer = 0;
         this.playerBurnTimer = 0;
         this.playerShockTimer = 0;
-        this.playerStunTimer = 0;
         this.playerCurseTimer = 0;
+        this.playerStunTimer = 0;
+        this.soulReaperStacks = 0;
         this.targetMovePos = null;
 
         const respawnTownId = this.lastVisitedTownId || 'act1_stage1';
@@ -5810,6 +5853,32 @@ export class GameEngine {
           this.ctx.drawImage(heroTex, currentFrame * heroFrameSize, 0, heroFrameSize, heroFrameSize, -40, -48, 80, 80);
           this.ctx.restore();
 
+          // Soul Reaper: Subtle tiny dust particles contouring closely around the player
+          if (this.soulReaperStacks > 0 && this.player.state !== 'Death') {
+            const stacks = this.soulReaperStacks;
+            const heroCenterY = this.player.y - 14.0;
+            const now = performance.now() * 0.001;
+
+            this.ctx.save();
+            for (let sIdx = 0; sIdx < stacks; sIdx++) {
+              // Close contour radius around player sprite (20px horizontal, 26px vertical)
+              const baseAngle = this.soulOrbitAngle + (sIdx * (Math.PI * 2 / stacks));
+              const radiusX = 18.0 + Math.sin(now * 2.0 + sIdx) * 2.0;
+              const radiusY = 22.0 + Math.cos(now * 2.0 + sIdx) * 2.5;
+              const particleX = Math.round(this.player.x + Math.cos(baseAngle) * radiusX);
+              const particleY = Math.round(heroCenterY + Math.sin(baseAngle) * radiusY);
+
+              // 1. Tiny blood-red / crimson soul aura (3px)
+              this.ctx.fillStyle = 'rgba(239, 68, 68, 0.65)'; // Vivid crimson red
+              this.ctx.fillRect(particleX - 1.5, particleY - 1.5, 3.0, 3.0);
+
+              // 2. Crisp tiny 1x1 glowing white soul speck in center
+              this.ctx.fillStyle = '#ffffff';
+              this.ctx.fillRect(particleX, particleY, 1.2, 1.2);
+            }
+            this.ctx.restore();
+          }
+
           // Draw subtle "[F] INTERACT" text above player head when near an NPC in town
           if (this.currentZone.isTown && this.nearbyInteractNPC && !this.activeNPCBubble) {
             this.ctx.save();
@@ -6658,6 +6727,54 @@ export class GameEngine {
 
           debuffIndex++;
         }
+      }
+
+      // Positive Buffs: Soul Reaper Stacks Display
+      if (this.soulReaperStacks > 0) {
+        const curX = debBaseX + debuffIndex * (debSize + debSpacing);
+        const buffTex = this.textures.get('keystone_reaper');
+        if (buffTex && buffTex.complete && buffTex.naturalWidth > 0) {
+          this.ctx.drawImage(buffTex, curX, debY, debSize, debSize);
+        } else {
+          this.ctx.fillStyle = '#a855f7';
+          this.ctx.beginPath();
+          this.ctx.arc(curX + debSize / 2.0, debY + debSize / 2.0, 10.0, 0, Math.PI * 2);
+          this.ctx.fill();
+        }
+
+        // Stacks Badge Overlay (bottom-right)
+        this.ctx.fillStyle = '#fef08a';
+        this.ctx.font = 'bold 10px monospace';
+        this.ctx.textAlign = 'right';
+        this.ctx.shadowColor = '#000000';
+        this.ctx.shadowBlur = 3.0;
+        this.ctx.fillText(`${this.soulReaperStacks}`, curX + debSize - 1.0, debY + debSize - 2.0);
+        this.ctx.shadowBlur = 0;
+        this.ctx.textAlign = 'left';
+
+        // Tooltip on Hover
+        if (this.mouseX >= curX && this.mouseX <= curX + debSize &&
+            this.mouseY >= debY && this.mouseY <= debY + debSize) {
+          const tipW = 200.0;
+          const tipH = 46.0;
+          const tipX = Math.min(curX, this.canvas.width - tipW - 10.0);
+          const tipY = debY + debSize + 6.0;
+          this.draw9Slice('mainPanel9-Slice', tipX, tipY, tipW, tipH);
+
+          this.ctx.fillStyle = '#c084fc';
+          this.ctx.font = 'bold 11px monospace';
+          this.ctx.fillText(`SOUL REAPER (${this.soulReaperStacks}/10)`, tipX + 6.0, tipY + 14.0);
+
+          this.ctx.fillStyle = '#4ade80';
+          this.ctx.font = '10px monospace';
+          this.ctx.fillText(`+${this.soulReaperStacks}% PHYSICAL DAMAGE`, tipX + 6.0, tipY + 28.0);
+
+          const timeRemaining = Math.max(0.1, 5.0 - this.soulReaperTimer);
+          this.ctx.fillStyle = '#94a3b8';
+          this.ctx.fillText(`Decays in ${timeRemaining.toFixed(1)}s (1 stack / 5s)`, tipX + 6.0, tipY + 40.0);
+        }
+
+        debuffIndex++;
       }
 
       // Dedicated Top Boss Health & Stagger Bar during Boss Arena Battles

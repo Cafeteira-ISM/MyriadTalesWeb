@@ -1391,6 +1391,13 @@
     - **Normalização Imediata das Coordenadas:** O listener nativo `contextmenu` agora computa as coordenadas exatas da tela a partir de `e.clientX` e `e.clientY` usando o `canvas.getBoundingClientRect()`.
     - **Restrição de Aba e Proteção de Eventos:** Restringida a abertura do menu de contexto de itens para a aba de equipamentos (`satchelTab === 'bag'`) e prevenido o fechamento indevido no evento `mousedown` ao usar o botão direito.
     - Versão incrementada para `v0.1.072 ALPHA`.
+102. **Keystone Soul Reaper: Ceifa de Almas, Poeira Espectral & Dano Físico (`GameEngine.ts`, `PassiveTree.ts` - v0.1.074 ALPHA):**
+    - **Mecânica da Keystone (Nó 606):** Ao abater monstros, ganha até 10 stacks temporários (`soulReaperStacks`).
+    - **Escalação Estrita de Dano Físico:** Concede +1% de Dano Físico por stack (aplicando-se exclusivamente a ataques e habilidades com tag `PHYSICAL`). Habilidades mágicas e de outros elementos não recebem esse bônus.
+    - **Decaimento Temporário de Stacks:** O herói perde 1 stack a cada 5 segundos contínuos sem abates (`soulReaperTimer >= 5.0`). Novos abates reiniciam o temporizador.
+    - **Partículas de Poeira Sutis ao Redor do Jogador:** Esferas orbitais foram substituídas por partículas minúsculas e discretas de bruma carmesim/vermelha com centro pontual em branco puro (`#ffffff`) contornando de perto a silhueta do personagem (raio 18x22px), combinando com a identidade sanguínea de *The Blood Reaper*.
+    - **Interface e HUD:** Badge de buff com o ícone `keystone_reaper` e contador de stacks ao lado dos vitais, exibindo tooltip com `+X% PHYSICAL DAMAGE` e tempo restante para o próximo decaimento.
+    - Versão incrementada para `v0.1.075 ALPHA`.
 
 
 
