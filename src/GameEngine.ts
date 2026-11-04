@@ -2385,13 +2385,19 @@ export class GameEngine {
     // Right click prevention and context menu trigger
     this.canvas.addEventListener('contextmenu', (e) => {
       e.preventDefault();
+      const rect = this.canvas.getBoundingClientRect();
+      const clickX = (e.clientX - rect.left) * (this.canvas.width / rect.width);
+      const clickY = (e.clientY - rect.top) * (this.canvas.height / rect.height);
+      this.mouseX = clickX;
+      this.mouseY = clickY;
+
       if (this.activeView === 'tree') {
-        const node = this.passiveTree.getNodeAt(this.mouseX, this.mouseY, this.canvas.width, this.canvas.height);
+        const node = this.passiveTree.getNodeAt(clickX, clickY, this.canvas.width, this.canvas.height);
         if (node && this.passiveTree.deallocate(node.id)) {
           this.recalculateStats();
         }
       } else if (this.activeView === 'inventory') {
-        this.openContextMenuAt(this.mouseX, this.mouseY);
+        this.openContextMenuAt(clickX, clickY);
       }
     });
 
@@ -2404,7 +2410,10 @@ export class GameEngine {
         if (this.handleContextMenuClick(this.mouseX, this.mouseY)) {
           return;
         }
-        this.contextMenu = null;
+        // If clicking anywhere else with left button, close context menu
+        if (e.button === 0) {
+          this.contextMenu = null;
+        }
       }
 
       // Check Top Header Navigation Tabs and Settings Button (Only active when in-game)
@@ -2816,8 +2825,10 @@ export class GameEngine {
     }
 
     // 2. Check Inventory Grid (5x4 = 20 slots at Satchel panel)
-    const gridStartX = 1513;
-    const gridStartY = 598;
+    if (this.satchelTab !== 'bag') return;
+
+    const gridStartX = 1448;
+    const gridStartY = 600;
     const slotSize = 48;
     const gap = 12;
 

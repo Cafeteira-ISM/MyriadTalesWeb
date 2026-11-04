@@ -1377,7 +1377,7 @@
     - **Modo Descarte com Confirmação em "Certo":**
       - Ao clicar no botão `X` da mochila, o sistema entra em `isDiscardMode = true`, e o ícone do botão transmuta para um visto verde (`#22c55e` / `#4ade80`).
       - Clicar item por item na grade da mochila alterna a seleção no conjunto `markedForDiscard`.
-      - Os slots marcados "acendem" com preenchimento carmesim translúcido (`rgba(239, 68, 68, 0.25)`) e borda destacada em vermelho `#ef4444`.
+      - Os slots marcados utilizam a moldura oficial destacada `buttonHovered9-Slice` sem camadas vermelhas sobrepostas para máxima harmonia visual.
       - Um contador numérico amarelo no canto do botão de visto indica o total de itens marcados.
     - **Bloqueio de Itens Favoritos:**
       - Itens com a estrela de Favorito (`isLocked`) não podem ser marcados para descarte, emitindo o som `ui_reject`.
@@ -1386,6 +1386,11 @@
       - Se nenhum item estiver marcado, clicar no visto apenas desativa o modo.
       - Fechar a mochila com `I`, pressionar `Escape` ou clicar no botão `SORT BAG` limpa a seleção e encerra o modo com segurança.
     - Versão incrementada para `v0.1.071 ALPHA`.
+101. **Alinhamento e Precisão do Menu de Contexto (Clique Direito) no Inventário (`GameEngine.ts` - v0.1.072 ALPHA):**
+    - **Alinhamento de Coordenadas do Satchel:** Corrigido o ponto de partida do grid em `openContextMenuAt()` de `1513, 598` para as coordenadas reais do painel `1448, 600`. Isso eliminou o desvio de 65 pixels que impedia a abertura do menu nas primeiras colunas ou selecionava o slot errado.
+    - **Normalização Imediata das Coordenadas:** O listener nativo `contextmenu` agora computa as coordenadas exatas da tela a partir de `e.clientX` e `e.clientY` usando o `canvas.getBoundingClientRect()`.
+    - **Restrição de Aba e Proteção de Eventos:** Restringida a abertura do menu de contexto de itens para a aba de equipamentos (`satchelTab === 'bag'`) e prevenido o fechamento indevido no evento `mousedown` ao usar o botão direito.
+    - Versão incrementada para `v0.1.072 ALPHA`.
 
 
 

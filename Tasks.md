@@ -1142,6 +1142,15 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
     - Se nenhum item estiver marcado, clicar no visto apenas cancela e fecha o Modo Descarte sem alterações.
     - Alternar abas, fechar o inventário com `I` ou pressionar `Escape` cancela o Modo Descarte com segurança.
   - Versão incrementada para `v0.1.071 ALPHA`.
+- [x] **[TASK-51] Correção e Alinhamento do Menu de Contexto (Clique Direito) no Inventário (v0.1.072 ALPHA):**
+  - **Alinhamento Preciso do Grid da Mochila:**
+    - Corrigido o cálculo de coordenadas de slots em `openContextMenuAt`: as variáveis desatualizadas (`1513, 598`) foram atualizadas para o ponto de ancoragem oficial do Satchel (`gridStartX = 1448`, `gridStartY = 600`), eliminando o desvio de 65px que impedia o clique direito nos primeiros slots ou acionava slots vizinhos.
+  - **Sincronização de Coordenadas do Clique Direito:**
+    - O evento `contextmenu` agora calcula em tempo de execução a posição normalizada do clique (`clickX`, `clickY`) diretamente a partir de `e.clientX` e `e.clientY` com base no `canvas.getBoundingClientRect()`, garantindo precisão instantânea mesmo em movimentos rápidos do mouse.
+  - **Isolamento por Aba e Proteção do Clique Esquerdo:**
+    - `openContextMenuAt` agora verifica se a aba ativa é a de itens (`this.satchelTab === 'bag'`), impedindo a abertura acidental de slots de itens enquanto se navega na aba de materiais.
+    - No evento `mousedown`, cliques com o botão direito (`e.button === 2`) não fecham mais indevidamente o menu recém-aberto, reservando o fechamento ao clique esquerdo fora da janela do menu de contexto.
+  - Versão incrementada para `v0.1.072 ALPHA`.
 
 
 
