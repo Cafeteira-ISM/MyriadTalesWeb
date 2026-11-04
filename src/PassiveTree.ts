@@ -70,7 +70,14 @@ export class PassiveTree {
       ['keystone_dragon', '/textures/passivetree/keystone_dragon.png'],
       ['keystone_leviathan', '/textures/passivetree/keystone_leviathan.png'],
       ['keystone_prism', '/textures/passivetree/keystone_prism.png'],
-      ['keystone_phantom', '/textures/passivetree/keystone_phantom.png']
+      ['keystone_phantom', '/textures/passivetree/keystone_phantom.png'],
+      // Constellation Background Silhouettes
+      ['constellation_colossus', '/textures/passivetree/constellations/constellation_colossus.png'],
+      ['constellation_phoenix', '/textures/passivetree/constellations/constellation_phoenix.png'],
+      ['constellation_storm', '/textures/passivetree/constellations/constellation_storm.png'],
+      ['constellation_windrunner', '/textures/passivetree/constellations/constellation_windrunner.png'],
+      ['constellation_serpent', '/textures/passivetree/constellations/constellation_serpent.png'],
+      ['constellation_reaper', '/textures/passivetree/constellations/constellation_reaper.png']
     ];
 
     const promises = list.map(([key, path]) => {
@@ -281,6 +288,9 @@ export class PassiveTree {
     // 2. Constellation Grid & Subtle Starfields
     this.drawConstellationGradients(ctx);
 
+    // 2b. Constellation Artistic Pixel Silhouettes (Drawn behind connections & nodes)
+    this.drawConstellationSilhouettes(ctx);
+
     // 3. Connection Lines
     this.drawConnections(ctx);
 
@@ -370,6 +380,37 @@ export class PassiveTree {
         ctx.fillRect(px - 1, py - 1, 3, 3);
       });
     });
+
+    ctx.restore();
+  }
+
+  private drawConstellationSilhouettes(ctx: CanvasRenderingContext2D) {
+    const list: { key: string; x: number; y: number; w: number; h: number }[] = [
+      // 1. The Colossus (West): center ~ (-450, -3)
+      { key: 'constellation_colossus', x: -450, y: -5, w: 230, h: 230 },
+      // 2. The Solar Phoenix (Northwest): center ~ (-267, -377)
+      { key: 'constellation_phoenix', x: -267, y: -375, w: 230, h: 230 },
+      // 3. The Storm Falcon (Northeast): center ~ (267, -377)
+      { key: 'constellation_storm', x: 267, y: -375, w: 230, h: 230 },
+      // 4. The Phantom Archer / Windrunner (East): center ~ (450, -3)
+      { key: 'constellation_windrunner', x: 450, y: -5, w: 230, h: 230 },
+      // 5. The Night Serpent (Southeast): center ~ (267, 377)
+      { key: 'constellation_serpent', x: 267, y: 375, w: 230, h: 230 },
+      // 6. The Blood Reaper (Southwest): center ~ (-267, 377)
+      { key: 'constellation_reaper', x: -267, y: 375, w: 230, h: 230 }
+    ];
+
+    ctx.save();
+    // Soft ethereal transparency so silhouettes sit gracefully behind star connections
+    ctx.globalAlpha = 0.50;
+
+    for (let i = 0; i < list.length; i++) {
+      const item = list[i];
+      const tex = this.textures.get(item.key);
+      if (tex && tex.complete && tex.naturalWidth > 0) {
+        ctx.drawImage(tex, Math.round(item.x - item.w / 2), Math.round(item.y - item.h / 2), item.w, item.h);
+      }
+    }
 
     ctx.restore();
   }

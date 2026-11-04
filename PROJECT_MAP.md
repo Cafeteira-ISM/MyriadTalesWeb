@@ -1398,6 +1398,10 @@
     - **Partículas de Poeira Sutis ao Redor do Jogador:** Esferas orbitais foram substituídas por partículas minúsculas e discretas de bruma carmesim/vermelha com centro pontual em branco puro (`#ffffff`) contornando de perto a silhueta do personagem (raio 18x22px), combinando com a identidade sanguínea de *The Blood Reaper*.
     - **Interface e HUD:** Badge de buff com o ícone `keystone_reaper` e contador de stacks ao lado dos vitais, exibindo tooltip com `+X% PHYSICAL DAMAGE` e tempo restante para o próximo decaimento.
     - Versão incrementada para `v0.1.075 ALPHA`.
+103. **Silhuetas Pixel Art das 6 Constelações na Passive Tree (`PassiveTree.ts` - v0.1.076 ALPHA):**
+    - **Chroma Key e Transparência Nativa:** As 6 imagens salvas na pasta `constellations/` tiveram o fundo rosa magenta (`#FF00FF`) convertido com precisão para transparência total em canal alfa PNG 512x512.
+    - **Renderização Astral Sutil:** Implementado `drawConstellationSilhouettes()` em `PassiveTree.ts`. Cada constelação (Colossus, Phoenix, Storm, Windrunner, Serpent, Reaper) é renderizada em 230x230px com opacidade etérea de 50% por trás das linhas e nós da árvore, ancorada no centro de cada constelação e acompanhando dinamicamente o pan e zoom com foco no cursor.
+    - Versão incrementada para `v0.1.076 ALPHA`.
 
 
 

@@ -1166,6 +1166,15 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
   - **Persistência e Reset em Morte/Desalocação:**
     - Ao descarregar a passiva ou sofrer morte, os stacks de almas e timers são expurgados com segurança.
   - Versão incrementada para `v0.1.075 ALPHA`.
+- [x] **[TASK-53] Silhuetas Artísticas das 6 Constelações na Passive Tree (v0.1.076 ALPHA):**
+  - **Processamento das Imagens (Chroma Key Magenta para Transparência Pura):**
+    - Script automatizado processou os arquivos das 6 constelações geradas (`constellation_colossus`, `constellation_phoenix`, `constellation_storm`, `constellation_windrunner`, `constellation_serpent`, `constellation_reaper`).
+    - Fundo magenta/rosa choque `#FF00FF` convertido com precisão cirúrgica em transparência total (canal alfa 0) e linhas cinza claro preservadas em 512x512 PNG.
+  - **Renderização Integrada ao Espaço de Mundo da Árvore:**
+    - Método `drawConstellationSilhouettes` implementado em `PassiveTree.ts`.
+    - Cada constelação é centralizada perfeitamente em torno de seu cluster de nós com escala 230x230px e opacidade suave de 50% (`globalAlpha = 0.50`), desenhada em camada de fundo imediatamente antes das linhas de conexão estelares.
+    - As silhuetas acompanham dinamicamente todo o pan e zoom com foco no cursor do mouse.
+  - Versão incrementada para `v0.1.076 ALPHA`.
 
 
 
