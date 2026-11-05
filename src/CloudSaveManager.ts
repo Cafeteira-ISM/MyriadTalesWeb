@@ -27,6 +27,8 @@ export interface PlayerSaveData {
   };
   playerMaterials: Record<string, number>;
   playerEquippedSkills: string[];
+  playerSkillLevels?: Record<string, number>;
+  skillPointsAvailable?: number;
   allocatedPassiveNodes: string[];
   passivePointsAvailable: number;
   equipment: Record<string, any>;
@@ -58,6 +60,8 @@ export interface CharacterSaveData {
   };
   playerMaterials: Record<string, number>;
   playerEquippedSkills: string[];
+  playerSkillLevels?: Record<string, number>;
+  skillPointsAvailable?: number;
   allocatedPassiveNodes: string[];
   passivePointsAvailable: number;
   equipment: Record<string, any>;
@@ -175,6 +179,8 @@ export class CloudSaveManager {
             materials: payload.materials ?? { ironScraps: 0, arcaneDust: 0, forgedIngot: 0, voidCore: 0 },
             playerMaterials: payload.playerMaterials ?? {},
             playerEquippedSkills: payload.playerEquippedSkills ?? [],
+            playerSkillLevels: payload.playerSkillLevels ?? {},
+            skillPointsAvailable: payload.skillPointsAvailable ?? 0,
             allocatedPassiveNodes: payload.allocatedPassiveNodes ?? [],
             passivePointsAvailable: payload.passivePointsAvailable ?? 0,
             equipment: payload.equipment ?? {},

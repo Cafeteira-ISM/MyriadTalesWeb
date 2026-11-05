@@ -80,9 +80,9 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       cooldown: 0.60,
       castPoint: 0.15,
       multiplier: 180.0,
-      range: 55.0,
-      radius: 45.0,
-      knockbackDistance: 15.0,
+      range: 48.0,  // 3 tiles
+      radius: 32.0, // 2 tiles
+      knockbackDistance: 16.0,
       stunDuration: 0.35,
       statusEffect: 'HEAVY IMPACT / MINI-STUN (0.35S)',
       renderAbovePlayer: false,
@@ -111,8 +111,8 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       cooldown: 1.50,
       castPoint: 0.20,
       multiplier: 130.0,
-      range: 75.0,
-      radius: 75.0,
+      range: 48.0,  // 3 tiles
+      radius: 48.0, // 3 tiles
       coneAngle: Math.PI, // 180 degrees
       dotDuration: 3.00,
       dotDamagePercent: 25.0,
@@ -143,12 +143,12 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       cooldown: 8.00,
       castPoint: 0.45,
       multiplier: 200.0,
-      range: 260.0,
-      radius: 90.0,
-      knockbackDistance: 35.0,
+      range: 208.0, // 13 tiles
+      radius: 64.0, // 4 tiles
+      knockbackDistance: 32.0,
       slowPercent: 40.0,
       slowDuration: 2.00,
-      statusEffect: 'LEAP IMPACT (260PX) / SLOW',
+      statusEffect: 'LEAP IMPACT (208PX) / SLOW',
       renderAbovePlayer: false,
       spriteSheetPath: '/assets/skills/warrior/leap_slam.png',
       frameCount: 6,
@@ -175,8 +175,8 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       cooldown: 5.50,
       castPoint: 0.30,
       multiplier: 220.0,
-      range: 180.0,
-      radius: 180.0,
+      range: 80.0,  // 5 tiles
+      radius: 64.0, // 4 tiles
       coneAngle: Math.PI / 3, // 60 degrees
       stunDuration: 1.50,
       statusEffect: 'CONE STUN (1.50S)',
@@ -207,10 +207,10 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       castPoint: 0.10,
       multiplier: 25.0,
       range: 0.0,
-      radius: 220.0,
+      radius: 80.0, // 5 tiles
       duration: 6.00,
       statusEffect: '+35.0% ARMOR / +25.0% PHYS',
-      renderAbovePlayer: true, // Rendered ABOVE the player
+      renderAbovePlayer: true,
       spriteSheetPath: '/assets/skills/warrior/war_cry.png',
       frameCount: 6,
       fps: 12,
@@ -237,18 +237,18 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       castPoint: 0.10,
       multiplier: 140.0,
       range: 0.0,
-      radius: 160.0,
+      radius: 64.0, // 4 tiles
       duration: 2.00,
       tickRate: 0.33,
-      statusEffect: 'RADIAL SLICE (160PX)',
-      renderAbovePlayer: true, // Rendered ABOVE the player
+      statusEffect: 'RADIAL SLICE (64PX)',
+      renderAbovePlayer: true,
       spriteSheetPath: '/assets/skills/warrior/whirlwind.png',
       frameCount: 6,
       fps: 12,
       descLines: [
         'Continuous spinning blade strike dealing',
         '140.0% physical area damage to all',
-        'surrounding enemies in a 160px radius.'
+        'surrounding enemies in a 64px radius.'
       ],
       flavorLines: [
         '"Steel and fury shearing through the',
@@ -271,7 +271,7 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       radius: 0.0,
       duration: 4.00,
       statusEffect: '-50.0% DMG / +8.0% HP/S',
-      renderAbovePlayer: true, // Rendered ABOVE the player
+      renderAbovePlayer: true,
       spriteSheetPath: '/assets/skills/warrior/iron_fortress.png',
       frameCount: 6,
       fps: 12,
@@ -298,9 +298,9 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       castPoint: 0.40,
       multiplier: 320.0,
       range: 0.0,
-      radius: 200.0,
-      statusEffect: 'SEISMIC FISSURE (200PX)',
-      renderAbovePlayer: true, // Rendered ABOVE the player
+      radius: 96.0, // 6 tiles
+      statusEffect: 'SEISMIC FISSURE (96PX)',
+      renderAbovePlayer: true,
       spriteSheetPath: '/assets/skills/warrior/earthquake.png',
       frameCount: 6,
       fps: 12,
@@ -329,8 +329,8 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       cooldown: 0.50,
       castPoint: 0.10,
       multiplier: 125.0,
-      range: 420.0,
-      radius: 20.0,
+      range: 352.0,  // 22 tiles
+      radius: 16.0,  // 1 tile
       projectileSpeed: 480.0,
       dotDuration: 3.00,
       dotDamagePercent: 30.0,
@@ -362,12 +362,12 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       castPoint: 0.10,
       multiplier: 120.0,
       range: 0.0,
-      radius: 140.0,
+      radius: 64.0, // 4 tiles
       freezeDuration: 2.00,
       slowPercent: 35.0,
       slowDuration: 2.50,
       statusEffect: 'FREEZE (2.00S) / 35.0% CHILL',
-      renderAbovePlayer: true, // Rendered ABOVE the player
+      renderAbovePlayer: true,
       spriteSheetPath: '/assets/skills/mage/frost_nova.png',
       frameCount: 6,
       fps: 12,
@@ -393,16 +393,16 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       cooldown: 6.00,
       castPoint: 0.05,
       multiplier: 0.0,
-      range: 240.0,
-      radius: 35.0,
-      statusEffect: 'INSTANT TELEPORT (240PX)',
+      range: 208.0, // 13 tiles
+      radius: 32.0, // 2 tiles
+      statusEffect: 'INSTANT TELEPORT (208PX)',
       renderAbovePlayer: true,
       spriteSheetPath: '/assets/skills/mage/blink.png',
       frameCount: 6,
       fps: 12,
       descLines: [
         'Fold space instantly repositioning hero',
-        'to cursor position up to 240px away,',
+        'to cursor position up to 208px away,',
         'evading monster traps and projectiles.'
       ],
       flavorLines: [
@@ -422,8 +422,8 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       cooldown: 5.00,
       castPoint: 0.15,
       multiplier: 180.0,
-      range: 350.0,
-      radius: 140.0,
+      range: 288.0, // 18 tiles
+      radius: 64.0, // 4 tiles
       chainCount: 4,
       statusEffect: 'GROUND CIRCLE 4 TARGETS / SHOCK',
       renderAbovePlayer: false,
@@ -456,7 +456,7 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       radius: 0.0,
       duration: 8.00,
       statusEffect: 'ABSORB VIA MANA (8.00S)',
-      renderAbovePlayer: true, // Rendered ABOVE the player
+      renderAbovePlayer: true,
       spriteSheetPath: '/assets/skills/mage/arcane_shield.png',
       frameCount: 6,
       fps: 12,
@@ -482,8 +482,8 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       cooldown: 15.00,
       castPoint: 0.25,
       multiplier: 210.0,
-      range: 380.0,
-      radius: 160.0,
+      range: 288.0, // 18 tiles
+      radius: 80.0, // 5 tiles
       duration: 4.00,
       tickRate: 0.50,
       slowPercent: 40.0,
@@ -495,7 +495,7 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       fps: 12,
       descLines: [
         'Howling snowstorm at target cursor area,',
-        'pelting a 160px zone with razor hail dealing',
+        'pelting an 80px zone with razor hail dealing',
         '210.0% total cold damage over 4.00 seconds.'
       ],
       flavorLines: [
@@ -515,8 +515,8 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       cooldown: 9.00,
       castPoint: 0.25,
       multiplier: 260.0,
-      range: 350.0,
-      radius: 75.0,
+      range: 256.0, // 16 tiles
+      radius: 48.0,  // 3 tiles
       dotDuration: 5.00,
       dotDamagePercent: 35.0,
       statusEffect: 'CURSOR AOE ERUPTION / BURN',
@@ -544,10 +544,10 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       targetShape: 'circle_ground',
       manaCost: 45.0,
       cooldown: 10.00,
-      castPoint: 0.75, // telegraphed impact delay
+      castPoint: 0.75,
       multiplier: 350.0,
-      range: 420.0,
-      radius: 150.0,
+      range: 320.0, // 20 tiles
+      radius: 80.0, // 5 tiles
       stunDuration: 1.00,
       dotDuration: 4.00,
       dotDamagePercent: 40.0,
@@ -581,9 +581,9 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       cooldown: 0.40,
       castPoint: 0.12,
       multiplier: 100.0,
-      range: 460.0,
-      radius: 14.0,
-      projectileSpeed: 650.0,
+      range: 416.0, // 26 tiles
+      radius: 16.0, // 1 tile
+      projectileSpeed: 640.0,
       pierceCount: 1,
       statusEffect: 'BASIC RANGED ARROW',
       renderAbovePlayer: false,
@@ -612,8 +612,8 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       cooldown: 1.50,
       castPoint: 0.18,
       multiplier: 120.0,
-      range: 320.0,
-      radius: 320.0,
+      range: 288.0, // 18 tiles
+      radius: 48.0, // 3 tiles
       coneAngle: 0.52, // ~30 degrees spread
       statusEffect: '3 PIERCING ARROWS',
       renderAbovePlayer: false,
@@ -642,12 +642,12 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       cooldown: 5.00,
       castPoint: 0.05,
       multiplier: 0.0,
-      range: 160.0,
-      radius: 40.0,
+      range: 144.0, // 9 tiles
+      radius: 32.0, // 2 tiles
       duration: 2.00,
-      slowPercent: -40.0, // negative slow = speed buff
+      slowPercent: -40.0,
       statusEffect: 'EVASION +40.0% SPEED (2S)',
-      renderAbovePlayer: false, // Dust effect is on floor
+      renderAbovePlayer: false,
       spriteSheetPath: '/assets/skills/hunter/tumble.png',
       frameCount: 6,
       fps: 12,
@@ -673,8 +673,8 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       cooldown: 8.00,
       castPoint: 0.20,
       multiplier: 260.0,
-      range: 300.0,
-      radius: 120.0,
+      range: 256.0, // 16 tiles
+      radius: 64.0, // 4 tiles
       duration: 15.00,
       dotDuration: 3.00,
       dotDamagePercent: 30.0,
@@ -705,8 +705,8 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       cooldown: 6.00,
       castPoint: 0.35,
       multiplier: 75.0,
-      range: 350.0,
-      radius: 110.0,
+      range: 288.0, // 18 tiles
+      radius: 80.0, // 5 tiles
       duration: 4.00,
       tickRate: 0.25,
       slowPercent: 25.0,
@@ -742,7 +742,7 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       radius: 0.0,
       duration: 6.00,
       statusEffect: '+30.0% CRIT / +25.0% SPEED',
-      renderAbovePlayer: true, // Rendered ABOVE the player
+      renderAbovePlayer: true,
       spriteSheetPath: '/assets/skills/hunter/eagle_eye.png',
       frameCount: 6,
       fps: 12,
@@ -768,9 +768,9 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       cooldown: 12.00,
       castPoint: 0.60,
       multiplier: 400.0,
-      range: 600.0,
-      radius: 16.0,
-      projectileSpeed: 950.0,
+      range: 480.0, // 30 tiles
+      radius: 16.0, // 1 tile
+      projectileSpeed: 960.0,
       pierceCount: 99,
       dotDuration: 4.00,
       dotDamagePercent: 40.0,
@@ -801,8 +801,8 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       cooldown: 20.00,
       castPoint: 0.20,
       multiplier: 85.0,
-      range: 280.0,
-      radius: 140.0,
+      range: 208.0, // 13 tiles
+      radius: 64.0, // 4 tiles
       duration: 8.00,
       tickRate: 1.00,
       statusEffect: 'AUTOMATED TURRET (8S)',
@@ -835,8 +835,8 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       cooldown: 0.40,
       castPoint: 0.10,
       multiplier: 110.0,
-      range: 48.0,
-      radius: 45.0,
+      range: 48.0,  // 3 tiles
+      radius: 32.0, // 2 tiles
       statusEffect: 'DUAL STRIKE FLURRY',
       renderAbovePlayer: false,
       spriteSheetPath: '/assets/skills/rogue/twin_daggers.png',
@@ -864,8 +864,8 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       cooldown: 3.00,
       castPoint: 0.15,
       multiplier: 160.0,
-      range: 52.0,
-      radius: 50.0,
+      range: 48.0,  // 3 tiles
+      radius: 32.0, // 2 tiles
       dotDuration: 5.00,
       dotDamagePercent: 32.0,
       statusEffect: 'COSMIC DECAY (-10% RES) (5.00S)',
@@ -895,9 +895,9 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       cooldown: 4.50,
       castPoint: 0.05,
       multiplier: 190.0,
-      range: 300.0,
-      radius: 50.0,
-      stunDuration: 0.50, // Daze
+      range: 208.0, // 13 tiles
+      radius: 32.0, // 2 tiles
+      stunDuration: 0.50,
       statusEffect: 'TELEPORT BEHIND / CRIT',
       renderAbovePlayer: true,
       spriteSheetPath: '/assets/skills/rogue/shadow_step.png',
@@ -926,20 +926,20 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       castPoint: 0.15,
       multiplier: 135.0,
       range: 0.0,
-      radius: 120.0,
+      radius: 64.0, // 4 tiles
       dotDuration: 3.00,
       dotDamagePercent: 20.0,
       slowPercent: 20.0,
       slowDuration: 2.00,
-      statusEffect: '360° KNIFE BURST (120PX)',
-      renderAbovePlayer: true, // Rendered ABOVE the player
+      statusEffect: '360° KNIFE BURST (64PX)',
+      renderAbovePlayer: true,
       spriteSheetPath: '/assets/skills/rogue/fan_of_knives.png',
       frameCount: 6,
       fps: 12,
       descLines: [
         'Spins in a circle spraying throwing blades',
         'in all directions dealing 135.0% physical',
-        'damage to all foes within 120px.'
+        'damage to all foes within 64px.'
       ],
       flavorLines: [
         '"A sudden silver burst extinguishing',
@@ -959,17 +959,17 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       castPoint: 0.10,
       multiplier: 0.0,
       range: 0.0,
-      radius: 90.0,
+      radius: 64.0, // 4 tiles
       duration: 3.50,
       statusEffect: '100% EVASION / BLIND (3.5S)',
-      renderAbovePlayer: true, // Rendered ABOVE the player
+      renderAbovePlayer: true,
       spriteSheetPath: '/assets/skills/rogue/smoke_screen.png',
       frameCount: 6,
       fps: 12,
       descLines: [
         'Disperses an obscuring cloud granting',
         '100.0% dodge chance and blinding foes',
-        'in a 90px radius for 3.50 seconds.'
+        'in a 64px radius for 3.50 seconds.'
       ],
       flavorLines: [
         '"Where there was flesh and bone, now',
@@ -992,7 +992,7 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       radius: 0.0,
       duration: 5.00,
       statusEffect: '+40% ATK/MV / RECOVER 30MP',
-      renderAbovePlayer: true, // Rendered ABOVE the player
+      renderAbovePlayer: true,
       spriteSheetPath: '/assets/skills/rogue/adrenaline.png',
       frameCount: 6,
       fps: 12,
@@ -1018,10 +1018,10 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
       cooldown: 7.50,
       castPoint: 0.15,
       multiplier: 360.0,
-      range: 85.0,
-      radius: 85.0,
+      range: 48.0,  // 3 tiles
+      radius: 48.0, // 3 tiles
       coneAngle: Math.PI / 3, // 60 degrees
-      knockbackDistance: 20.0,
+      knockbackDistance: 16.0,
       statusEffect: '6 RAPID PIERCING STABS',
       renderAbovePlayer: false,
       spriteSheetPath: '/assets/skills/rogue/blade_flurry.png',
@@ -1036,8 +1036,39 @@ export const SKILL_DATABASE: Record<string, ActiveSkillDefinition[]> = {
         '"A flashing silver hurricane carving',
         'plate and leather into ribbons."'
       ]
+    },
+    {
+      id: 'shadow_clone',
+      name: 'SHADOW CLONE',
+      shortName: 'CLON',
+      className: 'rogue',
+      damageType: 'CHAOS',
+      typeColor: '#c084fc',
+      targetShape: 'summon_minion',
+      manaCost: 45.0,
+      cooldown: 25.00,
+      castPoint: 0.20,
+      multiplier: 75.0,
+      range: 64.0,  // 4 tiles
+      radius: 32.0, // 2 tiles
+      duration: 10.00,
+      statusEffect: 'MIRROR SHADOW CLONE (10.0S)',
+      renderAbovePlayer: false,
+      isRogueClone: true,
+      spriteSheetPath: '/textures/hero/rogue_Idle.png',
+      frameCount: 6,
+      fps: 10,
+      descLines: [
+        'Manifests an ethereal shadow duplicate',
+        'mimicking rogue strikes for 75.0% chaos',
+        'damage for 10.00 seconds.'
+      ],
+      flavorLines: [
+        '"Two shadows fall upon the moonlight,',
+        'yet only one casts a silhouette."'
+      ]
     }
-  ]
+  ],
 };
 
 export const ALL_SKILLS_LIST: ActiveSkillDefinition[] = [];

@@ -1302,16 +1302,92 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
       - Linha 1: `"• Sacrificial unique relic will be consumed permanently"`
       - Linha 2: `"  upon ritual execution."`
   - Versão incrementada para `v0.1.087 ALPHA`.
+- [x] **[TASK-65] Redesign da Janela de Habilidades Ativas: Árvore Vertical em 5 Tiers Inspirada em Hero Siege (v0.1.088 ALPHA):**
+  - **Árvore de Skills Vertical Unificada (Caminho Único):**
+    - Substituído o antigo grid 2x4 de cards estáticos por uma árvore vertical centralizada inspirada no design de *Hero Siege*.
+    - Estruturada rigorosamente em **5 Tiers** de progressão por classe:
+      - **Tier 1 (Nível 1 - Básicas):** 2 habilidades lado a lado (ex: Warrior: *Heavy Strike* e *Cleave*).
+      - **Tier 2 (Nível 6 - Mobilidade / Controle):** 2 habilidades lado a lado (ex: Warrior: *Leap Slam* e *Ground Slam*).
+      - **Tier 3 (Nível 12 - Sustentação / Defensivas):** 2 habilidades lado a lado (ex: Warrior: *War Cry* e *Iron Fortress*).
+      - **Tier 4 (Nível 20 - Avançada):** 1 habilidade centralizada (ex: Warrior: *Whirlwind*).
+      - **Tier 5 (Nível 28 - Suprema / Ultimate):** 1 habilidade centralizada (ex: Warrior: *Earthquake*).
+    - Adicionada a 8ª habilidade do Rogue faltante na base de dados (`shadow_clone` - Shadow Clone) para totalizar exatamente 8 habilidades em todas as 4 classes.
+    - Conexões visuais de trilhas entre os tiers (`ctx.stroke` conectando a base do nó aos nós do próximo tier), com realce em verde para caminhos liberados.
+  - **Sistema de Níveis de Skill (Ranks 0 a 20) & Pontos de Skill:**
+    - Cada habilidade possui agora um Rank de 0 a 20 (`0/20` a `20/20`), preparando a base para o futuro sistema de Perks internos de cada skill.
+    - O jogador recebe **1 Ponto de Habilidade** (`skillPointsAvailable`) por nível conquistado (a partir do nível 2).
+    - **Clique com Botão Esquerdo:** Aloca +1 ponto na habilidade selecionada se o nível requerido do Tier for atingido e houver pontos disponíveis.
+    - Em combate (`castSkill`), cada Rank acima do 1 concede um bônus multiplicador cumulativo de +5% de dano base (`rankBonus = 1.0 + (skillRank - 1) * 0.05`).
+  - **Menu de Contexto Rápido no Botão Direito & Badges Dourados:**
+    - Clicar com o **Botão Direito** em qualquer habilidade da árvore abre o menu de contexto instantâneo para equipá-la diretamente nos slots da Hotbar (`Slot 1`, `Slot 2`, `Slot 3`, `Slot 4`) ou desequipá-la.
+    - Cada nó com habilidade equipada exibe um emblema dourado com o número do slot correspondente (`[1]`, `[2]`, `[3]`, `[4]`).
+  - **Tooltips Flutuantes Estilo Dark:**
+    - Passar o mouse sobre qualquer nó exibe tooltip escuro com fundo sólido `#0b0c10`, borda 9-slice ornada, nome, tipo de dano, custo de MP, cooldown, status causados, dano atual com bônus de rank e prévia do próximo rank (`Rank N+1/20`).
+  - **Persistência Completa:**
+    - `playerSkillLevels` e `skillPointsAvailable` integrados a `PlayerSaveData` e `CharacterSaveData`, com fallback de migração automática e suporte a saves locais e em nuvem via `CloudSaveManager`.
+  - Versão do projeto atualizada para `v0.1.088 ALPHA`.
 
+- [x] **[TASK-66] Refinamentos do Spellbook: Botões Quadrados, Trilhas Pontilhadas Dinâmicas, Reset de Skills e Exclusividade de Ultimates (v0.1.089 ALPHA):**
+  - **Botões Quadrados de Habilidade (80x80):**
+    - Conversão dos botões de habilidade de retângulos horizontais para formato quadrado (`80x80`), utilizando a moldura de renda `mainPanel9-Slice` idêntica às tooltips, já preparados para comportar futuros ícones de sprite.
+    - Centralização de layout para comportar toda a árvore com folga dentro do modal sem corte de bordas.
+  - **Conexões Ortogonais Estritas (N/S e L/O):**
+    - Remoção de linhas diagonais ou cruzadas. Linhas verticais conectam exclusivamente os nós da mesma coluna entre tiers subsequentes (T1->T2->T3->T4) e linhas horizontais conectam os nós irmãos dentro do mesmo tier.
+  - **Comportamento Dinâmico de Trilhas Pontilhadas do Mapa:**
+    - As linhas pontilhadas permanecem totalmente ocultas por padrão.
+    - Passam a aparecer no padrão pontilhado dourado do mapa (`#BA8E23 [5, 5]`) somente quando o jogador aloca pontos (rank > 0) nas habilidades conectadas por aquele caminho.
+  - **Botão de Reset de Habilidades (`RESET SKILLS`):**
+    - Adicionado botão interativo na extremidade direita da barra de Skill Points com suporte a hover e clique.
+    - Clicar devolve integralmente todos os pontos gastos em habilidades de volta para a reserva do personagem (`skillPointsAvailable`), resetando os ranks e salvando o estado do jogo.
+  - **Exclusividade Mútua das Habilidades Ultimate (Tier 4):**
+    - Ao investir 1 ponto em uma das Ultimates do Tier 4, a outra Ultimate é bloqueada imediatamente para impedir aquisição em conjunto.
+    - A Ultimate bloqueada escurece com overlay escuro e recebe a etiqueta `[LOCKED]`.
+    - Ao passar o mouse na Ultimate bloqueada, a tooltip avisa em vermelho: `"LOCKED: OTHER ULTIMATE CHOSEN (RESET TO CHANGE)"`.
+  - **Validação Estrita de Atribuição de Hotbar (`Assign Slot`):**
+    - O menu de contexto de clique direito só é acionado para equipar habilidades que já tenham sido aprendidas e possuam ao menos 1 ponto investido (`rank > 0`). Tentativas em skills não desbloqueadas emitem som de rejeição.
+    - Ao utilizar o botão `RESET SKILLS`, todas as 4 posições da Hotbar são automaticamente desequipadas para garantir consistência.
+  - Versão do projeto atualizada para `v0.1.089 ALPHA`.
 
+- [x] **[TASK-67] DevTools: Medidor de DPS do Jogador em Tempo Real (5s Interval) (v0.1.090 ALPHA):**
+  - **Botão de Alternância no Painel DevTools (`Settings > DEVTOOLS`):**
+    - Adicionado botão interativo `DPS METER: [ON / OFF]` na Coluna 3 da aba `DEVTOOLS`, com indicador âmbar `#f59e0b` ativo e preservação de estado visual.
+  - **Cálculo de Dano por Segundo com Janela Móvel de 5 Segundos:**
+    - Todo dano causado pelo herói a monstros (ataques básicos, magias e acertos críticos) é acumulado com precisão float em `dpsAccumulatedDamage`.
+    - A cada 5 segundos cravados (`dpsWindowTimer >= 5.0`), o DPS médio é recalculado (`currentDps = dpsAccumulatedDamage / 5.0`) e o acumulador reinicia.
+  - **Modal Overlay no HUD In-Game:**
+    - Renderizado no canto superior direito com o mesmo padrão 9-slice `mainPanel9-Slice` do medidor de coordenadas (empilhando dinamicamente logo abaixo quando ambos estão ligados):
+      - Linha 1: `DPS: X.X (5S AVG)` em âmbar destacado.
+      - Linha 2: `REFRESH IN: Xs • BURST: Y` com contagem regressiva para a próxima amostragem e dano total da rajada.
+  - Versão do projeto atualizada para `v0.1.090 ALPHA`.
 
+- [x] **[TASK-68] Tooltips de Habilidade Intuitivas & Visualizador DevTools de Skill AoE (v0.1.091 ALPHA):**
+  - **Reformulação de Tooltips de Habilidade:**
+    - Substituição do termo técnico `DAMAGE RATIO` para a nomenclatura direta **`DAMAGE: X% (+Y% RANK BONUS)`**.
+    - Adicionada linha explícita de **`AREA RADIUS: Xpx (Y TILES)`** para todas as habilidades de dano em área (AoE/Cone), correlacionando o raio em pixels com a quantidade de tiles de grid (16x16px).
+  - **Visualizador DevTools de Skill AoE (`Settings > DEVTOOLS`):**
+    - Adicionado botão `SKILL AOE: [ON / OFF]` na Coluna 3 da aba `DEVTOOLS` com indicador roxo `#c084fc`.
+    - Ao ativar, todas as habilidades e efeitos de área ativos no mundo de jogo desenham o perímetro pontilhado de seu raio, preenchimento suave translúcido, cruz de mira e a medição em pixels e tiles em tempo real.
+  - Versão do projeto atualizada para `v0.1.091 ALPHA`.
 
+- [x] **[TASK-69] Padronização Global de Habilidades em Grid de 16px Tiles (v0.1.092 ALPHA):**
+  - **Métrica Universal de Tiles (16x16px) para Todas as Habilidades:**
+    - Todas as 32 habilidades ativas das 4 classes (Warrior, Mage, Hunter, Rogue) tiveram seus raios de efeito (`radius`), alcances (`range`) e distâncias de knockback recalculados e alinhados para múltiplos exatos de 16px (`TILE_SIZE = 16`).
+    - Nenhuma habilidade possui valores fracionários ou desalinhados do grid (ex: raios padronizados para 16px, 32px, 48px, 64px, 80px, 96px, 112px, 128px, 144px, 160px, etc.).
+    - Futuros balanceamentos, buffs, nerfs e modificadores de área (AoE Radius) seguirão rigorosamente passos discretos de `+16px` ou `-16px` (+1 Tile / -1 Tile).
+  - **Sincronização com Tooltips e DevTools:**
+    - As descrições em texto de cada habilidade foram revisadas para citar os valores exatos de pixels e tiles.
+    - O visualizador `SKILL AOE: [ON / OFF]` do DevTools e a tooltip do Spellbook exibem valores inteiros redondos e exatos de tiles (`radius / 16`).
+    - O visualizador no DevTools foi reformulado para desenhar a **pegada real em blocos de 16x16px (Opção A)** com preenchimento e bordas por tile no chão, contagem exata de tiles cobertos e destaque dourado no tile central do lançamento.
+  - Versão do projeto atualizada para `v0.1.093 ALPHA`.
 
-
-
-
-
-
+- [x] **[TASK-70] Rebalanceamento Proporcional de Raio de Área (Skill AoE) em Escala Pixel Art (v0.1.094 ALPHA):**
+  - **Calibragem Realista de Pegada em Tiles:**
+    - Rebaixamento de raios desproporcionais que cobriam centenas de tiles na tela para padrões justos e harmoniosos de gameplay 16-bit.
+    - **Melee Direto:** 1 a 2 tiles (16px a 32px) (*Heavy Strike*, *Twin Daggers*, *Cosmic Blade*).
+    - **Cortes em Arco / Cones Frontais:** 3 tiles (48px) (*Cleave*, *Blade Flurry*, *Split Arrow*).
+    - **PBAoE / Giros ao Redor do Herói:** 4 a 5 tiles (64px a 80px) (*Whirlwind* reduzido de 160px para 64px; *Frost Nova* reduzido de 144px para 64px; *Fan of Knives* reduzido de 128px para 64px; *War Cry* reduzido de 224px para 80px; *Smoke Screen* reduzido de 96px para 64px).
+    - **Magias de Área / Totens / Ultimates:** 4 a 6 tiles (64px a 96px) (*Earthquake* de 208px para 96px; *Meteor* de 160px para 80px; *Blizzard* e *Rain of Arrows* de 160px/112px para 80px; *Explosive Trap* e *Ballista* de 128px/144px para 64px; *Chain Lightning* de 144px para 64px).
+  - Versão do projeto atualizada para `v0.1.094 ALPHA`.
 
 
 

@@ -266,6 +266,11 @@ export class GameEngine {
   public isGodMode: boolean = false;
   public showTileCoords: boolean = false;
   public showMonsterPaths: boolean = false;
+  public showDpsMeter: boolean = false;
+  public showSkillAoE: boolean = false;
+  public dpsAccumulatedDamage: number = 0;
+  public dpsWindowTimer: number = 0;
+  public currentDps: number = 0;
   public isDiscardMode: boolean = false;
   public markedForDiscard: Set<number> = new Set<number>();
 
@@ -292,6 +297,8 @@ export class GameEngine {
   // Active Combat Skills (Slots 1, 2, 3, 4)
   public playerEquippedSkills: string[] = ['heavy_strike', 'cleave', 'leap_slam', 'ground_slam'];
   public skillCooldowns: [number, number, number, number] = [0.0, 0.0, 0.0, 0.0];
+  public playerSkillLevels: Record<string, number> = {}; // Skill Rank 0..20 per skill id
+  public skillPointsAvailable: number = 0; // Unallocated skill points awarded per level
 
   public getDefaultSkillsForClass(classId: string): string[] {
     switch (classId.toLowerCase()) {
@@ -648,13 +655,14 @@ export class GameEngine {
   // Drag & Drop State
   public draggedItem: { item: EquipmentItem; source: 'inventory' | 'equipment'; index?: number; slot?: string } | null = null;
 
-  // Context Menu State (Equip, Unequip, Use, Drop)
+  // Context Menu State (Equip, Unequip, Use, Drop, Skill Hotbar assignment)
   public contextMenu: {
     visible: boolean;
     x: number;
     y: number;
-    item: EquipmentItem;
-    source: 'inventory' | 'equipment';
+    title?: string;
+    item?: EquipmentItem;
+    source?: 'inventory' | 'equipment' | 'spellbook';
     index?: number;
     slot?: string;
     options: { label: string; action: () => void }[];
@@ -1019,6 +1027,8 @@ export class GameEngine {
       materials: { ...this.player.materials },
       playerMaterials: { ...this.playerMaterials },
       playerEquippedSkills: [...this.playerEquippedSkills],
+      playerSkillLevels: { ...this.playerSkillLevels },
+      skillPointsAvailable: this.skillPointsAvailable,
       allocatedPassiveNodes: allocatedNodes,
       passivePointsAvailable: this.passiveTree.availablePoints,
       equipment: JSON.parse(JSON.stringify(this.equipment)),
@@ -1046,6 +1056,17 @@ export class GameEngine {
     if (save.playerMaterials) this.playerMaterials = { ...this.playerMaterials, ...save.playerMaterials };
     if (Array.isArray(save.playerEquippedSkills) && save.playerEquippedSkills.length === 4) {
       this.playerEquippedSkills = [...save.playerEquippedSkills];
+    }
+    if (save.playerSkillLevels && typeof save.playerSkillLevels === 'object') {
+      this.playerSkillLevels = { ...save.playerSkillLevels };
+    } else {
+      this.playerSkillLevels = {};
+    }
+    if (typeof save.skillPointsAvailable === 'number') {
+      this.skillPointsAvailable = save.skillPointsAvailable;
+    } else {
+      // Default fallback for legacy saves: 1 skill point per level above 1
+      this.skillPointsAvailable = Math.max(0, this.player.level - 1);
     }
 
     if (Array.isArray(save.allocatedPassiveNodes)) {
@@ -1105,6 +1126,8 @@ export class GameEngine {
     this.player.nextLevelXp = 100;
     this.player.worldTier = 1;
     this.player.gold = 0;
+    this.playerSkillLevels = {};
+    this.skillPointsAvailable = 0;
     this.passiveTree.resetTree();
     this.passiveTree.availablePoints = 0; // Starts with 0 points at level 1
     this.selectedAscendancyIds = []; // Reset ascendancies to none
@@ -1126,8 +1149,9 @@ export class GameEngine {
     // Exponential / progressive next level requirement
     this.player.nextLevelXp = Math.round(100 * Math.pow(1.22, this.player.level - 1));
 
-    // Award +1 passive point per level
+    // Award +1 passive point and +1 skill point per level
     this.passiveTree.availablePoints++;
+    this.skillPointsAvailable++;
 
     // Fully replenish HP and Mana on Level Up
     this.player.hp = this.player.maxHp;
@@ -2430,6 +2454,8 @@ export class GameEngine {
         }
       } else if (this.activeView === 'inventory') {
         this.openContextMenuAt(clickX, clickY);
+      } else if (this.activeView === 'spellbook') {
+        this.openSkillContextMenuAt(clickX, clickY);
       }
     });
 
@@ -2786,10 +2812,12 @@ export class GameEngine {
 
   private handleContextMenuClick(x: number, y: number): boolean {
     if (!this.contextMenu) return false;
-    const optW = 140;
-    const optH = 24;
+    const isSpellbook = this.contextMenu.source === 'spellbook';
+    const optW = isSpellbook ? 190 : 140;
+    const optH = isSpellbook ? 26 : 24;
+    const startOffsetY = isSpellbook ? 34 : 26;
     for (let i = 0; i < this.contextMenu.options.length; i++) {
-      const oy = this.contextMenu.y + 26 + i * optH;
+      const oy = this.contextMenu.y + startOffsetY + i * optH;
       if (x >= this.contextMenu.x && x <= this.contextMenu.x + optW && y >= oy && y <= oy + optH) {
         audio.play('ui_click', 0.6);
         this.contextMenu.options[i].action();
@@ -3918,7 +3946,9 @@ export class GameEngine {
     const isCrit = Math.random() < ((this.player.critChance || 5.0) / 100.0);
     const critMultiplier = isCrit ? ((this.player.critMultiplier || 150.0) / 100.0) : 1.0;
     const skillMultiplier = (skill.multiplier || 100.0) / 100.0;
-    let rawPlayerDmg = rolledDmg * affinity * critMultiplier * skillMultiplier;
+    const skillRank = Math.max(1, this.playerSkillLevels[skill.id] || 1);
+    const rankBonus = 1.0 + (skillRank - 1) * 0.05; // +5.0% damage multiplier per rank
+    let rawPlayerDmg = rolledDmg * affinity * critMultiplier * skillMultiplier * rankBonus;
 
     // Soul Reaper Keystone: +1% damage per soul stack, strictly applies to Physical skills
     const passiveTotals = this.passiveTree.getTotalPassiveStats();
@@ -4363,6 +4393,7 @@ export class GameEngine {
     if (finalDmg > 0) {
       m.hp -= finalDmg;
       m.hitFlash = 0.18;
+      this.dpsAccumulatedDamage += finalDmg;
 
       const dn = this.damageNumberPool.get();
       dn.x = m.x;
@@ -4669,6 +4700,14 @@ export class GameEngine {
     if (this.autoSaveTimer >= this.autoSaveInterval) {
       this.autoSaveTimer = 0.0;
       this.saveGame();
+    }
+
+    // DevTools: Total Player DPS calculation over 5s interval (float precision)
+    this.dpsWindowTimer += dt;
+    if (this.dpsWindowTimer >= 5.0) {
+      this.currentDps = this.dpsAccumulatedDamage / this.dpsWindowTimer;
+      this.dpsAccumulatedDamage = 0.0;
+      this.dpsWindowTimer = 0.0;
     }
 
     // Decrement active skill cooldowns (float precision)
@@ -5835,6 +5874,7 @@ export class GameEngine {
     if (this.activeView === 'spellbook') {
       this.drawSpellbookScreen();
       this.drawHUD();
+      this.drawSpellbookOverlay();
       if (this.isLoadingScreen) this.drawLoadingScreen();
       return;
     }
@@ -6459,6 +6499,74 @@ export class GameEngine {
       }
     }
 
+    // 4d-2. DevTools Skill AoE Visualizer: Renders true 16x16px tile footprint and dimension
+    if (this.showSkillAoE) {
+      this.ctx.save();
+      const TILE = 16;
+      for (let i = 0; i < this.skillEffectPool.count; i++) {
+        const fx = this.skillEffectPool.getActive(i);
+        if (!fx || fx.radius <= 0) continue;
+
+        const rad = fx.radius;
+        const radSq = rad * rad;
+        const minTileX = Math.floor((fx.x - rad) / TILE);
+        const maxTileX = Math.floor((fx.x + rad) / TILE);
+        const minTileY = Math.floor((fx.y - rad) / TILE);
+        const maxTileY = Math.floor((fx.y + rad) / TILE);
+
+        let coveredTilesCount = 0;
+
+        // Draw individual 16x16 tile blocks covered by the skill footprint
+        for (let ty = minTileY; ty <= maxTileY; ty++) {
+          for (let tx = minTileX; tx <= maxTileX; tx++) {
+            const tileCenterX = tx * TILE + TILE / 2;
+            const tileCenterY = ty * TILE + TILE / 2;
+            const distSq = (tileCenterX - fx.x) * (tileCenterX - fx.x) + (tileCenterY - fx.y) * (tileCenterY - fx.y);
+
+            // Include tile if center is within radius or close enough to intersect
+            if (distSq <= radSq) {
+              coveredTilesCount++;
+              const drawPx = tx * TILE;
+              const drawPy = ty * TILE;
+
+              // Tile block fill
+              this.ctx.fillStyle = 'rgba(192, 132, 252, 0.18)';
+              this.ctx.fillRect(drawPx, drawPy, TILE, TILE);
+
+              // 16px tile pixel borders
+              this.ctx.lineWidth = 1.0;
+              this.ctx.strokeStyle = 'rgba(192, 132, 252, 0.40)';
+              this.ctx.strokeRect(drawPx + 0.5, drawPy + 0.5, TILE - 1, TILE - 1);
+            }
+          }
+        }
+
+        // Center origin 16px tile highlight
+        const centerTileX = Math.floor(fx.x / TILE) * TILE;
+        const centerTileY = Math.floor(fx.y / TILE) * TILE;
+        this.ctx.strokeStyle = '#fef08a';
+        this.ctx.lineWidth = 1.2;
+        this.ctx.strokeRect(centerTileX + 0.5, centerTileY + 0.5, TILE - 1, TILE - 1);
+
+        // Center crosshair
+        this.ctx.beginPath();
+        this.ctx.moveTo(fx.x - 3, fx.y);
+        this.ctx.lineTo(fx.x + 3, fx.y);
+        this.ctx.moveTo(fx.x, fx.y - 3);
+        this.ctx.lineTo(fx.x, fx.y + 3);
+        this.ctx.strokeStyle = '#fef08a';
+        this.ctx.stroke();
+
+        // Dimension text positioned cleanly above the footprint
+        this.ctx.font = this.getFont(2.6);
+        this.ctx.fillStyle = '#fef08a';
+        this.ctx.textAlign = 'center';
+        const labelY = minTileY * TILE - 4;
+        this.ctx.fillText(`AOE: ${Math.round(rad)}px (${coveredTilesCount} TILES)`, fx.x, labelY);
+      }
+      this.ctx.restore();
+    }
+
     // 4e. Draw Ballistic & Linear Projectiles (Firebolt, Quick Shot, Split Arrow, Snipe)
     for (let i = 0; i < this.projectilePool.count; i++) {
       const p = this.projectilePool.getActive(i);
@@ -6974,6 +7082,7 @@ export class GameEngine {
       }
 
       // 7. DevTools: Player Tile Coordinates Overlay
+      let overlayOffsetY = 68;
       if (this.showTileCoords) {
         const tX = Math.floor(this.player.x / TILE_SIZE);
         const tY = Math.floor(this.player.y / TILE_SIZE);
@@ -6982,7 +7091,7 @@ export class GameEngine {
         const boxW = 270;
         const boxH = 46;
         const boxX = this.canvas.width - boxW - 20;
-        const boxY = 68;
+        const boxY = overlayOffsetY;
 
         this.draw9Slice('mainPanel9-Slice', boxX, boxY, boxW, boxH);
         
@@ -6993,6 +7102,27 @@ export class GameEngine {
         this.ctx.fillStyle = walkable ? '#4ade80' : '#f87171';
         this.ctx.font = this.getFont(7.5);
         this.ctx.fillText(`WALKABLE: ${walkable ? 'YES' : 'NO'} • PIXELS: (${Math.round(this.player.x)}, ${Math.round(this.player.y)})`, boxX + 16, boxY + 36);
+
+        overlayOffsetY += boxH + 8;
+      }
+
+      // 8. DevTools: Player DPS Meter Overlay (Measured every 5 seconds)
+      if (this.showDpsMeter) {
+        const boxW = 270;
+        const boxH = 46;
+        const boxX = this.canvas.width - boxW - 20;
+        const boxY = overlayOffsetY;
+
+        this.draw9Slice('mainPanel9-Slice', boxX, boxY, boxW, boxH);
+
+        this.ctx.font = this.getFont(8);
+        this.ctx.fillStyle = '#f59e0b';
+        this.ctx.fillText(`DPS: ${this.currentDps.toFixed(1)} (5S AVG)`, boxX + 16, boxY + 20);
+
+        const countdown = Math.max(0.0, 5.0 - this.dpsWindowTimer).toFixed(1);
+        this.ctx.fillStyle = '#94a3b8';
+        this.ctx.font = this.getFont(7.5);
+        this.ctx.fillText(`REFRESH IN: ${countdown}s • BURST: ${Math.round(this.dpsAccumulatedDamage)}`, boxX + 16, boxY + 36);
       }
     }
   }
@@ -7856,34 +7986,7 @@ export class GameEngine {
     }
 
     // 7. Context Menu
-    if (this.contextMenu && this.contextMenu.visible) {
-      const cm = this.contextMenu;
-      const cmW = 140;
-      const cmH = 28 + cm.options.length * 24;
-
-      this.ctx.fillStyle = '#0b0c10';
-      this.ctx.fillRect(cm.x + 4, cm.y + 4, cmW - 8, cmH - 8);
-      this.draw9Slice('mainPanel9-Slice', cm.x, cm.y, cmW, cmH);
-
-      this.ctx.fillStyle = '#fca5a5';
-      this.ctx.font = this.getFont(7);
-      this.ctx.fillText(cm.item.name.substring(0, 13), cm.x + 12, cm.y + 18);
-
-      for (let i = 0; i < cm.options.length; i++) {
-        const opt = cm.options[i];
-        const oy = cm.y + 26 + i * 24;
-        const isOptHover = this.mouseX >= cm.x && this.mouseX <= cm.x + cmW && this.mouseY >= oy && this.mouseY <= oy + 24;
-
-        if (isOptHover) {
-          this.ctx.fillStyle = 'rgba(225, 29, 72, 0.25)';
-          this.ctx.fillRect(cm.x + 6, oy, cmW - 12, 22);
-        }
-
-        this.ctx.fillStyle = isOptHover ? '#fef08a' : '#e2e8f0';
-        this.ctx.font = this.getFont(8);
-        this.ctx.fillText(`> ${opt.label}`, cm.x + 12, oy + 15);
-      }
-    }
+    this.drawContextMenu();
 
     // 8. Dragged Item floating under cursor
     if (this.draggedItem) {
@@ -7900,6 +8003,45 @@ export class GameEngine {
         }
         this.ctx.restore();
       }
+    }
+  }
+
+  private drawContextMenu() {
+    if (!this.contextMenu || !this.contextMenu.visible) return;
+    const cm = this.contextMenu;
+    const isSpellbook = cm.source === 'spellbook';
+    const cmW = isSpellbook ? 190 : 140;
+    const optH = isSpellbook ? 26 : 24;
+    const startOffsetY = isSpellbook ? 34 : 26;
+    const cmH = startOffsetY + cm.options.length * optH + 8;
+
+    this.ctx.fillStyle = '#0b0c10';
+    this.ctx.fillRect(cm.x + 4, cm.y + 4, cmW - 8, cmH - 8);
+    this.draw9Slice('mainPanel9-Slice', cm.x, cm.y, cmW, cmH);
+
+    // Title Header
+    this.ctx.fillStyle = isSpellbook ? '#fef08a' : '#fca5a5';
+    this.ctx.font = this.getFont(isSpellbook ? 8 : 7);
+    const menuTitle = (cm.title || cm.item?.name || 'MENU');
+    this.ctx.fillText(menuTitle, cm.x + 14, cm.y + (isSpellbook ? 20 : 18));
+
+    if (isSpellbook) {
+      this.drawOrnateSprite('dividerMiddle', cm.x + 10, cm.y + 24, cmW - 20, 4);
+    }
+
+    for (let i = 0; i < cm.options.length; i++) {
+      const opt = cm.options[i];
+      const oy = cm.y + startOffsetY + i * optH;
+      const isOptHover = this.mouseX >= cm.x && this.mouseX <= cm.x + cmW && this.mouseY >= oy && this.mouseY <= oy + optH;
+
+      if (isOptHover) {
+        this.ctx.fillStyle = 'rgba(225, 29, 72, 0.25)';
+        this.ctx.fillRect(cm.x + 8, oy, cmW - 16, optH - 2);
+      }
+
+      this.ctx.fillStyle = isOptHover ? '#fef08a' : '#e2e8f0';
+      this.ctx.font = this.getFont(isSpellbook ? 7.5 : 8);
+      this.ctx.fillText(`> ${opt.label}`, cm.x + 14, oy + Math.round(optH * 0.65));
     }
   }
 
@@ -9851,6 +9993,7 @@ export class GameEngine {
             if (this.player.level < 50) {
               this.player.level++;
               this.passiveTree.availablePoints++;
+              this.skillPointsAvailable++;
               audio.play('level_up', 0.9);
               this.recalculateStats();
             }
@@ -9858,6 +10001,7 @@ export class GameEngine {
             const added = Math.max(0, 50 - this.player.level);
             this.player.level = 50;
             this.passiveTree.availablePoints += added;
+            this.skillPointsAvailable += added;
             audio.play('level_up', 1.0);
             this.recalculateStats();
           } else if (act === 'passives_10') {
@@ -9957,6 +10101,8 @@ export class GameEngine {
         // Reset allocated passives and available points to fresh level 1 baseline
         this.passiveTree.allocatedNodes.clear();
         this.passiveTree.availablePoints = 0;
+        this.playerSkillLevels = {};
+        this.skillPointsAvailable = 0;
         this.recalculateStats();
         this.player.hp = this.player.maxHp;
         this.player.mana = this.player.maxMana;
@@ -9979,6 +10125,27 @@ export class GameEngine {
       if (x >= col3X && x <= col3X + colW && y >= pathsY && y <= pathsY + btnH) {
         audio.play('ui_click', 0.6);
         this.showMonsterPaths = !this.showMonsterPaths;
+        return true;
+      }
+
+      // Column 3 Tool 4: Toggle DPS Meter Overlay (5s Total DPS measurement)
+      const dpsBtnY = topY + 22 + 7 * (btnH + btnGap);
+      if (x >= col3X && x <= col3X + colW && y >= dpsBtnY && y <= dpsBtnY + btnH) {
+        audio.play('ui_click', 0.6);
+        this.showDpsMeter = !this.showDpsMeter;
+        if (this.showDpsMeter) {
+          this.dpsAccumulatedDamage = 0.0;
+          this.dpsWindowTimer = 0.0;
+          this.currentDps = 0.0;
+        }
+        return true;
+      }
+
+      // Column 3 Tool 5: Toggle Skill AoE Overlay
+      const aoeBtnY = topY + 22 + 8 * (btnH + btnGap);
+      if (x >= col3X && x <= col3X + colW && y >= aoeBtnY && y <= aoeBtnY + btnH) {
+        audio.play('ui_click', 0.6);
+        this.showSkillAoE = !this.showSkillAoE;
         return true;
       }
     }
@@ -10369,6 +10536,26 @@ export class GameEngine {
       this.ctx.fillStyle = this.showMonsterPaths ? '#4ade80' : (isPathsHover ? '#ffffff' : '#94a3b8');
       this.ctx.font = this.getFont(8);
       this.ctx.fillText(`MONSTER PATHS: ${this.showMonsterPaths ? 'ON' : 'OFF'}`, col3X + colW / 2, pathsY + 23);
+
+      // Tool 4: Toggle DPS Meter Overlay Button (5s Total DPS measurement)
+      const dpsBtnY = topY + 22 + 7 * (btnH + btnGap);
+      const isDpsHover = this.mouseX >= col3X && this.mouseX <= col3X + colW && this.mouseY >= dpsBtnY && this.mouseY <= dpsBtnY + btnH;
+      const dpsSlice = this.showDpsMeter ? 'buttonPressed9-Slice' : (isDpsHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice');
+      this.draw9Slice(dpsSlice, col3X, dpsBtnY, colW, btnH);
+      this.ctx.textAlign = 'center';
+      this.ctx.fillStyle = this.showDpsMeter ? '#f59e0b' : (isDpsHover ? '#ffffff' : '#94a3b8');
+      this.ctx.font = this.getFont(8);
+      this.ctx.fillText(`DPS METER: ${this.showDpsMeter ? 'ON' : 'OFF'}`, col3X + colW / 2, dpsBtnY + 23);
+
+      // Tool 5: Toggle Skill AoE Overlay Button (Hitbox & Tiles)
+      const aoeBtnY = topY + 22 + 8 * (btnH + btnGap);
+      const isAoeHover = this.mouseX >= col3X && this.mouseX <= col3X + colW && this.mouseY >= aoeBtnY && this.mouseY <= aoeBtnY + btnH;
+      const aoeSlice = this.showSkillAoE ? 'buttonPressed9-Slice' : (isAoeHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice');
+      this.draw9Slice(aoeSlice, col3X, aoeBtnY, colW, btnH);
+      this.ctx.textAlign = 'center';
+      this.ctx.fillStyle = this.showSkillAoE ? '#c084fc' : (isAoeHover ? '#ffffff' : '#94a3b8');
+      this.ctx.font = this.getFont(8);
+      this.ctx.fillText(`SKILL AOE: ${this.showSkillAoE ? 'ON' : 'OFF'}`, col3X + colW / 2, aoeBtnY + 23);
     }
 
     // ==========================================
@@ -10395,8 +10582,65 @@ export class GameEngine {
   }
 
   // -------------------------------------------------------------
-  // SPELLBOOK & ACTIVE SKILLS DEDICATED SCREEN
+  // SPELLBOOK & ACTIVE SKILLS DEDICATED SCREEN (HERO SIEGE VERTICAL TREE)
   // -------------------------------------------------------------
+  private static readonly CLASS_SKILL_TIERS: Record<string, { tier: number; levelReq: number; name: string; skills: string[] }[]> = {
+    warrior: [
+      { tier: 1, levelReq: 1, name: 'TIER 1 • BASIC TECHNIQUES', skills: ['heavy_strike', 'cleave'] },
+      { tier: 2, levelReq: 6, name: 'TIER 2 • MOBILITY & IMPACT', skills: ['leap_slam', 'ground_slam'] },
+      { tier: 3, levelReq: 12, name: 'TIER 3 • SUSTAINED BATTLECRY', skills: ['war_cry', 'iron_fortress'] },
+      { tier: 4, levelReq: 24, name: 'TIER 4 • ULTIMATE DEVASTATION', skills: ['whirlwind', 'earthquake'] }
+    ],
+    mage: [
+      { tier: 1, levelReq: 1, name: 'TIER 1 • ELEMENTAL ESSENCE', skills: ['firebolt', 'frost_nova'] },
+      { tier: 2, levelReq: 6, name: 'TIER 2 • ARCANE DISPLACEMENT', skills: ['blink', 'chain_lightning'] },
+      { tier: 3, levelReq: 12, name: 'TIER 3 • BARRIER & BLIZZARD', skills: ['arcane_shield', 'blizzard'] },
+      { tier: 4, levelReq: 24, name: 'TIER 4 • ULTIMATE CATACLYSM', skills: ['flame_pillar', 'meteor'] }
+    ],
+    hunter: [
+      { tier: 1, levelReq: 1, name: 'TIER 1 • MARKSMANSHIP BASICS', skills: ['quick_shot', 'split_arrow'] },
+      { tier: 2, levelReq: 6, name: 'TIER 2 • EVASION & TRAPS', skills: ['tumble', 'explosive_trap'] },
+      { tier: 3, levelReq: 12, name: 'TIER 3 • HAIL & EAGLE SIGHT', skills: ['rain_of_arrows', 'eagle_eye'] },
+      { tier: 4, levelReq: 24, name: 'TIER 4 • ULTIMATE SIEGE ENGINE', skills: ['snipe', 'ballista'] }
+    ],
+    rogue: [
+      { tier: 1, levelReq: 1, name: 'TIER 1 • TWIN BLADES & COSMOS', skills: ['twin_daggers', 'poison_blade'] },
+      { tier: 2, levelReq: 6, name: 'TIER 2 • SHADOW & FAN KNIVES', skills: ['shadow_step', 'fan_of_knives'] },
+      { tier: 3, levelReq: 12, name: 'TIER 3 • SMOKE & ADRENALINE', skills: ['smoke_screen', 'adrenaline'] },
+      { tier: 4, levelReq: 24, name: 'TIER 4 • ULTIMATE SHADOW CLONE', skills: ['blade_flurry', 'shadow_clone'] }
+    ]
+  };
+
+  private getSkillNodePositions(treePanelX: number, treePanelY: number, treePanelW: number, treePanelH: number, classKey: string) {
+    const tierDefs = GameEngine.CLASS_SKILL_TIERS[classKey] || GameEngine.CLASS_SKILL_TIERS['warrior'];
+    const nodes: { skillId: string; tier: number; levelReq: number; x: number; y: number; w: number; h: number }[] = [];
+    
+    // Square skill buttons (80x80) with 2 columns, centered and spaced vertically
+    const nodeSize = 80;
+    const colSpacing = 160;
+    const topMargin = 100;
+    const bottomMargin = 40;
+    const availableH = Math.max(200, treePanelH - topMargin - bottomMargin - nodeSize);
+    const tierCount = tierDefs.length; // 4 tiers
+    const stepY = tierCount > 1 ? availableH / (tierCount - 1) : 0;
+
+    for (let t = 0; t < tierDefs.length; t++) {
+      const def = tierDefs[t];
+      const ty = treePanelY + topMargin + Math.round(t * stepY);
+      const count = def.skills.length;
+      if (count === 2) {
+        const leftX = treePanelX + (treePanelW / 2) - nodeSize - (colSpacing / 2);
+        const rightX = treePanelX + (treePanelW / 2) + (colSpacing / 2);
+        nodes.push({ skillId: def.skills[0], tier: def.tier, levelReq: def.levelReq, x: Math.round(leftX), y: Math.round(ty), w: nodeSize, h: nodeSize });
+        nodes.push({ skillId: def.skills[1], tier: def.tier, levelReq: def.levelReq, x: Math.round(rightX), y: Math.round(ty), w: nodeSize, h: nodeSize });
+      } else {
+        const centerX = treePanelX + (treePanelW / 2) - (nodeSize / 2);
+        nodes.push({ skillId: def.skills[0], tier: def.tier, levelReq: def.levelReq, x: Math.round(centerX), y: Math.round(ty), w: nodeSize, h: nodeSize });
+      }
+    }
+    return nodes;
+  }
+
   private drawSpellbookScreen() {
     // 0. Dark void backdrop
     this.ctx.fillStyle = '#07080c';
@@ -10415,23 +10659,20 @@ export class GameEngine {
 
     this.ctx.fillStyle = '#f87171';
     this.ctx.font = this.getFont(12.0);
-    this.ctx.fillText('SPELLBOOK & ACTIVE SKILLS', 40, 98);
+    this.ctx.fillText('SPELLBOOK & ACTIVE SKILLS TREE', 40, 98);
 
     this.ctx.fillStyle = '#94a3b8';
-    this.ctx.font = this.getFont(8.0);
+    this.ctx.font = this.getFont(7.5);
     this.ctx.fillText(
-      `HERO ARCHETYPE: ${curHeroClass.toUpperCase()}   4 COMBAT SLOTS [1, 2, 3, 4]   CLICK ANY SLOT BUTTON TO EQUIP   [B] OR [ESC] TO CLOSE`,
+      `HERO: ${curHeroClass.toUpperCase()} • LEFT CLICK (+1 RANK) • RIGHT CLICK (ASSIGN HOTBAR 1-4) • MAX RANK 20`,
       40,
       120
     );
 
-    // Class Filter Tabs inside the header banner
-    // Only shows the hero's active class unless cross-class skills are unlocked via Fragments (Fragment 3 / Act 3)
+    // Class Filter Tabs inside header banner (unlockable cross-class at Fragment 3)
     const curHeroClassTab = curHeroClass as 'warrior' | 'mage' | 'hunter' | 'rogue';
     const allPossibleTabs: ('warrior' | 'mage' | 'hunter' | 'rogue')[] = ['warrior', 'mage', 'hunter', 'rogue'];
-    const classTabs = this.fragmentsUnlocked >= 3
-      ? allPossibleTabs
-      : [curHeroClassTab];
+    const classTabs = this.fragmentsUnlocked >= 3 ? allPossibleTabs : [curHeroClassTab];
 
     const tabBtnW = 110;
     const tabBtnH = 36;
@@ -10468,114 +10709,344 @@ export class GameEngine {
     this.ctx.fillText('X', closeX + closeW / 2, closeY + 23);
     this.ctx.textAlign = 'left';
 
-    // 2. 8 ACTIVE SKILL CARDS (2 ROWS X 4 COLUMNS)
-    const skillsList = SPELLBOOK_SKILLS[activeTab] || SPELLBOOK_SKILLS['warrior'];
-    const colCount = 4;
-    const colW = Math.floor((this.canvas.width - 40 - (colCount - 1) * 16) / colCount);
-    const startX = 20;
-    const startY = 148;
-    const rowGap = 16;
-    const cardH = Math.floor((this.canvas.height - startY - 24 - rowGap) / 2);
-    const btnGap = 8;
-    const btnW = Math.floor((colW - 32 - 3 * btnGap) / 4);
-    const btnH = 34;
+    // 2. MAIN CENTERED TREE PANEL (Full screen below top header bars)
+    const treeX = 20;
+    const treeY = 146;
+    const treeW = this.canvas.width - 40;
+    const treeH = this.canvas.height - treeY - 20;
 
-    for (let i = 0; i < skillsList.length; i++) {
-      const skill = skillsList[i];
-      const row = Math.floor(i / 4);
-      const col = i % 4;
-      const colX = startX + col * (colW + 16);
-      const cardY = startY + row * (cardH + rowGap);
+    // Solid dark backdrop & 9-slice frame
+    this.ctx.fillStyle = '#0b0c10';
+    this.ctx.fillRect(treeX + 4, treeY + 4, treeW - 8, treeH - 8);
+    this.draw9Slice('mainPanel9-Slice', treeX, treeY, treeW, treeH);
 
-      // Card frame
-      this.draw9Slice('mainPanel9-Slice', colX, cardY, colW, cardH);
+    // Decorative ornate top design
+    this.drawOrnateSprite('ornateDesign8', treeX + Math.floor((treeW - 140) / 2), treeY + 8, 140, 18);
 
-      // Damage Type Pill (Top Left)
-      const pillW = 104;
-      const pillH = 26;
-      const pillX = colX + 16;
-      const pillY = cardY + 14;
-      this.draw9Slice('panelFrame9-Slice', pillX, pillY, pillW, pillH);
-      this.ctx.fillStyle = skill.typeColor;
-      this.ctx.font = this.getFont(7.5);
-      this.ctx.textAlign = 'center';
-      this.ctx.fillText(skill.damageType, pillX + pillW / 2, pillY + 17);
-      this.ctx.textAlign = 'left';
+    // Skill Points Available Badge Banner
+    const ptsBadgeW = 280;
+    const ptsBadgeH = 34;
+    const ptsBadgeX = treeX + Math.floor((treeW - ptsBadgeW) / 2);
+    const ptsBadgeY = treeY + 34;
+    this.draw9Slice('panelFrame9-Slice', ptsBadgeX, ptsBadgeY, ptsBadgeW, ptsBadgeH);
 
-      // Resource Pill (Top Right)
-      const resW = 160;
-      const resH = 26;
-      const resX = colX + colW - 16 - resW;
-      const resY = cardY + 14;
-      this.draw9Slice('panelFrame9-Slice', resX, resY, resW, resH);
-      this.ctx.fillStyle = '#38bdf8';
-      this.ctx.font = this.getFont(7.5);
-      this.ctx.textAlign = 'center';
-      this.ctx.fillText(`${skill.manaCost} MP • CD ${skill.cooldown.toFixed(1)}s`, resX + resW / 2, resY + 17);
-      this.ctx.textAlign = 'left';
+    this.ctx.textAlign = 'center';
+    this.ctx.font = this.getFont(8.5);
+    this.ctx.fillStyle = this.skillPointsAvailable > 0 ? '#4ade80' : '#94a3b8';
+    this.ctx.fillText(`SKILL POINTS: ${this.skillPointsAvailable}`, ptsBadgeX + ptsBadgeW / 2, ptsBadgeY + 22);
+    this.ctx.textAlign = 'left';
 
-      // Skill Name
-      this.ctx.fillStyle = '#ffffff';
-      this.ctx.font = this.getFont(11);
-      this.ctx.fillText(skill.name, colX + 16, cardY + 64);
+    // Reset Skills Button at the far right of this same bar
+    const resetBtnW = 140;
+    const resetBtnH = 34;
+    const resetBtnX = treeX + treeW - resetBtnW - 32;
+    const resetBtnY = ptsBadgeY;
+    const isResetHover = this.mouseX >= resetBtnX && this.mouseX <= resetBtnX + resetBtnW && this.mouseY >= resetBtnY && this.mouseY <= resetBtnY + resetBtnH;
+    const resetSlice = isResetHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice';
+    this.draw9Slice(resetSlice, resetBtnX, resetBtnY, resetBtnW, resetBtnH);
 
-      // Subtitle
-      this.ctx.fillStyle = '#94a3b8';
-      this.ctx.font = this.getFont(7);
-      this.ctx.fillText(`TARGET: ${skill.targetShape.toUpperCase()}`, colX + 16, cardY + 82);
+    this.ctx.textAlign = 'center';
+    this.ctx.font = this.getFont(8);
+    this.ctx.fillStyle = isResetHover ? '#f87171' : '#cbd5e1';
+    this.ctx.fillText('RESET SKILLS', resetBtnX + resetBtnW / 2, resetBtnY + 22);
+    this.ctx.textAlign = 'left';
 
-      // Divider
-      this.drawOrnateSprite('dividerMiddle', colX + 16, cardY + 92, colW - 32, 8);
+    // Divider under badge
+    this.drawOrnateSprite('dividerMiddle', treeX + 32, treeY + 76, treeW - 64, 8);
 
-      // Status Effect & Ratio Box
-      const boxX = colX + 16;
-      const boxY = cardY + 104;
-      const boxW = colW - 32;
-      const boxH = 50;
-      this.draw9Slice('buttonNormal9-Slice', boxX, boxY, boxW, boxH);
+    // 3. TREE CONNECTORS & NODES
+    const skillNodes = this.getSkillNodePositions(treeX, treeY, treeW, treeH, activeTab);
 
-      this.ctx.fillStyle = '#f472b6';
-      this.ctx.font = this.getFont(7.5);
-      this.ctx.fillText(`STATUS: ${skill.statusEffect}`, boxX + 12, boxY + 20);
+    // Draw strictly orthogonal connecting lines (North-South vertical, East-West horizontal) between buttons
+    // Using the same Map trail dotted aesthetic: #BA8E23 [5, 5] for active/unlocked routes, #4a3b2a [6, 6] for locked/pending
+    this.ctx.save();
+    this.ctx.lineWidth = 3.0;
 
-      this.ctx.fillStyle = '#fef08a';
-      this.ctx.font = this.getFont(7.5);
-      this.ctx.fillText(`RATIO: ${skill.multiplier.toFixed(1)}% BASE DAMAGE`, boxX + 12, boxY + 38);
+    // 3a. Vertical lines (North-South): connect same-column nodes from tier t to tier t+1
+    for (let t = 1; t <= 3; t++) {
+      const tierNodes = skillNodes.filter(n => n.tier === t);
+      const nextTierNodes = skillNodes.filter(n => n.tier === t + 1);
 
-      // Description lines
-      this.ctx.fillStyle = '#cbd5e1';
-      this.ctx.font = this.getFont(7.5);
-      for (let l = 0; l < Math.min(3, skill.descLines.length); l++) {
-        this.ctx.fillText(skill.descLines[l], colX + 16, cardY + 180 + l * 18);
+      for (let c = 0; c < tierNodes.length && c < nextTierNodes.length; c++) {
+        const topNode = tierNodes[c];
+        const bottomNode = nextTierNodes[c];
+
+        const topRank = this.playerSkillLevels[topNode.skillId] || 0;
+        const bottomRank = this.playerSkillLevels[bottomNode.skillId] || 0;
+
+        // Dotted line only appears when a connected skill is clicked/improved (rank > 0)
+        if (topRank <= 0 && bottomRank <= 0) continue;
+
+        const startX = Math.round(topNode.x + topNode.w / 2);
+        const startY = topNode.y + topNode.h;
+        const endX = Math.round(bottomNode.x + bottomNode.w / 2);
+        const endY = bottomNode.y;
+
+        this.ctx.strokeStyle = '#BA8E23';
+        this.ctx.setLineDash([5, 5]);
+
+        this.ctx.beginPath();
+        this.ctx.moveTo(startX, startY);
+        this.ctx.lineTo(endX, endY);
+        this.ctx.stroke();
+      }
+    }
+
+    // 3b. Horizontal lines (East-West): connect left node and right node within the same tier (Tiers 1 to 3 only, NOT between Ultimates)
+    for (let t = 1; t <= 3; t++) {
+      const tierNodes = skillNodes.filter(n => n.tier === t);
+      if (tierNodes.length >= 2) {
+        const leftNode = tierNodes[0].x <= tierNodes[1].x ? tierNodes[0] : tierNodes[1];
+        const rightNode = tierNodes[0].x <= tierNodes[1].x ? tierNodes[1] : tierNodes[0];
+
+        const leftRank = this.playerSkillLevels[leftNode.skillId] || 0;
+        const rightRank = this.playerSkillLevels[rightNode.skillId] || 0;
+
+        // Dotted line only appears when at least one skill in this tier is clicked/improved (rank > 0)
+        if (leftRank <= 0 && rightRank <= 0) continue;
+
+        const startX = leftNode.x + leftNode.w;
+        const startY = Math.round(leftNode.y + leftNode.h / 2);
+        const endX = rightNode.x;
+        const endY = Math.round(rightNode.y + rightNode.h / 2);
+
+        this.ctx.strokeStyle = '#BA8E23';
+        this.ctx.setLineDash([5, 5]);
+
+        this.ctx.beginPath();
+        this.ctx.moveTo(startX, startY);
+        this.ctx.lineTo(endX, endY);
+        this.ctx.stroke();
+      }
+    }
+    this.ctx.setLineDash([]);
+    this.ctx.restore();
+
+    // 4. DRAW NODES
+    for (let i = 0; i < skillNodes.length; i++) {
+      const n = skillNodes[i];
+      const skill = ALL_SKILLS_MAP[n.skillId];
+      if (!skill) continue;
+
+      const currentRank = this.playerSkillLevels[skill.id] || 0;
+      const isLevelMet = this.player.level >= n.levelReq;
+      const isHover = this.mouseX >= n.x && this.mouseX <= n.x + n.w && this.mouseY >= n.y && this.mouseY <= n.y + n.h;
+
+      // Tier 4 Mutual Exclusivity: Check if the OTHER ultimate skill in Tier 4 has ranks
+      let isMutuallyLocked = false;
+      if (n.tier === 4 && currentRank === 0) {
+        const otherT4Node = skillNodes.find(other => other.tier === 4 && other.skillId !== n.skillId);
+        if (otherT4Node && (this.playerSkillLevels[otherT4Node.skillId] || 0) > 0) {
+          isMutuallyLocked = true;
+        }
       }
 
-      // Flavor / Lore line
-      if (skill.flavorLines.length > 0) {
-        this.ctx.fillStyle = '#64748b';
-        this.ctx.font = this.getFont(7);
-        this.ctx.fillText(skill.flavorLines[0], colX + 16, cardY + 252);
-      }
+      // Check if equipped in any hotbar slot 1..4
+      const equippedSlot = this.playerEquippedSkills.findIndex(s => s === skill.id); // 0..3 or -1
 
-      // Divider above slot buttons
-      this.drawOrnateSprite('dividerMiddle', colX + 16, cardY + cardH - 60, colW - 32, 8);
+      // Clean solid dark background fill
+      this.ctx.fillStyle = isMutuallyLocked ? '#050608' : '#0b0c10';
+      this.ctx.fillRect(n.x + 4, n.y + 4, n.w - 8, n.h - 8);
 
-      // 4 Direct Equip to Slot Buttons [SLOT 1] [SLOT 2] [SLOT 3] [SLOT 4]
-      const btnY = cardY + cardH - 46;
-      for (let s = 0; s < 4; s++) {
-        const bx = colX + 16 + s * (btnW + btnGap);
-        const isEquippedInSlot = this.playerEquippedSkills[s] === skill.id;
-        const isHover = this.mouseX >= bx && this.mouseX <= bx + btnW && this.mouseY >= btnY && this.mouseY <= btnY + btnH;
+      // Button Frame: Use ornate lace frame (mainPanel9-Slice) like the tooltip
+      this.draw9Slice('mainPanel9-Slice', n.x, n.y, n.w, n.h);
 
-        const slice = isEquippedInSlot ? 'buttonPressed9-Slice' : (isHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice');
-        this.draw9Slice(slice, bx, btnY, btnW, btnH);
+      // Hotbar Gold Badge (if equipped) in top-right corner
+      if (equippedSlot !== -1) {
+        const badgeW = 20;
+        const badgeH = 14;
+        const bx = n.x + n.w - badgeW - 6;
+        const by = n.y + 6;
+        this.ctx.fillStyle = '#f59e0b';
+        this.ctx.fillRect(bx, by, badgeW, badgeH);
+        this.ctx.strokeStyle = '#fef08a';
+        this.ctx.lineWidth = 1;
+        this.ctx.strokeRect(bx, by, badgeW, badgeH);
 
+        this.ctx.fillStyle = '#0f172a';
+        this.ctx.font = this.getFont(6);
         this.ctx.textAlign = 'center';
-        this.ctx.font = this.getFont(7.5);
-        this.ctx.fillStyle = isEquippedInSlot ? '#4ade80' : (isHover ? '#ffffff' : '#cbd5e1');
-        const label = isEquippedInSlot ? `[S${s + 1} ACTIVE]` : `[EQUIP ${s + 1}]`;
-        this.ctx.fillText(label, bx + btnW / 2, btnY + 22);
+        this.ctx.fillText(`${equippedSlot + 1}`, bx + badgeW / 2, by + 10);
         this.ctx.textAlign = 'left';
       }
+
+      // Skill Name inside the square button (wrapped or split for square layout)
+      this.ctx.textAlign = 'center';
+      this.ctx.font = this.getFont(7.5);
+      if (isMutuallyLocked) {
+        this.ctx.fillStyle = '#475569';
+      } else if (isHover) {
+        this.ctx.fillStyle = '#fef08a';
+      } else if (currentRank > 0) {
+        this.ctx.fillStyle = '#ffffff';
+      } else if (isLevelMet) {
+        this.ctx.fillStyle = '#cbd5e1';
+      } else {
+        this.ctx.fillStyle = '#64748b';
+      }
+
+      // If skill name has multiple words, split over 2 lines to fit square
+      const words = skill.name.toUpperCase().split(' ');
+      if (words.length > 1) {
+        this.ctx.fillText(words.slice(0, Math.ceil(words.length / 2)).join(' '), n.x + n.w / 2, n.y + Math.round(n.h / 2) - 2);
+        this.ctx.fillText(words.slice(Math.ceil(words.length / 2)).join(' '), n.x + n.w / 2, n.y + Math.round(n.h / 2) + 12);
+      } else {
+        this.ctx.fillText(skill.name.toUpperCase(), n.x + n.w / 2, n.y + Math.round(n.h / 2) + 5);
+      }
+
+      if (isMutuallyLocked) {
+        this.ctx.fillStyle = '#ef4444';
+        this.ctx.font = this.getFont(6);
+        this.ctx.fillText('[LOCKED]', n.x + n.w / 2, n.y + n.h - 10);
+      }
+
+      this.ctx.textAlign = 'left';
+    }
+  }
+
+  public drawSpellbookOverlay() {
+    if (this.activeView !== 'spellbook') return;
+
+    // 1. Tooltip for hovered skill
+    const curHeroClass = (this.characterClasses[this.selectedClassIndex]?.id || 'warrior').toLowerCase();
+    const activeTab = this.spellbookTab ?? (curHeroClass as 'warrior' | 'mage' | 'hunter' | 'rogue');
+    const treeX = 20;
+    const treeY = 146;
+    const treeW = this.canvas.width - 40;
+    const treeH = this.canvas.height - treeY - 20;
+    const skillNodes = this.getSkillNodePositions(treeX, treeY, treeW, treeH, activeTab);
+
+    let hoveredSkill: ActiveSkillDefinition | null = null;
+    let hoveredSkillRank: number = 0;
+    let hoveredNodeReq: number = 1;
+    let hoveredNodeMutuallyLocked: boolean = false;
+
+    for (let i = 0; i < skillNodes.length; i++) {
+      const n = skillNodes[i];
+      if (this.mouseX >= n.x && this.mouseX <= n.x + n.w && this.mouseY >= n.y && this.mouseY <= n.y + n.h) {
+        const skill = ALL_SKILLS_MAP[n.skillId];
+        if (skill) {
+          hoveredSkill = skill;
+          hoveredSkillRank = this.playerSkillLevels[skill.id] || 0;
+          hoveredNodeReq = n.levelReq;
+          if (n.tier === 4 && hoveredSkillRank === 0) {
+            const otherT4Node = skillNodes.find(other => other.tier === 4 && other.skillId !== n.skillId);
+            if (otherT4Node && (this.playerSkillLevels[otherT4Node.skillId] || 0) > 0) {
+              hoveredNodeMutuallyLocked = true;
+            }
+          }
+          break;
+        }
+      }
+    }
+
+    if (hoveredSkill && (!this.contextMenu || !this.contextMenu.visible)) {
+      this.drawSkillTooltip(hoveredSkill, hoveredSkillRank, hoveredNodeReq, this.mouseX + 18, this.mouseY + 18, hoveredNodeMutuallyLocked);
+    }
+
+    // 2. Context Menu (for hotbar assignment)
+    this.drawContextMenu();
+  }
+
+  private drawSkillTooltip(skill: ActiveSkillDefinition, rank: number, levelReq: number, rawX: number, rawY: number, isMutuallyLocked: boolean = false) {
+    const scaleFactor = Math.max(1.0, this.fontScale / 1.3);
+    const titleSize = Math.max(9, Math.round(11 * scaleFactor));
+    const subSize = Math.max(7, Math.round(8.5 * scaleFactor));
+    const statSize = Math.max(7, Math.round(9 * scaleFactor));
+    const lineH = Math.round(statSize * 1.8);
+
+    const tooltipW = Math.max(340, Math.round(340 * Math.min(1.3, scaleFactor)));
+    const hasAoELine = skill.radius > 0 ? 1 : 0;
+    const descLineCount = skill.descLines.length + 3 + (isMutuallyLocked ? 1 : 0) + hasAoELine; // base stats + status + next rank + lock + aoe
+    const headerH = Math.round(58 * scaleFactor);
+    const tooltipH = Math.max(120, headerH + descLineCount * lineH + 34);
+
+    let x = rawX;
+    let y = rawY;
+    if (x + tooltipW > this.canvas.width - 16) {
+      x = Math.max(16, this.canvas.width - tooltipW - 16);
+    }
+    if (y + tooltipH > this.canvas.height - 16) {
+      y = Math.max(16, this.canvas.height - tooltipH - 16);
+    }
+    x = Math.max(16, x);
+    y = Math.max(16, y);
+
+    // Dark solid backdrop & frame
+    this.ctx.fillStyle = '#0b0c10';
+    this.ctx.fillRect(x + 4, y + 4, tooltipW - 8, tooltipH - 8);
+    this.draw9Slice('mainPanel9-Slice', x, y, tooltipW, tooltipH);
+
+    let curY = y + Math.round(24 * scaleFactor);
+
+    // Header: Skill Name
+    this.ctx.fillStyle = isMutuallyLocked ? '#94a3b8' : skill.typeColor;
+    this.ctx.font = `${titleSize}px PressStart2P, monospace`;
+    this.ctx.fillText(skill.name, x + 16, curY);
+
+    curY += Math.round(18 * scaleFactor);
+
+    // Subtitle: Damage Type & Target Shape
+    this.ctx.fillStyle = '#94a3b8';
+    this.ctx.font = `${subSize}px PressStart2P, monospace`;
+    this.ctx.fillText(`${skill.damageType} • ${skill.targetShape.toUpperCase()}`, x + 16, curY);
+
+    curY += Math.round(14 * scaleFactor);
+    this.drawOrnateSprite('dividerMiddle', x + 16, curY - 6, tooltipW - 32, 6);
+
+    // Level requirement & Rank status
+    const isLevelMet = this.player.level >= levelReq;
+    this.ctx.font = `${statSize}px PressStart2P, monospace`;
+    if (isMutuallyLocked) {
+      this.ctx.fillStyle = '#f87171';
+      this.ctx.fillText('LOCKED: OTHER ULTIMATE CHOSEN (RESET TO CHANGE)', x + 16, curY + 12);
+    } else if (!isLevelMet) {
+      this.ctx.fillStyle = '#f87171';
+      this.ctx.fillText(`LOCKED (REQUIRES LEVEL ${levelReq})`, x + 16, curY + 12);
+    } else {
+      this.ctx.fillStyle = rank > 0 ? '#4ade80' : '#cbd5e1';
+      this.ctx.fillText(`CURRENT RANK: ${rank}/20`, x + 16, curY + 12);
+    }
+    curY += lineH;
+
+    // Cost & Cooldown
+    this.ctx.fillStyle = '#38bdf8';
+    this.ctx.fillText(`COST: ${skill.manaCost} MP   COOLDOWN: ${skill.cooldown.toFixed(1)}s`, x + 16, curY + 8);
+    curY += lineH;
+
+    // Status effect
+    this.ctx.fillStyle = '#f472b6';
+    this.ctx.fillText(`STATUS: ${skill.statusEffect}`, x + 16, curY + 6);
+    curY += lineH;
+
+    // Area Radius & Coverage (if skill has an area of effect)
+    if (skill.radius > 0) {
+      const radiusTiles = (skill.radius / 16).toFixed(1);
+      this.ctx.fillStyle = '#c084fc';
+      this.ctx.fillText(`AREA RADIUS: ${Math.round(skill.radius)}px (${radiusTiles} TILES)`, x + 16, curY + 6);
+      curY += lineH;
+    }
+
+    // Current damage multiplier with rank scaling
+    const rankBonusPct = rank > 0 ? (rank - 1) * 5.0 : 0.0;
+    const currentMultiplier = (skill.multiplier * (1.0 + rankBonusPct / 100.0)).toFixed(1);
+    this.ctx.fillStyle = '#fef08a';
+    this.ctx.fillText(`DAMAGE: ${currentMultiplier}% (+${rankBonusPct.toFixed(0)}% RANK BONUS)`, x + 16, curY + 6);
+    curY += lineH;
+
+    // Next Rank Preview
+    if (rank < 20) {
+      const nextRankBonus = rank * 5.0;
+      const nextMultiplier = (skill.multiplier * (1.0 + nextRankBonus / 100.0)).toFixed(1);
+      this.ctx.fillStyle = '#a7f3d0';
+      this.ctx.fillText(`NEXT RANK (${rank + 1}/20): ${nextMultiplier}% DAMAGE`, x + 16, curY + 6);
+      curY += lineH;
+    }
+
+    // Skill Description Lines
+    this.ctx.fillStyle = '#94a3b8';
+    for (let l = 0; l < skill.descLines.length; l++) {
+      this.ctx.fillText(skill.descLines[l], x + 16, curY + 6 + l * Math.round(statSize * 1.6));
     }
   }
 
@@ -10591,13 +11062,11 @@ export class GameEngine {
       return;
     }
 
-    // 2. Class Filter Tabs
+    // 2. Class Filter Tabs (Cross-class tabs unlocked via Fragment 3)
     const curHeroClass = (this.characterClasses[this.selectedClassIndex]?.id || 'warrior').toLowerCase();
     const curHeroClassTab = curHeroClass as 'warrior' | 'mage' | 'hunter' | 'rogue';
     const allPossibleTabs: ('warrior' | 'mage' | 'hunter' | 'rogue')[] = ['warrior', 'mage', 'hunter', 'rogue'];
-    const classTabs = this.fragmentsUnlocked >= 3
-      ? allPossibleTabs
-      : [curHeroClassTab];
+    const classTabs = this.fragmentsUnlocked >= 3 ? allPossibleTabs : [curHeroClassTab];
 
     const tabBtnW = 110;
     const tabBtnH = 36;
@@ -10614,35 +11083,156 @@ export class GameEngine {
       }
     }
 
-    // 3. Equip to Slot Buttons [SLOT 1] [SLOT 2] [SLOT 3] [SLOT 4]
-    const activeTab = this.spellbookTab ?? (curHeroClass as 'warrior' | 'mage' | 'hunter' | 'rogue');
-    const skillsList = SPELLBOOK_SKILLS[activeTab] || SPELLBOOK_SKILLS['warrior'];
-    const colCount = 4;
-    const colW = Math.floor((this.canvas.width - 40 - (colCount - 1) * 16) / colCount);
-    const startX = 20;
-    const startY = 148;
-    const rowGap = 16;
-    const cardH = Math.floor((this.canvas.height - startY - 24 - rowGap) / 2);
-    const btnGap = 8;
-    const btnW = Math.floor((colW - 32 - 3 * btnGap) / 4);
-    const btnH = 34;
+    // 2b. Reset Skills Button (Refunds all skill points back to player)
+    const treeX = 20;
+    const treeY = 146;
+    const treeW = this.canvas.width - 40;
+    const ptsBadgeY = treeY + 34;
+    const resetBtnW = 140;
+    const resetBtnH = 34;
+    const resetBtnX = treeX + treeW - resetBtnW - 32;
+    const resetBtnY = ptsBadgeY;
 
-    for (let i = 0; i < skillsList.length; i++) {
-      const skill = skillsList[i];
-      const row = Math.floor(i / 4);
-      const col = i % 4;
-      const colX = startX + col * (colW + 16);
-      const cardY = startY + row * (cardH + rowGap);
-      const btnY = cardY + cardH - 46;
+    if (this.mouseX >= resetBtnX && this.mouseX <= resetBtnX + resetBtnW && this.mouseY >= resetBtnY && this.mouseY <= resetBtnY + resetBtnH) {
+      let refundedPoints = 0;
+      const skillKeys = Object.keys(this.playerSkillLevels);
+      for (let k = 0; k < skillKeys.length; k++) {
+        const key = skillKeys[k];
+        const lvl = this.playerSkillLevels[key] || 0;
+        if (lvl > 0) {
+          refundedPoints += lvl;
+          this.playerSkillLevels[key] = 0;
+        }
+      }
 
-      for (let s = 0; s < 4; s++) {
-        const bx = colX + 16 + s * (btnW + btnGap);
-        if (this.mouseX >= bx && this.mouseX <= bx + btnW && this.mouseY >= btnY && this.mouseY <= btnY + btnH) {
-          audio.play('ui_click', 0.6);
-          this.playerEquippedSkills[s] = skill.id;
+      if (refundedPoints > 0) {
+        this.skillPointsAvailable += refundedPoints;
+        // Unequip all skills from hotbar on reset
+        for (let s = 0; s < 4; s++) {
+          this.playerEquippedSkills[s] = '';
           this.skillCooldowns[s] = 0.0;
+        }
+        audio.play('stat_point', 0.9);
+        audio.play('coin', 0.8);
+        this.saveGame();
+      } else {
+        audio.play('ui_reject', 0.6);
+      }
+      return;
+    }
+
+    // 3. Left-Click on Skill Node (+1 Point Allocation)
+    const activeTab = this.spellbookTab ?? (curHeroClass as 'warrior' | 'mage' | 'hunter' | 'rogue');
+    const treeH = this.canvas.height - treeY - 20;
+    const skillNodes = this.getSkillNodePositions(treeX, treeY, treeW, treeH, activeTab);
+
+    for (let i = 0; i < skillNodes.length; i++) {
+      const n = skillNodes[i];
+      if (this.mouseX >= n.x && this.mouseX <= n.x + n.w && this.mouseY >= n.y && this.mouseY <= n.y + n.h) {
+        // Check level requirement
+        if (this.player.level < n.levelReq) {
+          audio.play('ui_reject', 0.8);
           return;
         }
+
+        // Check if points available
+        if (this.skillPointsAvailable <= 0) {
+          audio.play('ui_reject', 0.8);
+          return;
+        }
+
+        // Check Tier 4 Ultimate Mutual Exclusivity
+        if (n.tier === 4) {
+          const otherT4Node = skillNodes.find(other => other.tier === 4 && other.skillId !== n.skillId);
+          if (otherT4Node && (this.playerSkillLevels[otherT4Node.skillId] || 0) > 0) {
+            audio.play('ui_reject', 0.8);
+            return;
+          }
+        }
+
+        const currentRank = this.playerSkillLevels[n.skillId] || 0;
+        if (currentRank >= 20) {
+          audio.play('ui_reject', 0.8);
+          return;
+        }
+
+        // Allocate point
+        this.playerSkillLevels[n.skillId] = currentRank + 1;
+        this.skillPointsAvailable--;
+        audio.play('tree_node', 0.9);
+        this.saveGame();
+        return;
+      }
+    }
+  }
+
+  public openSkillContextMenuAt(clickX: number, clickY: number) {
+    const curHeroClass = (this.characterClasses[this.selectedClassIndex]?.id || 'warrior').toLowerCase();
+    const activeTab = this.spellbookTab ?? (curHeroClass as 'warrior' | 'mage' | 'hunter' | 'rogue');
+    const treeX = 20;
+    const treeY = 146;
+    const treeW = this.canvas.width - 40;
+    const treeH = this.canvas.height - treeY - 20;
+    const skillNodes = this.getSkillNodePositions(treeX, treeY, treeW, treeH, activeTab);
+
+    for (let i = 0; i < skillNodes.length; i++) {
+      const n = skillNodes[i];
+      if (clickX >= n.x && clickX <= n.x + n.w && clickY >= n.y && clickY <= n.y + n.h) {
+        const skill = ALL_SKILLS_MAP[n.skillId];
+        if (!skill) return;
+
+        // Check level requirement
+        if (this.player.level < n.levelReq) {
+          audio.play('ui_reject', 0.8);
+          return;
+        }
+
+        // Only allow assigning to hotbar if skill has been unlocked/learned (rank > 0)
+        const currentRank = this.playerSkillLevels[skill.id] || 0;
+        if (currentRank <= 0) {
+          audio.play('ui_reject', 0.8);
+          return;
+        }
+
+        const isEquippedInSlot = this.playerEquippedSkills.findIndex(s => s === skill.id);
+
+        const options: { label: string; action: () => void }[] = [];
+        for (let slot = 0; slot < 4; slot++) {
+          const slotNum = slot + 1;
+          const isSlotActive = isEquippedInSlot === slot;
+          options.push({
+            label: isSlotActive ? `Slot ${slotNum} [Active]` : `Assign Slot ${slotNum}`,
+            action: () => {
+              this.playerEquippedSkills[slot] = skill.id;
+              this.skillCooldowns[slot] = 0.0;
+              audio.play('ui_click', 0.7);
+              this.saveGame();
+            }
+          });
+        }
+
+        if (isEquippedInSlot !== -1) {
+          options.push({
+            label: 'Unequip Skill',
+            action: () => {
+              this.playerEquippedSkills[isEquippedInSlot] = '';
+              this.skillCooldowns[isEquippedInSlot] = 0.0;
+              audio.play('ui_click', 0.7);
+              this.saveGame();
+            }
+          });
+        }
+
+        this.contextMenu = {
+          visible: true,
+          x: Math.min(clickX + 10, this.canvas.width - 200),
+          y: Math.min(clickY, this.canvas.height - (46 + options.length * 28)),
+          title: skill.name.toUpperCase(),
+          source: 'spellbook',
+          options
+        };
+        audio.play('ui_click', 0.6);
+        return;
       }
     }
   }
@@ -11645,6 +12235,17 @@ export class GameEngine {
       const curClass = this.characterClasses[this.selectedClassIndex] || this.characterClasses[0];
       this.playerEquippedSkills = this.getDefaultSkillsForClass(curClass.id);
     }
+    if (char.playerSkillLevels && typeof char.playerSkillLevels === 'object') {
+      this.playerSkillLevels = { ...char.playerSkillLevels };
+    } else {
+      this.playerSkillLevels = {};
+    }
+    if (typeof char.skillPointsAvailable === 'number') {
+      this.skillPointsAvailable = char.skillPointsAvailable;
+    } else {
+      // Default fallback for legacy saves: 1 skill point per level above 1
+      this.skillPointsAvailable = Math.max(0, this.player.level - 1);
+    }
 
     // Passive Tree
     this.passiveTree.allocatedNodes.clear();
@@ -11770,6 +12371,8 @@ export class GameEngine {
     if (this.player.materials) char.materials = { ...this.player.materials };
     if (this.playerMaterials) char.playerMaterials = { ...this.playerMaterials };
     char.playerEquippedSkills = [...this.playerEquippedSkills];
+    char.playerSkillLevels = { ...this.playerSkillLevels };
+    char.skillPointsAvailable = this.skillPointsAvailable;
 
     char.allocatedPassiveNodes = Array.from(this.passiveTree.allocatedNodes).map(n => n.toString());
     char.passivePointsAvailable = this.passiveTree.availablePoints;
