@@ -1245,8 +1245,63 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
     - Identificado que o Set `clearedWaypoints` do `WorldMapEngine` não era persistido no objeto `CharacterSaveData` nem no `PlayerSaveData`. Além disso, a filtragem anterior de `unlockedWaypoints` excluía nós concluídos (`'cleared'`).
     - Adicionado campo `clearedWaypoints: string[]` nos schemas de salvamento em nuvem e localStorage.
     - Em `exportSaveData` e `saveActiveCharacterData`, agora exporta `Array.from(this.worldMap.clearedWaypoints)` e preserva tanto os waypoints `'unlocked'` quanto `'cleared'`.
-    - Em `loadCharacterData` e `importSaveData`, o Set `worldMap.clearedWaypoints` é restaurado fielmente e aciona `worldMap.loadActWaypoints(worldMap.currentAct)` imediatamente, reatribuindo a cor laranjinha de adquirido/concluído aos nós do mapa e desbloqueando os caminhos subsequentes.
-  - Versão incrementada para `v0.1.083 ALPHA`.
+- [x] **[TASK-61] Ajuste de Layout Simétrico Entre Character Vitals e Janela Central de NPCs (v0.1.084 ALPHA):**
+  - **Eliminação de Sobreposição entre Vitals e Modal de NPC (`GameEngine.ts`):**
+    - Ao ampliar o Character Vitals para 480px, a lateral direita do painel colidia com o modal central de NPCs (`modalX = 440`), gerando uma sobreposição de 60px visível ao falar com Barnaby, Durgan, Valerius ou Capitão Vance.
+    - Recalibrado o layout geral da tela (1920px de largura) com margens simétricas e respiração de 20px entre todos os painéis:
+      - **Painel Esquerdo (Character Vitals):** Largura ajustada de 480px para **430px** (`x: 20` a `x: 450`), barras e divisores ajustados para 390px e valores numéricos alinhados à direita em `x: 430`. Preserva 100% de legibilidade sem nenhum corte de texto no font scale padrão de 250%.
+      - **Modal Central de NPCs (Shopkeeper, Blacksmith, Diálogos):** Posicionado em `modalX = 470` e `modalW = 930` (`x: 470` a `x: 1400`).
+        - Margem esquerda perfeita: `470 - 450 = 20px`.
+        - Margem direita perfeita: `1420 - 1400 = 20px` em relação aos painéis de Equipment e Satchel (`x: 1420`).
+    - **Reenquadramento de Elementos Internos do NPC:**
+      - Ajustados os cards da loja do Shopkeeper (`cardW = 415`, `cardGapX = 20`, `startCardX = modalX + 32`), botão de Restock e botão de fechar [X].
+      - Ajustadas as abas da Forja do Blacksmith (`tabW = 280`, `tabGap = 13`, `tabStartX = modalX + 32`).
+      - Ajustados todos os limites de detecção de clique do mouse e áreas de arrastar itens (venda por drag-and-drop e inserção no altar de Taint/Refino).
+- [x] **[TASK-62] Correção de Quebra de Linha e Empilhamento Vertical de Slots na Aba Taint do Ferreiro (v0.1.085 ALPHA):**
+  - **Quebra de Linha dos Textos de Subtítulo do Ferreiro (`GameEngine.ts`):**
+    - **Aba Refine:** O texto explicativo agora é dividido no ponto final em duas linhas:
+      - Linha 1: `"Empower equipment with +1.5% base stat scaling per level."`
+      - Linha 2: `"Safe up to +4; High Risk (100% regression) from +5."`
+    - **Aba Salvage:** O texto explicativo foi dividido em duas linhas:
+      - Linha 1: `"Dismantle armaments into precious forging alloys."`
+      - Linha 2: `"Favorited items ([STAR]) are strictly protected against salvage."`
+    - **Aba Taint:** O texto explicativo foi dividido em duas linhas:
+      - Linha 1: `"Sacrifice unique relics to corrupt rare equipment."`
+      - Linha 2: `"High risk endgame gamble with irreversible stakes."`
+  - **Empilhamento Vertical dos Slots na Aba Taint (Target e Sacrifice):**
+    - Movido o slot de **SACRIFICE (UNIQUE)** para ficar posicionado **abaixo** do slot de **TARGET (RARE/UNIQUE)**:
+      - **Target Slot:** `(innerX + 32, innerY + 115)`.
+      - **Sacrifice Slot:** `(innerX + 32, innerY + 285)`.
+      - **Glifo Celestial (✦):** Centralizado entre os dois slots em `slot1Y + sSize + 44`.
+  - **Redimensionamento da Caixa de Probabilidades de Ritual (Ritual Outcome Probabilities):**
+    - Com os slots alinhados à esquerda em coluna única, a caixa de probabilidades foi expandida de 410px para **`innerW - 195`** (largura de `~670px`), iniciando em `innerX + 175`.
+    - Ajustado o tamanho da fonte e espaçamento vertical dos itens de probabilidade e taxas de serviço, garantindo que todo o texto fique folgado dentro da moldura sem qualquer corte ou transbordamento.
+    - Atualizadas as coordenadas de detecção de clique e a zona de drag-and-drop (`isSacrificeZone`) para o slot inferior.
+- [x] **[TASK-63] Refinamento Visual da Aba Taint: Rótulos Simplificados, Espaçamento de Probabilidades e Botão RITUAL (v0.1.086 ALPHA):**
+  - **Simplificação e Reposicionamento dos Rótulos dos Slots (`GameEngine.ts`):**
+    - Rótulo superior alterado de `"TARGET (RARE/UNIQUE)"` para apenas **`TARGET`**, posicionado acima do slot superior em `(slot1X + sSize / 2, slot1Y - 10)`.
+    - Rótulo de sacrifício alterado de `"SACRIFICE (UNIQUE)"` para apenas **`SACRIFICE`**, e reposicionado **abaixo** do slot inferior em `(slot2X + sSize / 2, slot2Y + sSize + 18)` (ou `+ 22` quando vazio), deixando a composição visual perfeitamente simétrica e limpa.
+    - Slot inferior de sacrifício reajustado para `slot2Y = innerY + 300` com o glifo místico `✦` centralizado entre eles.
+  - **Espaçamento e Legibilidade da Caixa de Probabilidades de Ritual:**
+    - Aumentada a altura da caixa de probabilidades para `430px` (`rightH = 430`).
+    - Aumentado o espaçamento vertical entre cada linha de resultado (de `20px` para `32px` com `py += 32`), eliminando o aperto visual e respeitando a escala da fonte pixel-art Cozette.
+    - As taxas e avisos finais ganharam respiração de `28px` a `30px`, tornando cada linha de informação clara e legível.
+  - **Reposicionamento do Botão de Ação:**
+    - Botão movido para a extremidade inferior do painel em `btnY = innerY + 580` (`y: 820`).
+    - Texto do botão alterado de `"COMMENCE ELDRITCH RITUAL"` para apenas **`RITUAL`**, com largura compacta e elegante (`btnW = 260`), alinhado à direita da caixa de probabilidades.
+    - Mensagem de status feedback posicionada à esquerda do botão em `innerX + 32, btnY + 28`.
+    - Atualizadas todas as bounding boxes de clique do mouse em `handleBlacksmithMouseDown` e áreas de drop em `handleForgeDrop`.
+- [x] **[TASK-64] Validação Estrita de Refino +9 para Altar de Corrupção & Quebra de Linha de Aviso (`GameEngine.ts`) (v0.1.087 ALPHA):**
+  - **Exigência Obrigatória de Refino +9 para Itens no Slot Target:**
+    - Ao tentar arrastar e soltar um item no slot Target da aba Taint, o motor valida se `(dragged.item.refineLevel || 0) >= 9`. Se for menor que +9, rejeita a inserção com som de rejeição e emite a mensagem de alerta em vermelho: `"TARGET RELIC MUST BE AT LEAST REFINE +9 (+9 OR +10)!"`.
+    - Adicionada a mesma validação no método executor `executeForgeTaint()`.
+    - O botão `RITUAL` agora permanece estritamente bloqueado (desabilitado em cinza/vermelho) se o item no slot Target não possuir pelo menos refino +9 (`(this.forgeTaintTargetItem.refineLevel || 0) >= 9`), impedindo qualquer clique prematuro.
+    - O placeholder visual dentro do slot vazio foi atualizado para exibir em amarelo dourado a indicação: `(REFINE +9)`.
+  - **Quebra de Linha do Texto de Sacrifício:**
+    - O texto explicativo foi quebrado na palavra `"upon"`, evitando ultrapassar a moldura:
+      - Linha 1: `"• Sacrificial unique relic will be consumed permanently"`
+      - Linha 2: `"  upon ritual execution."`
+  - Versão incrementada para `v0.1.087 ALPHA`.
 
 
 

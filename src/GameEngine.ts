@@ -2959,9 +2959,9 @@ export class GameEngine {
 
     // Check Active NPC Center Modal Interaction clicks
     if (this.activeNPCId) {
-      const modalX = 440;
+      const modalX = 470;
       const modalY = 70;
-      const modalW = 960;
+      const modalW = 930;
       const modalH = 880;
 
       // Close button for NPC Center modal [X] (top right: modalX + modalW - 36, modalY + 12)
@@ -2995,11 +2995,11 @@ export class GameEngine {
         }
 
         // Shop items Buy buttons
-        const startCardX = modalX + 40;
+        const startCardX = modalX + 32;
         const startCardY = modalY + 195;
-        const cardW = 425;
+        const cardW = 415;
         const cardH = 92;
-        const cardGapX = 24;
+        const cardGapX = 20;
         const cardGapY = 16;
 
         for (let i = 0; i < this.shopkeeperItems.length; i++) {
@@ -3198,9 +3198,9 @@ export class GameEngine {
 
     // Check Selling item to Shopkeeper (Drag item to center shop panel)
     if (this.activeNPCId === 'shopkeeper') {
-      const modalX = 440;
+      const modalX = 470;
       const modalY = 70;
-      const modalW = 960;
+      const modalW = 930;
       const modalH = 880;
       if (this.mouseX >= modalX && this.mouseX <= modalX + modalW && this.mouseY >= modalY && this.mouseY <= modalY + modalH) {
         if (dragged.item.isLocked) {
@@ -3222,9 +3222,9 @@ export class GameEngine {
 
     // Check Dropping item to Blacksmith Forge
     if (this.activeNPCId === 'blacksmith') {
-      const modalX = 440;
+      const modalX = 470;
       const modalY = 70;
-      const modalW = 960;
+      const modalW = 930;
       const modalH = 880;
       if (this.mouseX >= modalX && this.mouseX <= modalX + modalW && this.mouseY >= modalY && this.mouseY <= modalY + modalH) {
         this.handleForgeDrop(dragged);
@@ -7327,17 +7327,17 @@ export class GameEngine {
     this.ctx.fillStyle = 'rgba(5, 5, 8, 0.88)';
     this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
-    // 1. LEFT PANEL: CHARACTER VITALS & STATS (Widened to 480px to accommodate 250% font scale and dual ascendancies)
-    this.draw9Slice('mainPanel9-Slice', 20, 70, 480, 880);
+    // 1. LEFT PANEL: CHARACTER VITALS & STATS (430px to accommodate 250% font scale and leave room for NPC modal)
+    this.draw9Slice('mainPanel9-Slice', 20, 70, 430, 880);
 
     // Ornate top decoration
-    this.drawOrnateSprite('ornateDesign3', 220, 78, 80, 18);
+    this.drawOrnateSprite('ornateDesign3', 195, 78, 80, 18);
 
     this.ctx.fillStyle = '#fca5a5';
     this.ctx.font = this.getFont(9);
-    this.ctx.fillText('CHARACTER VITALS', 135, 110);
+    this.ctx.fillText('CHARACTER VITALS', 110, 110);
 
-    this.drawOrnateSprite('dividerMiddle', 40, 118, 440, 14);
+    this.drawOrnateSprite('dividerMiddle', 40, 118, 390, 14);
 
     // Hearts row
     this.ctx.fillStyle = '#e2e8f0';
@@ -7353,7 +7353,7 @@ export class GameEngine {
 
     // HP Bar (3-slice horizontal frame with pixel-perfect internal fill)
     const invBarX = 40;
-    const invBarW = 440;
+    const invBarW = 390;
     const invBarH = 12;
 
     this.draw3SliceHorizontal('roundedBarFrame', invBarX, 168, invBarW, invBarH);
@@ -7378,9 +7378,9 @@ export class GameEngine {
     this.ctx.fillStyle = '#ffffff';
     this.ctx.font = this.getFont(7);
     if (this.player.maxEnergyShield > 0 && !this.player.hasEldritchBattery) {
-      this.ctx.fillText(`${Math.round(this.player.hp)} / ${this.player.maxHp} HP  |  ${Math.round(this.player.energyShield)} / ${Math.round(this.player.maxEnergyShield)} ES`, 150, 177);
+      this.ctx.fillText(`${Math.round(this.player.hp)} / ${this.player.maxHp} HP  |  ${Math.round(this.player.energyShield)} / ${Math.round(this.player.maxEnergyShield)} ES`, 125, 177);
     } else {
-      this.ctx.fillText(`${Math.round(this.player.hp)} / ${this.player.maxHp} HP`, 185, 177);
+      this.ctx.fillText(`${Math.round(this.player.hp)} / ${this.player.maxHp} HP`, 160, 177);
     }
 
     // Mana Bar (3-slice horizontal frame with pixel-perfect internal fill)
@@ -7413,11 +7413,11 @@ export class GameEngine {
     this.ctx.font = this.getFont(7);
     if (this.player.hasBloodMagic) {
       this.ctx.fillStyle = '#ef4444';
-      this.ctx.fillText('0 MP', 190, 215);
+      this.ctx.fillText('0 MP', 165, 215);
     } else if (this.player.maxEnergyShield > 0 && this.player.hasEldritchBattery) {
-      this.ctx.fillText(`${Math.round(this.player.mana)} / ${this.player.maxMana} MP  |  ${Math.round(this.player.energyShield)} / ${Math.round(this.player.maxEnergyShield)} ES`, 150, 215);
+      this.ctx.fillText(`${Math.round(this.player.mana)} / ${this.player.maxMana} MP  |  ${Math.round(this.player.energyShield)} / ${Math.round(this.player.maxEnergyShield)} ES`, 125, 215);
     } else {
-      this.ctx.fillText(`${Math.round(this.player.mana)} / ${this.player.maxMana} MP`, 190, 215);
+      this.ctx.fillText(`${Math.round(this.player.mana)} / ${this.player.maxMana} MP`, 165, 215);
     }
 
     // All Stats Categories Rendered Vertically
@@ -7476,7 +7476,7 @@ export class GameEngine {
     let curY = 246;
     for (const sec of statSections) {
       // Section header banner
-      this.drawOrnateSprite('dividerMiddle', 40, curY - 14, 440, 8);
+      this.drawOrnateSprite('dividerMiddle', 40, curY - 14, 390, 8);
       this.ctx.fillStyle = '#fca5a5';
       this.ctx.font = this.getFont(8);
       this.ctx.fillText(sec.title, 40, curY);
@@ -7490,7 +7490,7 @@ export class GameEngine {
 
         this.ctx.fillStyle = st.color || (st.val.includes('+') ? '#4ade80' : '#e2e8f0');
         this.ctx.textAlign = 'right';
-        this.ctx.fillText(st.val, 460, curY);
+        this.ctx.fillText(st.val, 430, curY);
         this.ctx.textAlign = 'left';
         curY += 21;
       }
@@ -7906,9 +7906,9 @@ export class GameEngine {
   private drawNPCCenterModal(): EquipmentItem | null {
     if (!this.activeNPCId) return null;
 
-    const modalX = 440;
+    const modalX = 470;
     const modalY = 70;
-    const modalW = 960;
+    const modalW = 930;
     const modalH = 880;
 
     // 1. Center Modal Background & 9-slice Frame
@@ -8003,11 +8003,11 @@ export class GameEngine {
       this.ctx.textAlign = 'left';
 
       // Grid of Wares (2 columns x 3 rows)
-      const startCardX = modalX + 40;
+      const startCardX = modalX + 32;
       const startCardY = modalY + 185;
-      const cardW = 425;
+      const cardW = 415;
       const cardH = 92;
-      const cardGapX = 24;
+      const cardGapX = 20;
       const cardGapY = 16;
 
       for (let i = 0; i < this.shopkeeperItems.length; i++) {
@@ -8255,7 +8255,7 @@ export class GameEngine {
       audio.play('blunt_hit', 0.8);
       this.setForgeStatus(`READY TO DISMANTLE ${dragged.item.name.toUpperCase()}.`, '#93c5fd');
     } else if (this.forgeTab === 'taint') {
-      const isSacrificeZone = (this.mouseX >= 700 && this.mouseX <= 812 && this.mouseY >= 350 && this.mouseY <= 460) ||
+      const isSacrificeZone = (this.mouseX >= 520 && this.mouseX <= 660 && this.mouseY >= 530 && this.mouseY <= 660) ||
         (dragged.item.rarity === 'Unique' && this.forgeTaintTargetItem && !this.forgeTaintSacrificeItem);
 
       if (isSacrificeZone) {
@@ -8284,6 +8284,11 @@ export class GameEngine {
       } else {
         if (dragged.item.rarity !== 'Rare' && dragged.item.rarity !== 'Unique') {
           this.setForgeStatus('TARGET RELIC MUST BE RARE OR UNIQUE!', '#ef4444');
+          audio.play('ui_reject', 0.8);
+          return;
+        }
+        if ((dragged.item.refineLevel || 0) < 9) {
+          this.setForgeStatus('TARGET RELIC MUST BE AT LEAST REFINE +9 (+9 OR +10)!', '#ef4444');
           audio.play('ui_reject', 0.8);
           return;
         }
@@ -8479,6 +8484,12 @@ export class GameEngine {
       return;
     }
 
+    if ((target.refineLevel || 0) < 9) {
+      this.setForgeStatus('TARGET RELIC MUST BE AT LEAST REFINE +9 (+9 OR +10)!', '#ef4444');
+      audio.play('ui_reject', 0.8);
+      return;
+    }
+
     if (sacrifice.rarity !== 'Unique') {
       this.setForgeStatus('SACRIFICIAL ITEM MUST BE A UNIQUE RELIC!', '#ef4444');
       audio.play('ui_reject', 0.8);
@@ -8530,7 +8541,7 @@ export class GameEngine {
     const tabStartX = modalX + 32;
     const tabY = modalY + 130;
     const tabH = 34;
-    const tabW = 290;
+    const tabW = 280;
     const tabGap = 13;
 
     // 1. Navigation Tab Clicks
@@ -8601,8 +8612,8 @@ export class GameEngine {
         return true;
       }
     } else if (this.forgeTab === 'taint') {
-      const slot1X = innerX + 50;
-      const slot1Y = innerY + 110;
+      const slot1X = innerX + 32;
+      const slot1Y = innerY + 115;
       const sSize = 110;
       if (this.mouseX >= slot1X && this.mouseX <= slot1X + sSize && this.mouseY >= slot1Y && this.mouseY <= slot1Y + sSize) {
         if (this.forgeTaintTargetItem) {
@@ -8614,8 +8625,8 @@ export class GameEngine {
         }
       }
 
-      const slot2X = innerX + 230;
-      const slot2Y = innerY + 110;
+      const slot2X = innerX + 32;
+      const slot2Y = innerY + 300;
       if (this.mouseX >= slot2X && this.mouseX <= slot2X + sSize && this.mouseY >= slot2Y && this.mouseY <= slot2Y + sSize) {
         if (this.forgeTaintSacrificeItem) {
           this.returnItemToSatchel(this.forgeTaintSacrificeItem);
@@ -8626,12 +8637,12 @@ export class GameEngine {
         }
       }
 
-      const rightX = innerX + 380;
-      const rightW = innerW - 410;
-      const btnW = 320;
+      const rightX = innerX + 175;
+      const rightW = innerW - 195;
+      const btnW = 260;
       const btnH = 46;
       const btnX = rightX + rightW - btnW;
-      const btnY = innerY + 440;
+      const btnY = innerY + 580;
       if (this.mouseX >= btnX && this.mouseX <= btnX + btnW && this.mouseY >= btnY && this.mouseY <= btnY + btnH) {
         this.executeForgeTaint();
         return true;
@@ -8648,7 +8659,7 @@ export class GameEngine {
     const tabStartX = modalX + 32;
     const tabY = modalY + 130;
     const tabH = 34;
-    const tabW = 290;
+    const tabW = 280;
     const tabGap = 13;
     const tabs: { id: 'refine' | 'salvage' | 'taint'; label: string }[] = [
       { id: 'refine', label: 'REFINE' },
@@ -8683,17 +8694,18 @@ export class GameEngine {
     if (this.forgeTab === 'refine') {
       this.ctx.fillStyle = '#fef08a';
       this.ctx.font = this.getFont(9);
-      this.ctx.fillText('RUNIC ANVIL & STEEL REFINEMENT (+1 TO +10)', innerX + 24, innerY + 34);
+      this.ctx.fillText('RUNIC ANVIL & STEEL REFINEMENT (+1 TO +10)', innerX + 24, innerY + 32);
 
       this.ctx.fillStyle = '#94a3b8';
       this.ctx.font = this.getFont(7);
-      this.ctx.fillText('Empower equipment with +1.5% base stat scaling per level. Safe up to +4; High Risk (100% regression) from +5.', innerX + 24, innerY + 54);
+      this.ctx.fillText('Empower equipment with +1.5% base stat scaling per level.', innerX + 24, innerY + 50);
+      this.ctx.fillText('Safe up to +4; High Risk (100% regression) from +5.', innerX + 24, innerY + 66);
 
-      this.drawOrnateSprite('dividerMiddle', innerX + 20, innerY + 64, innerW - 40, 10);
+      this.drawOrnateSprite('dividerMiddle', innerX + 20, innerY + 76, innerW - 40, 10);
 
       // Left: Anvil Slot (120x120) - SOBER when empty (no hover glow)
       const slotX = innerX + 80;
-      const slotY = innerY + 100;
+      const slotY = innerY + 105;
       const slotSize = 120;
       const isSlotHover = this.mouseX >= slotX && this.mouseX <= slotX + slotSize && this.mouseY >= slotY && this.mouseY <= slotY + slotSize;
       const slotFrame = (this.forgeRefineItem && isSlotHover) ? 'buttonHovered9-Slice' : 'panelFrame9-Slice';
@@ -8881,17 +8893,18 @@ export class GameEngine {
     else if (this.forgeTab === 'salvage') {
       this.ctx.fillStyle = '#fef08a';
       this.ctx.font = this.getFont(9);
-      this.ctx.fillText('SALVAGE & RESOURCE RECYCLING', innerX + 24, innerY + 34);
+      this.ctx.fillText('SALVAGE & RESOURCE RECYCLING', innerX + 24, innerY + 32);
 
       this.ctx.fillStyle = '#94a3b8';
       this.ctx.font = this.getFont(7);
-      this.ctx.fillText('Dismantle armaments into precious forging alloys. Favorited items ([STAR]) are strictly protected.', innerX + 24, innerY + 54);
+      this.ctx.fillText('Dismantle armaments into precious forging alloys.', innerX + 24, innerY + 50);
+      this.ctx.fillText('Favorited items ([STAR]) are strictly protected against salvage.', innerX + 24, innerY + 66);
 
-      this.drawOrnateSprite('dividerMiddle', innerX + 20, innerY + 64, innerW - 40, 10);
+      this.drawOrnateSprite('dividerMiddle', innerX + 20, innerY + 76, innerW - 40, 10);
 
       // Left: Dismantle Slot (120x120) - SOBER when empty (no hover glow)
       const slotX = innerX + 80;
-      const slotY = innerY + 100;
+      const slotY = innerY + 105;
       const slotSize = 120;
       const isSlotHover = this.mouseX >= slotX && this.mouseX <= slotX + slotSize && this.mouseY >= slotY && this.mouseY <= slotY + slotSize;
       const slotFrame = (this.forgeSalvageItem && isSlotHover) ? 'buttonHovered9-Slice' : 'panelFrame9-Slice';
@@ -9050,34 +9063,39 @@ export class GameEngine {
     else if (this.forgeTab === 'taint') {
       this.ctx.fillStyle = '#c084fc';
       this.ctx.font = this.getFont(9);
-      this.ctx.fillText('ELDRITCH TAINT FORGE (CORRUPTION ALTAR)', innerX + 24, innerY + 34);
+      this.ctx.fillText('ELDRITCH TAINT FORGE (CORRUPTION ALTAR)', innerX + 24, innerY + 32);
 
       this.ctx.fillStyle = '#94a3b8';
       this.ctx.font = this.getFont(7);
-      this.ctx.fillText('Sacrifice unique relics to corrupt rare equipment. High risk endgame gamble with irreversible stakes.', innerX + 24, innerY + 54);
+      this.ctx.fillText('Sacrifice unique relics to corrupt rare equipment.', innerX + 24, innerY + 50);
+      this.ctx.fillText('High risk endgame gamble with irreversible stakes.', innerX + 24, innerY + 66);
 
-      this.drawOrnateSprite('dividerMiddle', innerX + 20, innerY + 64, innerW - 40, 10);
+      this.drawOrnateSprite('dividerMiddle', innerX + 20, innerY + 76, innerW - 40, 10);
 
-      // Two Altar Slots (Target + Sacrifice) - SOBER when empty (no hover glow)
-      const slot1X = innerX + 50;
-      const slot1Y = innerY + 110;
+      // Two Altar Slots (Target on Top, Sacrifice on Bottom) - SOBER when empty (no hover glow)
       const sSize = 110;
+
+      // Slot 1: Target Relic (Top)
+      const slot1X = innerX + 32;
+      const slot1Y = innerY + 115;
       const isS1Hover = this.mouseX >= slot1X && this.mouseX <= slot1X + sSize && this.mouseY >= slot1Y && this.mouseY <= slot1Y + sSize;
       const s1Frame = (this.forgeTaintTargetItem && isS1Hover) ? 'buttonHovered9-Slice' : 'panelFrame9-Slice';
       this.draw9Slice(s1Frame, slot1X, slot1Y, sSize, sSize);
 
       this.ctx.fillStyle = '#fef08a';
-      this.ctx.font = this.getFont(7);
+      this.ctx.font = this.getFont(8);
       this.ctx.textAlign = 'center';
-      this.ctx.fillText('TARGET (RARE/UNIQUE)', slot1X + sSize / 2, slot1Y - 10);
+      this.ctx.fillText('TARGET', slot1X + sSize / 2, slot1Y - 10);
       this.ctx.textAlign = 'left';
 
       if (!this.forgeTaintTargetItem) {
         this.ctx.fillStyle = '#64748b';
         this.ctx.font = this.getFont(7);
         this.ctx.textAlign = 'center';
-        this.ctx.fillText('DROP TARGET', slot1X + sSize / 2, slot1Y + 50);
-        this.ctx.fillText('RARE / UNIQUE', slot1X + sSize / 2, slot1Y + 68);
+        this.ctx.fillText('DROP TARGET', slot1X + sSize / 2, slot1Y + 44);
+        this.ctx.fillText('RARE/UNIQUE', slot1X + sSize / 2, slot1Y + 60);
+        this.ctx.fillStyle = '#fde047';
+        this.ctx.fillText('(REFINE +9)', slot1X + sSize / 2, slot1Y + 76);
         this.ctx.textAlign = 'left';
       } else {
         const item = this.forgeTaintTargetItem;
@@ -9110,25 +9128,19 @@ export class GameEngine {
         if (isS1Hover) hoveredForgeItem = item;
       }
 
-      // Fusion Glyph between slots
+      // Fusion Glyph between vertical slots
       this.ctx.fillStyle = '#c084fc';
-      this.ctx.font = this.getFont(14);
+      this.ctx.font = this.getFont(13);
       this.ctx.textAlign = 'center';
-      this.ctx.fillText('✦', innerX + 195, slot1Y + 62);
+      this.ctx.fillText('✦', slot1X + sSize / 2, slot1Y + sSize + 48);
       this.ctx.textAlign = 'left';
 
-      // Slot 2: Sacrifice Relic (Unique) - SOBER when empty (no hover glow)
-      const slot2X = innerX + 230;
-      const slot2Y = innerY + 110;
+      // Slot 2: Sacrifice Relic (Unique) - Moved directly below Target slot
+      const slot2X = innerX + 32;
+      const slot2Y = innerY + 300;
       const isS2Hover = this.mouseX >= slot2X && this.mouseX <= slot2X + sSize && this.mouseY >= slot2Y && this.mouseY <= slot2Y + sSize;
       const s2Frame = (this.forgeTaintSacrificeItem && isS2Hover) ? 'buttonHovered9-Slice' : 'panelFrame9-Slice';
       this.draw9Slice(s2Frame, slot2X, slot2Y, sSize, sSize);
-
-      this.ctx.fillStyle = '#fca5a5';
-      this.ctx.font = this.getFont(7);
-      this.ctx.textAlign = 'center';
-      this.ctx.fillText('SACRIFICE (UNIQUE)', slot2X + sSize / 2, slot2Y - 10);
-      this.ctx.textAlign = 'left';
 
       if (!this.forgeTaintSacrificeItem) {
         this.ctx.fillStyle = '#64748b';
@@ -9136,6 +9148,10 @@ export class GameEngine {
         this.ctx.textAlign = 'center';
         this.ctx.fillText('DROP UNIQUE', slot2X + sSize / 2, slot2Y + 50);
         this.ctx.fillText('SACRIFICE', slot2X + sSize / 2, slot2Y + 68);
+        // Put SACRIFICE below the slot when empty
+        this.ctx.fillStyle = '#fca5a5';
+        this.ctx.font = this.getFont(8);
+        this.ctx.fillText('SACRIFICE', slot2X + sSize / 2, slot2Y + sSize + 22);
         this.ctx.textAlign = 'left';
       } else {
         const item = this.forgeTaintSacrificeItem;
@@ -9155,76 +9171,86 @@ export class GameEngine {
         this.ctx.closePath();
         this.ctx.fill();
 
+        this.ctx.fillStyle = '#fca5a5';
+        this.ctx.font = this.getFont(8);
+        this.ctx.textAlign = 'center';
+        this.ctx.fillText('SACRIFICE', slot2X + sSize / 2, slot2Y + sSize + 18);
+
         this.ctx.fillStyle = this.getRarityColor(item.rarity);
         this.ctx.font = this.getFont(7);
-        this.ctx.textAlign = 'center';
         const dName = item.name.length > 15 ? item.name.substring(0, 14) + '...' : item.name;
-        this.ctx.fillText(dName, slot2X + sSize / 2, slot2Y + sSize + 18);
+        this.ctx.fillText(dName, slot2X + sSize / 2, slot2Y + sSize + 32);
+
         this.ctx.fillStyle = '#64748b';
         this.ctx.font = this.getFont(6);
-        this.ctx.fillText('[CLICK TO REMOVE]', slot2X + sSize / 2, slot2Y + sSize + 32);
+        this.ctx.fillText('[CLICK TO REMOVE]', slot2X + sSize / 2, slot2Y + sSize + 46);
         this.ctx.textAlign = 'left';
 
         if (isS2Hover) hoveredForgeItem = item;
       }
 
-      // Right: Probabilities Card
-      const rightX = innerX + 380;
-      const rightY = innerY + 90;
-      const rightW = innerW - 410;
-      const rightH = 320;
+      // Right: Probabilities Card (Expanded with full width from innerX + 175)
+      const rightX = innerX + 175;
+      const rightY = innerY + 105;
+      const rightW = innerW - 195;
+      const rightH = 430;
       this.draw9Slice('panelFrame9-Slice', rightX, rightY, rightW, rightH);
 
-      let py = rightY + 28;
+      let py = rightY + 30;
       this.ctx.fillStyle = '#c084fc';
       this.ctx.font = this.getFont(8);
       this.ctx.fillText('RITUAL OUTCOME PROBABILITIES (HIGH RISK):', rightX + 20, py);
 
-      py += 16;
+      py += 18;
       this.drawOrnateSprite('dividerMiddle', rightX + 16, py, rightW - 32, 8);
-      py += 24;
+      py += 30;
 
       this.ctx.fillStyle = '#4ade80';
       this.ctx.font = this.getFont(7);
       this.ctx.fillText('• 10.0% - ELDRITCH AWAKENING (MAX +10, +35% ALL STATS, BURST)', rightX + 20, py);
 
-      py += 22;
+      py += 32;
       this.ctx.fillStyle = '#facc15';
+      this.ctx.font = this.getFont(7);
       this.ctx.fillText('• 25.0% - TWISTED MUTATION (MAX +10, +15% COSMIC DMG, LOCKED)', rightX + 20, py);
 
-      py += 22;
+      py += 32;
       this.ctx.fillStyle = '#fb923c';
+      this.ctx.font = this.getFont(7);
       this.ctx.fillText('• 30.0% - CORRUPTED STASIS (RESETS REFINEMENT TO +0)', rightX + 20, py);
 
-      py += 22;
+      py += 32;
       this.ctx.fillStyle = '#ef4444';
+      this.ctx.font = this.getFont(7);
       this.ctx.fillText('• 35.0% - COSMIC SURGE (RESETS REFINEMENT TO +0 & REROLLS 1 AFFIX)', rightX + 20, py);
 
-      py += 18;
-      this.drawOrnateSprite('dividerMiddle', rightX + 16, py, rightW - 32, 8);
       py += 24;
+      this.drawOrnateSprite('dividerMiddle', rightX + 16, py, rightW - 32, 8);
+      py += 30;
 
       const fee = this.forgeTaintTargetItem ? Math.floor(25000 + this.forgeTaintTargetItem.itemLevel * 1500) : 25000;
       const canAffordRitual = this.player.gold >= fee;
       this.ctx.fillStyle = canAffordRitual ? '#ffd60a' : '#ef4444';
-      this.ctx.font = this.getFont(8);
+      this.ctx.font = this.getFont(7);
       this.ctx.fillText(`• Ritual Service Fee: ${fee} Gold (Your Gold: ${this.player.gold} Gold)`, rightX + 20, py);
 
-      py += 24;
+      py += 28;
       this.ctx.fillStyle = '#94a3b8';
       this.ctx.font = this.getFont(7);
-      this.ctx.fillText('• Sacrificial unique relic will be consumed permanently.', rightX + 20, py);
+      this.ctx.fillText('• Sacrificial unique relic will be consumed permanently', rightX + 20, py);
+      this.ctx.fillText('  upon ritual execution.', rightX + 20, py + 18);
 
-      // Action Button: COMMENCE ELDRITCH RITUAL (Bottom Right aligned)
-      const btnW = 320;
+      // Action Button: RITUAL (Moved all the way down to bottom right of inner modal)
+      const btnW = 260;
       const btnH = 46;
       const btnX = rightX + rightW - btnW;
-      const btnY = innerY + 440;
+      const btnY = innerY + 580;
 
       const canTaint = !!(
         this.forgeTaintTargetItem &&
         this.forgeTaintSacrificeItem &&
         (this.forgeTaintTargetItem.rarity === 'Rare' || this.forgeTaintTargetItem.rarity === 'Unique') &&
+        (this.forgeTaintTargetItem.refineLevel || 0) >= 9 &&
         this.forgeTaintSacrificeItem.rarity === 'Unique' &&
         !this.forgeTaintTargetItem.isTainted &&
         !this.forgeTaintTargetItem.isRefineLocked &&
@@ -9237,16 +9263,15 @@ export class GameEngine {
       this.ctx.fillStyle = canTaint ? (isBtnHover ? '#fef08a' : '#c084fc') : '#ef4444';
       this.ctx.font = this.getFont(9);
       this.ctx.textAlign = 'center';
-      this.ctx.fillText('COMMENCE ELDRITCH RITUAL', btnX + btnW / 2, btnY + 29);
+      this.ctx.fillText('RITUAL', btnX + btnW / 2, btnY + 29);
       this.ctx.textAlign = 'left';
 
       // Status Feedback Message
       if (this.forgeStatusTimer > 0) {
         this.ctx.fillStyle = this.forgeStatusColor;
         this.ctx.font = this.getFont(8);
-        this.ctx.textAlign = 'center';
-        this.ctx.fillText(this.forgeStatusMessage, innerX + innerW / 2, innerY + 520);
         this.ctx.textAlign = 'left';
+        this.ctx.fillText(this.forgeStatusMessage, innerX + 32, btnY + 28);
       }
     }
 
