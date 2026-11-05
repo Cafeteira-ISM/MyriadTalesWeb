@@ -32,6 +32,7 @@ export interface PlayerSaveData {
   equipment: Record<string, any>;
   inventory: (any | null)[];
   unlockedWaypoints: string[];
+  clearedWaypoints?: string[];
   currentZoneId: string;
   savedAt: number;
 }
@@ -62,6 +63,7 @@ export interface CharacterSaveData {
   equipment: Record<string, any>;
   inventory: (any | null)[];
   unlockedWaypoints: string[];
+  clearedWaypoints?: string[];
   createdAt: number;
   lastPlayedAt: number;
 }
@@ -178,6 +180,7 @@ export class CloudSaveManager {
             equipment: payload.equipment ?? {},
             inventory: payload.inventory ?? [],
             unlockedWaypoints: payload.unlockedWaypoints ?? ['act1_stage1'],
+            clearedWaypoints: payload.clearedWaypoints ?? [],
             createdAt: payload.savedAt || Date.now(),
             lastPlayedAt: payload.savedAt || Date.now()
           };

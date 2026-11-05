@@ -18,6 +18,7 @@ export class PassiveTree {
   public nodes: Map<number, PassiveNode> = new Map();
   public allocatedNodes: Set<number> = new Set(); // Start empty - player chooses any constellation entry star
   public availablePoints: number = 0;
+  public fontScale: number = 2.5;
 
   public panX: number = 0;
   public panY: number = 0;
@@ -608,9 +609,16 @@ export class PassiveTree {
     if (hoverNodeId) {
       const node = this.nodes.get(hoverNodeId);
       if (node) {
-        const cardW = 380;
-        const lines = this.wrapText(node.description, 36);
-        const cardH = Math.max(130, 96 + lines.length * 18 + 22);
+        const scaleFactor = this.fontScale / 1.3;
+        const titleSize = Math.max(10, Math.round(12 * scaleFactor));
+        const subSize = Math.max(8, Math.round(9 * scaleFactor));
+        const descSize = Math.max(8, Math.round(10 * scaleFactor));
+
+        const cardW = Math.max(380, Math.round(380 * Math.min(1.4, scaleFactor)));
+        const maxChars = Math.max(20, Math.floor(36 / Math.min(1.4, scaleFactor)));
+        const lines = this.wrapText(node.description, maxChars);
+        const lineH = Math.round(descSize * 1.7);
+        const cardH = Math.max(130, Math.round(96 * scaleFactor) + lines.length * lineH + 24);
 
         // Position near mouse cursor (offset slightly down-right, or left/up if near screen borders)
         let cardX = mouseX + 18;
@@ -625,6 +633,10 @@ export class PassiveTree {
         cardX = Math.max(16, cardX);
         cardY = Math.max(16, cardY);
 
+        // Solid dark background to prevent bleed-through
+        ctx.fillStyle = '#0b0c10';
+        ctx.fillRect(cardX + 4, cardY + 4, cardW - 8, cardH - 8);
+
         this.draw9Slice(ctx, 'mainPanel9-Slice', cardX, cardY, cardW, cardH);
 
         // Header color by type
@@ -634,21 +646,22 @@ export class PassiveTree {
         else if (node.type === 'start') typeColor = '#ec4899';
 
         ctx.fillStyle = typeColor;
-        ctx.font = '12px PressStart2P, monospace';
-        ctx.fillText(node.name.toUpperCase(), cardX + 18, cardY + 32);
+        ctx.font = `${titleSize}px PressStart2P, monospace`;
+        ctx.fillText(node.name.toUpperCase(), cardX + 18, cardY + Math.round(28 * scaleFactor));
 
         ctx.fillStyle = '#94a3b8';
-        ctx.font = '9px PressStart2P, monospace';
+        ctx.font = `${subSize}px PressStart2P, monospace`;
         const tag = node.isEntry ? `${node.constellation.toUpperCase()} • ENTRY STAR` : `${node.constellation.toUpperCase()} • ${node.type.toUpperCase()}`;
-        ctx.fillText(tag, cardX + 18, cardY + 48);
+        ctx.fillText(tag, cardX + 18, cardY + Math.round(44 * scaleFactor));
 
-        this.drawOrnateSprite(ctx, 'dividerMiddle', cardX + 16, cardY + 54, cardW - 32, 10);
+        this.drawOrnateSprite(ctx, 'dividerMiddle', cardX + 16, cardY + Math.round(50 * scaleFactor), cardW - 32, 10);
 
         // Description / Stats
         ctx.fillStyle = '#e2e8f0';
-        ctx.font = '10px PressStart2P, monospace';
+        ctx.font = `${descSize}px PressStart2P, monospace`;
+        const descStartY = cardY + Math.round(72 * scaleFactor);
         lines.forEach((l, idx) => {
-          ctx.fillText(l, cardX + 18, cardY + 76 + idx * 18);
+          ctx.fillText(l, cardX + 18, descStartY + idx * lineH);
         });
 
         // Allocation status badge
@@ -666,7 +679,7 @@ export class PassiveTree {
         }
 
         ctx.fillStyle = statusColor;
-        ctx.font = '9px PressStart2P, monospace';
+        ctx.font = `${subSize}px PressStart2P, monospace`;
         ctx.fillText(`STATUS: ${statusText}`, cardX + 18, cardY + cardH - 14);
       }
     }

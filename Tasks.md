@@ -1193,8 +1193,60 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
     - **303 Thunder Crest:** `incSpell: 0.20` (+20% Dano de Feitiços escalando elementos mágicos Fogo/Frio/Raio/Caos em `recalculateStats`), `spellCritMulti: 0.20` (+20% Multiplicador Crítico somado em `critMulti`).
     - **403 Deadeye Precision:** `incProj: 0.15` (+15% Dano de Projéteis lineares balísticos aplicado no disparo), `pierceCount: 1` (+1 Perfuração adicional somado ao total de perfuração de projéteis em `castSkill`).
     - **503 Acidic Secretion:** `chaosResist: 15` (+15% Resistência Cósmica/Caos), `enemyChaosPen: 0.10` (-10% Resistência Cósmica do monstro somado ao multiplicador de dano cósmico contra alvos infectados em `applyMonsterDamage`).
-    - **603 Hemorrhage Surge:** `incBleed: 0.18` (+18% Dano de Sangramento escalando o DPS contínuo de Bleed em `applyMonsterDamage`), `maxLife: 35` (+35 Vida Máxima somado na vida base).
-  - Versão incrementada para `v0.1.078 ALPHA`.
+- [x] **[TASK-56] Expansão do Limite de Escala de Fonte (Font Scale) para 300% (v0.1.079 ALPHA):**
+  - **Ajuste de Limite Máximo em `Settings > GRAPHICS` (`GameEngine.ts`):**
+    - `maxFontScale` ampliado de `1.5` (150%) para `3.0` (300%).
+    - O botão `+` de `FONT SCALE` agora permite incrementar de 10% em 10% até o teto de 300%, permitindo testar escalas ampliadas com a tipografia `CozetteVector.ttf`.
+    - Preservado o botão `RESET` para restaurar instantaneamente ao padrão `130%` (1.3x).
+  - Versão incrementada para `v0.1.079 ALPHA`.
+- [x] **[TASK-57] Escala de Fonte Padrão para 250%, Ajustes nos Vitals, Fundo Sólido nas Tooltips e Escalonamento no Mapa/Passivas (v0.1.080 ALPHA):**
+  - **Font Scale Padrão 250% (`GameEngine.ts`):**
+    - `fontScale` padrão inicial e botão `RESET` configurados para `2.5` (250%).
+  - **Painel Character Vitals Ampliado & Alinhamento à Direita (`GameEngine.ts`):**
+    - Painel esquerdo do inventário ampliado de 400px para 480px de largura (`w: 480`).
+    - Barras de Vida e Mana e divisores ampliados para 440px.
+    - Valores numéricos das seções de atributos alinhados à direita (`ctx.textAlign = 'right'` em `x: 460`), garantindo que nenhum rótulo longo corte ou sobreponha valores.
+  - **Fim da Oscilação/Translucidez nas Tooltips (`GameEngine.ts`, `PassiveTree.ts`):**
+    - O centro da textura 9-slice `mainPanel9-Slice` é 100% transparente na spritesheet. Ao passar o mouse sobre itens do inventário, as cores e ícones dos slots de trás vazavam, causando efeito de oscilação/flicker.
+    - Adicionado preenchimento de fundo escuro sólido `#0b0c10` nas tooltips de itens, materiais, menu de contexto e card de passivas antes do desenho da borda 9-slice, tornando o fundo 100% opaco e limpo.
+  - **Escala de Fonte nos Nomes de Mapas/Waypoints (`WorldMapEngine.ts`):**
+    - Nomes dos waypoints na tela `MAP` agora escalonam proporcionalmente com o `fontScale` definido pelo jogador.
+  - **Escala de Fonte e Card Dinâmico na Árvore de Passivas (`PassiveTree.ts`):**
+    - Tooltip card ao passar o mouse sobre nós da árvore agora calcula tamanho de fonte, quebra de linha dinâmica e altura da moldura baseados no `fontScale`.
+  - Versão incrementada para `v0.1.080 ALPHA`.
+- [x] **[TASK-58] Reformulação da Tooltip de Equipamentos no Estilo da Passive Tree & Correção de iLvl por Nível de Mapa (v0.1.081 ALPHA):**
+  - **Correção Crítica no Nível de Item dos Drops de Monstros (`GameEngine.ts`):**
+    - Identificada a causa raiz: nas linhas 3778 e 4548 de `GameEngine.ts`, o gerador de itens estava sendo chamado como `ItemGenerator.generateDrop(this.player.worldTier, dropRarity)`.
+    - Como o World Tier do jogador era 1 (`worldTier = 1`), os itens dropavam sempre com `itemLevel = 1`, mesmo em mapas de nível alto como *Caldera Rim* (nível 48).
+    - Corrigido para `ItemGenerator.generateDrop(zoneLvl, dropRarity)`, onde `zoneLvl` é obtido dinamicamente a partir do `this.currentZone.levelReq` do mapa ativo (ex.: 48 em Caldera Rim, 28 em Lair of the Leviathan, etc.).
+  - **Reformulação da Tooltip de Equipamentos / Inventário (`drawItemTooltip` em `GameEngine.ts`):**
+    - Adaptada para o design da tooltip flutuante da Árvore de Passivas.
+    - Largura adaptativa a partir de 300px (`Math.max(300, Math.round(300 * Math.min(1.4, scaleFactor)))`), proporcionando espaço amplo para nomes e afixos sem truncamentos.
+    - Tipografia renderizada com `PressStart2P, monospace` com escala dinâmica via `scaleFactor` (`titleSize`, `subSize`, `statSize` e altura de linha proporcional).
+    - Cabeçalho padronizado em caixa alta com cores de raridade, indicador `ILVL [X] • [RARIDADE] [SLOT]`, divisor ornamental esticado e padding de 18px idêntico ao card estelar.
+  - Versão incrementada para `v0.1.081 ALPHA`.
+- [x] **[TASK-59] Limite de 3 Palavras para Nomes de Itens, Config Central de Balanceamento de Monstros & Comparação de Equipamentos com SHIFT (v0.1.082 ALPHA):**
+  - **Limite Estrito de Nomes de Equipamentos para no Máximo 3 Palavras (`ItemGenerator.ts`):**
+    - Corrigido o algoritmo de nomeação mágica para não gerar nomes extensos como *"Glimmering Brigandine Armor of the Glacier"*.
+    - O gerador agora prioriza e condensa o sufixo (removendo preposições redundantes "of the") e limita a string final a no máximo 3 palavras (ex.: *"Glimmering Brigandine Glacier"* ou *"Glimmering Armor"*).
+  - **Arquivo Central de Balanceamento e Dificuldade dos Monstros (`MonsterBalance.ts`):**
+    - Criado arquivo dedicado de fácil acesso em `src/MonsterBalance.ts` contendo o objeto `MONSTER_BALANCE`.
+    - Centraliza as curvas exponenciais de vida, dano e armadura por nível (`hpRate`, `hpExp`, `dmgRate`, `dmgExp`, `armorRate`) e os multiplicadores de cada raridade/tier: `common`, `champion`, `elite`, `miniboss` e `bossByAct` (Atos 1, 2 e 3).
+    - `configureMonster()` em `GameEngine.ts` agora consome diretamente essa configuração, permitindo balancear a dificuldade do jogo sem tocar no motor de combate.
+  - **Comparação Lado a Lado de Equipamentos com a Tecla SHIFT (`GameEngine.ts`):**
+    - Ao passar o mouse sobre qualquer item na mochila e pressionar/segurar `Shift`, o jogo busca automaticamente o item equipado no slot correspondente (incluindo tratamento especial para anéis `ring1`/`ring2`).
+    - Se houver item equipado no mesmo slot, renderiza dois cards flutuantes lado a lado:
+      - **Esquerda**: Item da mochila que está sob o mouse.
+      - **Direita**: Item atualmente equipado com a tag dourada `[ CURRENTLY EQUIPPED ]`.
+    - Mantém a mesma identidade visual, cálculo de largura proporcional ao `fontScale` e fundo escuro opaco `#0b0c10`.
+  - Versão incrementada para `v0.1.082 ALPHA`.
+- [x] **[TASK-60] Persistência Integral de Mapas Concluídos (Cleared Waypoints) no Save do Herói (v0.1.083 ALPHA):**
+  - **Correção no Salvamento e Carregamento de Waypoints (`CloudSaveManager.ts`, `GameEngine.ts`):**
+    - Identificado que o Set `clearedWaypoints` do `WorldMapEngine` não era persistido no objeto `CharacterSaveData` nem no `PlayerSaveData`. Além disso, a filtragem anterior de `unlockedWaypoints` excluía nós concluídos (`'cleared'`).
+    - Adicionado campo `clearedWaypoints: string[]` nos schemas de salvamento em nuvem e localStorage.
+    - Em `exportSaveData` e `saveActiveCharacterData`, agora exporta `Array.from(this.worldMap.clearedWaypoints)` e preserva tanto os waypoints `'unlocked'` quanto `'cleared'`.
+    - Em `loadCharacterData` e `importSaveData`, o Set `worldMap.clearedWaypoints` é restaurado fielmente e aciona `worldMap.loadActWaypoints(worldMap.currentAct)` imediatamente, reatribuindo a cor laranjinha de adquirido/concluído aos nós do mapa e desbloqueando os caminhos subsequentes.
+  - Versão incrementada para `v0.1.083 ALPHA`.
 
 
 

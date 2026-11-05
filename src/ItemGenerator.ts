@@ -129,9 +129,26 @@ export class ItemGenerator {
     const cleanBaseName = base.name.replace(/\s*#\d+/g, '').trim();
     let fullName = cleanBaseName;
     if (rarity === 'Magic') {
-      const p = prefixes[0] ? prefixes[0].name + ' ' : '';
-      const s = suffixes[0] ? ' ' + suffixes[0].name : '';
-      fullName = `${p}${cleanBaseName}${s}`;
+      const p = prefixes[0] ? prefixes[0].name.trim() : '';
+      const s = suffixes[0] ? suffixes[0].name.trim() : '';
+      // Limit item name to at most 3 words (e.g. "Glimmering Brigandine Glacier" or "Glimmering Armor")
+      const baseWords = cleanBaseName.split(/\s+/);
+      const shortBase = baseWords[0] || 'Gear';
+      if (p && s) {
+        // 1 prefix + 1 base word + 1 suffix word = 3 words maximum
+        const cleanSuffix = s.replace(/^of\s+(the\s+)?/i, '').trim();
+        fullName = `${p} ${shortBase} ${cleanSuffix}`;
+      } else if (p) {
+        fullName = `${p} ${cleanBaseName}`;
+      } else if (s) {
+        fullName = `${cleanBaseName} ${s}`;
+      }
+
+      // Hard clamp words count to at most 3 words
+      const words = fullName.trim().split(/\s+/);
+      if (words.length > 3) {
+        fullName = words.slice(0, 3).join(' ');
+      }
     } else if (rarity === 'Rare') {
       const rareTitles = ['Brimstone Edge', 'Doom Ward', 'Viper Girdle', 'Dread Talon', 'Soul Mantle', 'Gale Stride', 'Shadow Crest', 'Iron Vow'];
       fullName = rareTitles[Math.floor(Math.random() * rareTitles.length)];

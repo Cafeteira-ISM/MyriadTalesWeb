@@ -1423,6 +1423,10 @@
       - `Acidic Secretion (503)`: Aplica +15% resistência cósmica e -10% de resistência cósmica em inimigos envenenados/decaídos (`enemyChaosPen: 0.10`).
       - `Hemorrhage Surge (603)`: Aplica +35 de vida máxima e +18% de dano de sangramento (`incBleed: 0.18`) escalando diretamente o DPS de sangramento em alvos atingidos por dano físico.
     - Versão incrementada para `v0.1.078 ALPHA`.
+106. **Expansão do Font Scale até 300% (`GameEngine.ts` - v0.1.079 ALPHA):**
+    - `maxFontScale` aumentado de `1.5` para `3.0`.
+    - Os controles `+` da aba `Settings > GRAPHICS` agora permitem expandir a tipografia até 300% para calibrar o conforto visual da fonte `CozetteVector.ttf`.
+    - Versão incrementada para `v0.1.079 ALPHA`.
 
 
 

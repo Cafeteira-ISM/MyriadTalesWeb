@@ -19,6 +19,7 @@ export class WorldMapEngine {
   public clearedWaypoints: Set<string> = new Set<string>();
 
   public animTime: number = 0;
+  public fontScale: number = 2.5;
 
   // UI Ornate Textures, Background & Waypoint Sprites
   private ornateSheet: HTMLImageElement | null = null;
@@ -447,11 +448,12 @@ export class WorldMapEngine {
       }
 
       // 4. Drop text label below/above node with dark sepia ink
-      ctx.font = '8px PressStart2P, monospace';
+      const wpFontSize = Math.max(8, Math.round(8 * (this.fontScale / 1.3)));
+      ctx.font = `${wpFontSize}px PressStart2P, monospace`;
       ctx.textAlign = 'center';
 
       // Alternate label placement slightly up/down for clean reading along the curve
-      const labelY = (wp.levelReq % 2 === 0) ? -halfSize - 8 : halfSize + 14;
+      const labelY = (wp.levelReq % 2 === 0) ? -halfSize - Math.round(wpFontSize * 0.8) : halfSize + Math.round(wpFontSize * 1.4);
 
       // Determine label color according to status rules:
       // - Locked (not available): Red (#ef4444)

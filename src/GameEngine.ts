@@ -13,6 +13,7 @@ import { LobbyNetworkManager, type LobbyRoom, type LobbyChatMessage } from './Lo
 import { MultiplayerP2PManager, type PeerMonsterState } from './MultiplayerP2PManager';
 import { FULL_GAME_VERSION } from './version';
 import { ProceduralMapEngine, MAP_GRID_SIZE, TILE_SIZE } from './ProceduralMapEngine';
+import { MONSTER_BALANCE } from './MonsterBalance';
 
 export type SpellbookSkill = ActiveSkillDefinition;
 export const SPELLBOOK_SKILLS: Record<string, ActiveSkillDefinition[]> = SKILL_DATABASE;
@@ -317,9 +318,9 @@ export class GameEngine {
   private isGroundClickStarted: boolean = false;
 
   // Global Font Scale (Multiplier for all in-game fonts)
-  public fontScale: number = 1.3;
+  public fontScale: number = 2.5;
   public readonly minFontScale: number = 0.7;
-  public readonly maxFontScale: number = 1.5;
+  public readonly maxFontScale: number = 3.0;
 
   // Custom Cursor Scale
   public cursorScale: number = 2.0;
@@ -1023,6 +1024,7 @@ export class GameEngine {
       equipment: JSON.parse(JSON.stringify(this.equipment)),
       inventory: JSON.parse(JSON.stringify(this.inventory)),
       unlockedWaypoints,
+      clearedWaypoints: Array.from(this.worldMap.clearedWaypoints),
       currentZoneId: this.currentZone?.id || 'act1_stage1',
       savedAt: Date.now()
     };
@@ -1070,6 +1072,10 @@ export class GameEngine {
       }
     }
 
+    // Restore cleared & unlocked waypoints
+    if (Array.isArray(save.clearedWaypoints)) {
+      this.worldMap.clearedWaypoints = new Set(save.clearedWaypoints);
+    }
     if (Array.isArray(save.unlockedWaypoints)) {
       for (const wpId of save.unlockedWaypoints) {
         const wp = this.worldMap.waypoints.get(wpId);
@@ -1078,6 +1084,7 @@ export class GameEngine {
         }
       }
     }
+    this.worldMap.loadActWaypoints(this.worldMap.currentAct);
 
     const startZone = save.currentZoneId || 'act1_stage1';
     this.travelToZone(startZone, true);
@@ -3317,13 +3324,11 @@ export class GameEngine {
     m.hasExploded = false;
     m.deathExplosionTimer = 0;
 
-    // Non-linear scaling curves by area level (float precision):
-    // HP(lvl) = BaseHP * (1.0 + 0.18 * lvl)^1.35
-    // Dmg(lvl) = BaseDmg * (1.0 + 0.12 * lvl)^1.20
-    // Armor(lvl) = BaseArmor * (1.0 + 0.15 * lvl)
-    const hpCurve = Math.pow(1.0 + 0.18 * lvl, 1.35);
-    const dmgCurve = Math.pow(1.0 + 0.12 * lvl, 1.20);
-    const armorCurve = 1.0 + 0.15 * lvl;
+    // Scaling curves by area level from central MONSTER_BALANCE config:
+    const sc = MONSTER_BALANCE.scaling;
+    const hpCurve = Math.pow(1.0 + sc.hpRate * lvl, sc.hpExp);
+    const dmgCurve = Math.pow(1.0 + sc.dmgRate * lvl, sc.dmgExp);
+    const armorCurve = 1.0 + sc.armorRate * lvl;
 
     let tierHpMult = 1.0;
     let tierDmgMult = 1.0;
@@ -3335,41 +3340,45 @@ export class GameEngine {
     m.affixes = [];
 
     if (tier === 'champion') {
-      tierHpMult = 1.8;
-      tierDmgMult = 1.3;
-      tierScale = 1.15;
-      ccTenacity = 0.30;
-      kbResist = 0.40;
+      const cfg = MONSTER_BALANCE.tiers.champion;
+      tierHpMult = cfg.hpMult;
+      tierDmgMult = cfg.dmgMult;
+      tierScale = cfg.scale;
+      ccTenacity = cfg.ccTenacity;
+      kbResist = cfg.knockbackResist;
       m.isMiniBoss = false;
       m.isBoss = false;
       m.name = `Champion ${baseType.name}`;
       const affix = sharedAffix || availableAffixes[Math.floor(Math.random() * availableAffixes.length)];
       m.affixes = [affix];
     } else if (tier === 'elite') {
-      tierHpMult = 4.0;
-      tierDmgMult = 1.6;
-      tierScale = 1.35;
-      ccTenacity = 0.60;
-      kbResist = 1.0; // Immune to knockback
+      const cfg = MONSTER_BALANCE.tiers.elite;
+      tierHpMult = cfg.hpMult;
+      tierDmgMult = cfg.dmgMult;
+      tierScale = cfg.scale;
+      ccTenacity = cfg.ccTenacity;
+      kbResist = cfg.knockbackResist;
       m.isMiniBoss = false;
       m.isBoss = false;
       m.name = `Elder ${baseType.name}`;
       const shuffled = [...availableAffixes].sort(() => Math.random() - 0.5);
       m.affixes = shuffled.slice(0, 2);
     } else if (tier === 'miniboss') {
-      tierHpMult = 10.0;
-      tierDmgMult = 2.0;
-      tierScale = 2.0;
-      ccTenacity = 0.80;
-      kbResist = 1.0; // Immune to knockback
+      const cfg = MONSTER_BALANCE.tiers.miniboss;
+      tierHpMult = cfg.hpMult;
+      tierDmgMult = cfg.dmgMult;
+      tierScale = cfg.scale;
+      ccTenacity = cfg.ccTenacity;
+      kbResist = cfg.knockbackResist;
       m.isMiniBoss = true;
       m.isBoss = false;
       const shuffled = [...availableAffixes].sort(() => Math.random() - 0.5);
       m.affixes = shuffled.slice(0, 2);
     } else if (tier === 'boss') {
-      tierHpMult = act === 1 ? 30.0 : (act === 2 ? 40.0 : 50.0);
-      tierDmgMult = act === 1 ? 2.5 : (act === 2 ? 3.2 : 4.0);
-      tierScale = 2.2;
+      const bossCfg = MONSTER_BALANCE.tiers.bossByAct[act] || MONSTER_BALANCE.tiers.bossByAct[1];
+      tierHpMult = bossCfg.hpMult;
+      tierDmgMult = bossCfg.dmgMult;
+      tierScale = bossCfg.scale;
       ccTenacity = 1.0;
       kbResist = 1.0;
       m.isMiniBoss = true;
@@ -3377,11 +3386,12 @@ export class GameEngine {
       m.affixes = ['vampiric', 'barrier', 'volatile'];
     } else {
       // Common mobs
-      tierHpMult = 1.0;
-      tierDmgMult = 1.0;
-      tierScale = 1.0;
-      ccTenacity = 0.0;
-      kbResist = 0.0;
+      const cfg = MONSTER_BALANCE.tiers.common;
+      tierHpMult = cfg.hpMult;
+      tierDmgMult = cfg.dmgMult;
+      tierScale = cfg.scale;
+      ccTenacity = cfg.ccTenacity;
+      kbResist = cfg.knockbackResist;
       m.isMiniBoss = false;
       m.isBoss = false;
     }
@@ -3775,7 +3785,7 @@ export class GameEngine {
             }
 
             if (shouldDrop) {
-              this.inventory[emptySlot] = ItemGenerator.generateDrop(this.player.worldTier, dropRarity);
+              this.inventory[emptySlot] = ItemGenerator.generateDrop(zoneLvl, dropRarity);
               if (dropRarity === 'Unique') {
                 audio.play('item_unique', 1.0);
               } else if (dropRarity === 'Rare') {
@@ -4545,7 +4555,8 @@ export class GameEngine {
       const emptySlot = this.inventory.slice(0, 20).findIndex(slot => slot === null);
       if (emptySlot !== -1 && (m.isMiniBoss || Math.random() < 0.4)) {
         const dropRarity = m.isBoss ? 'Unique' : (m.isMiniBoss ? 'Rare' : undefined);
-        this.inventory[emptySlot] = ItemGenerator.generateDrop(this.player.worldTier, dropRarity);
+        const zoneLvl = Math.max(1, this.currentZone.levelReq || 1);
+        this.inventory[emptySlot] = ItemGenerator.generateDrop(zoneLvl, dropRarity);
 
         if (dropRarity === 'Unique') audio.play('item_unique', 1.0);
         else if (dropRarity === 'Rare') audio.play('item_rare', 0.9);
@@ -5787,6 +5798,7 @@ export class GameEngine {
     }
 
     if (this.activeView === 'tree') {
+      this.passiveTree.fontScale = this.fontScale;
       const node = this.passiveTree.getNodeAt(this.mouseX, this.mouseY, this.canvas.width, this.canvas.height);
       this.passiveTree.draw(this.ctx, this.canvas.width, this.canvas.height, node?.id, this.mouseX, this.mouseY, this.isMouseDown);
       // Persistent Header Navigation Bar on top
@@ -5803,6 +5815,7 @@ export class GameEngine {
     }
 
     if (this.activeView === 'map') {
+      this.worldMap.fontScale = this.fontScale;
       const wp = this.worldMap.getWaypointAt(this.mouseX, this.mouseY);
       this.worldMap.draw(this.ctx, this.canvas.width, this.canvas.height, wp?.id, this.mouseX, this.mouseY, this.isMouseDown);
       this.drawHUD();
@@ -7314,17 +7327,17 @@ export class GameEngine {
     this.ctx.fillStyle = 'rgba(5, 5, 8, 0.88)';
     this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
-    // 1. LEFT PANEL: CHARACTER VITALS & STATS (Widened to 400px to accommodate dual ascendancies)
-    this.draw9Slice('mainPanel9-Slice', 20, 70, 400, 880);
+    // 1. LEFT PANEL: CHARACTER VITALS & STATS (Widened to 480px to accommodate 250% font scale and dual ascendancies)
+    this.draw9Slice('mainPanel9-Slice', 20, 70, 480, 880);
 
     // Ornate top decoration
-    this.drawOrnateSprite('ornateDesign3', 180, 78, 80, 18);
+    this.drawOrnateSprite('ornateDesign3', 220, 78, 80, 18);
 
     this.ctx.fillStyle = '#fca5a5';
     this.ctx.font = this.getFont(9);
-    this.ctx.fillText('CHARACTER VITALS', 99, 110);
+    this.ctx.fillText('CHARACTER VITALS', 135, 110);
 
-    this.drawOrnateSprite('dividerMiddle', 40, 118, 360, 14);
+    this.drawOrnateSprite('dividerMiddle', 40, 118, 440, 14);
 
     // Hearts row
     this.ctx.fillStyle = '#e2e8f0';
@@ -7340,7 +7353,7 @@ export class GameEngine {
 
     // HP Bar (3-slice horizontal frame with pixel-perfect internal fill)
     const invBarX = 40;
-    const invBarW = 360;
+    const invBarW = 440;
     const invBarH = 12;
 
     this.draw3SliceHorizontal('roundedBarFrame', invBarX, 168, invBarW, invBarH);
@@ -7365,9 +7378,9 @@ export class GameEngine {
     this.ctx.fillStyle = '#ffffff';
     this.ctx.font = this.getFont(7);
     if (this.player.maxEnergyShield > 0 && !this.player.hasEldritchBattery) {
-      this.ctx.fillText(`${Math.round(this.player.hp)} / ${this.player.maxHp} HP  |  ${Math.round(this.player.energyShield)} / ${Math.round(this.player.maxEnergyShield)} ES`, 130, 177);
+      this.ctx.fillText(`${Math.round(this.player.hp)} / ${this.player.maxHp} HP  |  ${Math.round(this.player.energyShield)} / ${Math.round(this.player.maxEnergyShield)} ES`, 150, 177);
     } else {
-      this.ctx.fillText(`${Math.round(this.player.hp)} / ${this.player.maxHp} HP`, 160, 177);
+      this.ctx.fillText(`${Math.round(this.player.hp)} / ${this.player.maxHp} HP`, 185, 177);
     }
 
     // Mana Bar (3-slice horizontal frame with pixel-perfect internal fill)
@@ -7400,11 +7413,11 @@ export class GameEngine {
     this.ctx.font = this.getFont(7);
     if (this.player.hasBloodMagic) {
       this.ctx.fillStyle = '#ef4444';
-      this.ctx.fillText('0 MP', 165, 215);
+      this.ctx.fillText('0 MP', 190, 215);
     } else if (this.player.maxEnergyShield > 0 && this.player.hasEldritchBattery) {
-      this.ctx.fillText(`${Math.round(this.player.mana)} / ${this.player.maxMana} MP  |  ${Math.round(this.player.energyShield)} / ${Math.round(this.player.maxEnergyShield)} ES`, 130, 215);
+      this.ctx.fillText(`${Math.round(this.player.mana)} / ${this.player.maxMana} MP  |  ${Math.round(this.player.energyShield)} / ${Math.round(this.player.maxEnergyShield)} ES`, 150, 215);
     } else {
-      this.ctx.fillText(`${Math.round(this.player.mana)} / ${this.player.maxMana} MP`, 165, 215);
+      this.ctx.fillText(`${Math.round(this.player.mana)} / ${this.player.maxMana} MP`, 190, 215);
     }
 
     // All Stats Categories Rendered Vertically
@@ -7463,7 +7476,7 @@ export class GameEngine {
     let curY = 246;
     for (const sec of statSections) {
       // Section header banner
-      this.drawOrnateSprite('dividerMiddle', 40, curY - 14, 360, 8);
+      this.drawOrnateSprite('dividerMiddle', 40, curY - 14, 440, 8);
       this.ctx.fillStyle = '#fca5a5';
       this.ctx.font = this.getFont(8);
       this.ctx.fillText(sec.title, 40, curY);
@@ -7472,10 +7485,13 @@ export class GameEngine {
       for (const st of sec.items) {
         this.ctx.fillStyle = '#94a3b8';
         this.ctx.font = this.getFont(7);
-        this.ctx.fillText(st.label, 38, curY);
+        this.ctx.textAlign = 'left';
+        this.ctx.fillText(st.label, 40, curY);
 
         this.ctx.fillStyle = st.color || (st.val.includes('+') ? '#4ade80' : '#e2e8f0');
-        this.ctx.fillText(st.val, 195, curY);
+        this.ctx.textAlign = 'right';
+        this.ctx.fillText(st.val, 460, curY);
+        this.ctx.textAlign = 'left';
         curY += 21;
       }
       curY += 6;
@@ -7774,6 +7790,8 @@ export class GameEngine {
         const tipX = Math.min(this.mouseX + 16, this.canvas.width - tipW - 12);
         const tipY = Math.min(this.mouseY, this.canvas.height - tipH - 12);
 
+        this.ctx.fillStyle = '#0b0c10';
+        this.ctx.fillRect(tipX + 4, tipY + 4, tipW - 8, tipH - 8);
         this.draw9Slice('mainPanel9-Slice', tipX, tipY, tipW, tipH);
         this.ctx.fillStyle = hoveredMaterial.color;
         this.ctx.font = this.getFont(9);
@@ -7791,9 +7809,50 @@ export class GameEngine {
       if (npcHovered) hovered = npcHovered;
     }
 
-    // 7. Tooltip
+    // 7. Tooltip & Comparison
     if (hovered && !this.draggedItem && !this.contextMenu) {
-      this.drawItemTooltip(hovered, this.mouseX + 16, this.mouseY);
+      const isShiftHeld = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+      let equippedCompare: EquipmentItem | null = null;
+
+      // Only compare if hovered item is not already equipped and user holds Shift
+      const isAlreadyEquipped = Object.values(this.equipment).some(eq => eq === hovered);
+      if (isShiftHeld && !isAlreadyEquipped && hovered.slot) {
+        const rawSlot = String(hovered.slot).toLowerCase();
+        if (rawSlot === 'ring') {
+          // Compare with ring1 or ring2 if equipped
+          equippedCompare = this.equipment.ring1 || this.equipment.ring2 || null;
+        } else {
+          const slotKey = rawSlot as keyof GameEngine['equipment'];
+          if (this.equipment[slotKey]) {
+            equippedCompare = this.equipment[slotKey] as EquipmentItem;
+          }
+        }
+      }
+
+      if (equippedCompare) {
+        // Calculate dynamic width based on font scale
+        const scaleFactor = Math.max(1.0, this.fontScale / 1.3);
+        const cardW = Math.max(300, Math.round(300 * Math.min(1.4, scaleFactor)));
+        const gap = 16;
+        const totalW = cardW * 2 + gap;
+
+        // Position dual tooltips side by side near cursor or clamped to screen
+        let leftX = this.mouseX + 18;
+        if (leftX + totalW > this.canvas.width - 16) {
+          leftX = this.mouseX - totalW - 18;
+        }
+        if (leftX < 16) leftX = 16;
+
+        const rightX = leftX + cardW + gap;
+        const topY = this.mouseY + 18;
+
+        // Draw Hovered Bag Item on the Left
+        this.drawItemTooltip(hovered, leftX, topY, false);
+        // Draw Currently Equipped Item on the Right with [ CURRENTLY EQUIPPED ] badge
+        this.drawItemTooltip(equippedCompare, rightX, topY, true);
+      } else {
+        this.drawItemTooltip(hovered, this.mouseX + 18, this.mouseY + 18, false);
+      }
     }
 
     // 7. Context Menu
@@ -7802,6 +7861,8 @@ export class GameEngine {
       const cmW = 140;
       const cmH = 28 + cm.options.length * 24;
 
+      this.ctx.fillStyle = '#0b0c10';
+      this.ctx.fillRect(cm.x + 4, cm.y + 4, cmW - 8, cmH - 8);
       this.draw9Slice('mainPanel9-Slice', cm.x, cm.y, cmW, cmH);
 
       this.ctx.fillStyle = '#fca5a5';
@@ -9192,66 +9253,99 @@ export class GameEngine {
     return hoveredForgeItem;
   }
 
-  private drawItemTooltip(item: EquipmentItem, rawX: number, rawY: number) {
-    const tooltipW = 260;
+  private drawItemTooltip(item: EquipmentItem, rawX: number, rawY: number, isComparison: boolean = false) {
+    const scaleFactor = Math.max(1.0, this.fontScale / 1.3);
+    const titleSize = Math.max(9, Math.round(11 * scaleFactor));
+    const subSize = Math.max(7, Math.round(8.5 * scaleFactor));
+    const statSize = Math.max(7, Math.round(9 * scaleFactor));
+    const lineH = Math.round(statSize * 1.8);
+
+    const tooltipW = Math.max(300, Math.round(300 * Math.min(1.4, scaleFactor)));
     const hasImplicit = !!(item.implicit && item.implicit.value);
     const lineCount = (hasImplicit ? 1 : 0) + (item.prefixes?.length || 0) + (item.suffixes?.length || 0) + (item.isTainted && item.taintedPower ? 1 : 0);
-    const tooltipH = Math.max(76, 56 + lineCount * 18 + 14);
+    const headerH = Math.round((isComparison ? 66 : 52) * scaleFactor);
+    const tooltipH = Math.max(90, headerH + lineCount * lineH + 20);
 
     // Screen bounds clamping
-    const x = Math.min(rawX, this.canvas.width - tooltipW - 12);
-    const y = Math.min(rawY, this.canvas.height - tooltipH - 12);
+    let x = rawX;
+    let y = rawY;
+
+    if (x + tooltipW > this.canvas.width - 16) {
+      x = Math.max(16, this.canvas.width - tooltipW - 16);
+    }
+    if (y + tooltipH > this.canvas.height - 16) {
+      y = Math.max(16, this.canvas.height - tooltipH - 16);
+    }
+    x = Math.max(16, x);
+    y = Math.max(16, y);
+
+    // Solid dark backdrop to eliminate bleed-through from underlying equipment/inventory slots
+    this.ctx.fillStyle = '#0b0c10';
+    this.ctx.fillRect(x + 4, y + 4, tooltipW - 8, tooltipH - 8);
 
     // Frame using 9-slice panel
     this.draw9Slice('mainPanel9-Slice', x, y, tooltipW, tooltipH);
 
+    let curTextY = y + Math.round(24 * scaleFactor);
+
+    // Comparison Tag
+    if (isComparison) {
+      this.ctx.fillStyle = '#f59e0b';
+      this.ctx.font = `${subSize}px PressStart2P, monospace`;
+      this.ctx.fillText('[ CURRENTLY EQUIPPED ]', x + 18, curTextY);
+      curTextY += Math.round(18 * scaleFactor);
+    }
+
     // 1. Header: Name (rarity color) and optional refine level +N
     this.ctx.fillStyle = this.getRarityColor(item.rarity);
-    this.ctx.font = this.getFont(9);
+    this.ctx.font = `${titleSize}px PressStart2P, monospace`;
     const cleanName = item.name.replace(/\s*#\d+/g, '').replace(/\s*\([^)]*\)/g, '').trim();
     const refineBadge = item.refineLevel ? ` +${item.refineLevel}` : '';
-    this.ctx.fillText(`${cleanName}${refineBadge}`, x + 16, y + 24);
+    this.ctx.fillText(`${cleanName.toUpperCase()}${refineBadge}`, x + 18, curTextY);
+    curTextY += Math.round(16 * scaleFactor);
 
-    // 2. Sub-header: iLvl
+    // 2. Sub-header: iLvl & Slot
     this.ctx.fillStyle = '#94a3b8';
-    this.ctx.font = this.getFont(7);
-    this.ctx.fillText(`iLvl ${item.itemLevel}  ${item.rarity.toUpperCase()} ${item.slot.toUpperCase()}`, x + 16, y + 38);
+    this.ctx.font = `${subSize}px PressStart2P, monospace`;
+    this.ctx.fillText(`ILVL ${item.itemLevel} • ${item.rarity.toUpperCase()} ${item.slot.toUpperCase()}`, x + 18, curTextY);
+    curTextY += Math.round(8 * scaleFactor);
 
     // Divider
-    this.drawOrnateSprite('dividerMiddle', x + 16, y + 43, tooltipW - 32, 8);
+    this.drawOrnateSprite('dividerMiddle', x + 16, curTextY, tooltipW - 32, 10);
+    curTextY += Math.round(18 * scaleFactor);
 
     // 3. Stats list
-    let statY = y + 62;
+    let statY = curTextY;
 
     // 3a. Implicit base stat (soft celestial cyan)
     if (hasImplicit && item.implicit) {
       this.ctx.fillStyle = '#38bdf8';
-      this.ctx.font = this.getFont(7);
-      this.ctx.fillText(this.formatImplicitDisplay(item.implicit.type, item.implicit.value), x + 16, statY);
-      statY += 18;
+      this.ctx.font = `${statSize}px PressStart2P, monospace`;
+      this.ctx.fillText(this.formatImplicitDisplay(item.implicit.type, item.implicit.value), x + 18, statY);
+      statY += lineH;
     }
 
     // 3b. Prefixes
     item.prefixes.forEach(p => {
       this.ctx.fillStyle = '#60a5fa';
-      this.ctx.font = this.getFont(7);
-      this.ctx.fillText(this.formatAffixDisplay(p.stat, p.value), x + 16, statY);
-      statY += 18;
+      this.ctx.font = `${statSize}px PressStart2P, monospace`;
+      this.ctx.fillText(this.formatAffixDisplay(p.stat, p.value), x + 18, statY);
+      statY += lineH;
     });
 
     // 3c. Suffixes
     item.suffixes.forEach(s => {
       this.ctx.fillStyle = '#4ade80';
-      this.ctx.font = this.getFont(7);
-      this.ctx.fillText(this.formatAffixDisplay(s.stat, s.value), x + 16, statY);
-      statY += 18;
+      this.ctx.font = `${statSize}px PressStart2P, monospace`;
+      this.ctx.fillText(this.formatAffixDisplay(s.stat, s.value), x + 18, statY);
+      statY += lineH;
     });
 
     // 3d. Tainted Power
     if (item.isTainted && item.taintedPower) {
       this.ctx.fillStyle = '#f43f5e';
-      this.ctx.font = this.getFont(7);
-      this.ctx.fillText(item.taintedPower.substring(0, 30), x + 16, statY);
+      this.ctx.font = `${statSize}px PressStart2P, monospace`;
+      this.ctx.fillText(item.taintedPower.substring(0, 34), x + 18, statY);
     }
   }
 
@@ -9643,7 +9737,7 @@ export class GameEngine {
       const resetFontBtnW = 80;
       if (x >= resetFontX && x <= resetFontX + resetFontBtnW && y >= fontRowY && y <= fontRowY + btnH) {
         audio.play('ui_click', 0.6);
-        this.fontScale = 1.3;
+        this.fontScale = 2.5;
         return true;
       }
 
@@ -11491,6 +11585,7 @@ export class GameEngine {
       equipment: {},
       inventory: Array(20).fill(null),
       unlockedWaypoints: ['act1_stage1'],
+      clearedWaypoints: [],
       createdAt: Date.now(),
       lastPlayedAt: Date.now()
     };
@@ -11554,6 +11649,11 @@ export class GameEngine {
     }
 
     // Waypoints
+    if (Array.isArray(char.clearedWaypoints)) {
+      this.worldMap.clearedWaypoints = new Set(char.clearedWaypoints);
+    } else {
+      this.worldMap.clearedWaypoints.clear();
+    }
     if (Array.isArray(char.unlockedWaypoints)) {
       for (const wpId of char.unlockedWaypoints) {
         const wp = this.worldMap.waypoints.get(wpId);
@@ -11562,6 +11662,7 @@ export class GameEngine {
         }
       }
     }
+    this.worldMap.loadActWaypoints(this.worldMap.currentAct);
 
     this.recalculateStats();
     this.player.hp = this.player.maxHp;
@@ -11653,11 +11754,12 @@ export class GameEngine {
 
     const unlockedWps: string[] = [];
     this.worldMap.waypoints.forEach((wp, id) => {
-      if (wp.status === 'unlocked') {
+      if (wp.status === 'unlocked' || wp.status === 'cleared') {
         unlockedWps.push(id);
       }
     });
     char.unlockedWaypoints = unlockedWps;
+    char.clearedWaypoints = Array.from(this.worldMap.clearedWaypoints);
     char.lastPlayedAt = Date.now();
 
     this.accountSaveData.activeCharacterId = this.activeCharacterId;
