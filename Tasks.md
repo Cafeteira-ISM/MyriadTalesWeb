@@ -6,6 +6,33 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
 
 ## 1. Backlog de Tarefas Planejadas
 
+### [TASK-72] Custo Escalonável de Reset de Habilidades e Modal de Confirmação (v0.1.096 ALPHA)
+- [x] **Custo Escalonável com o Nível do Personagem:**
+  - Redefinir pontos de habilidades ativas possui taxa base de `1.000 Gold por nível do personagem` (`player.level * 1000`).
+  - O botão no topo da árvore de habilidades exibe de forma limpa apenas `RESET SKILLS` (sem poluir o botão com números).
+- [x] **Modal Dedicado de Confirmação:**
+  - Clicar em `RESET SKILLS` abre um modal compacto com fundo escurecido (`rgba(5, 6, 8, 0.75)`) e moldura 9-slice `mainPanel9-Slice`.
+  - Exibe a conta simplificada:
+    - Nível do herói: `LEVEL: X`
+    - Taxa por nível: `FEE: 1,000 GOLD`
+    - Custo total: `COST: X GOLD`
+  - Botões interativos:
+    - **`[CONFIRM]`**: Valida saldo, deduz o ouro, estorna todos os pontos investidos de volta para `skillPointsAvailable`, desequipa a hotbar, toca os efeitos sonoros `stat_point` e `coin` e salva o jogo. Se o jogador não tiver ouro suficiente, o botão fica desabilitado com feedback sonoro de rejeição.
+    - **`[CANCEL]`**: Fecha o modal sem alterar ouro ou habilidades (também acionável clicando fora do modal ou pressionando `Escape`).
+
+---
+
+### [TASK-71] Reorganização do Spellbook em Layout de 3 Árvores (v0.1.095 ALPHA)
+- [x] **Divisão da Janela em 3 Colunas Estruturais:**
+  - A janela do Spellbook foi reorganizada horizontalmente para comportar 3 árvores completas por classe (33.3% de largura cada).
+  - A árvore atual da classe foi movida e centralizada na **Coluna 1 (Esquerda)**, cujo centro fica em 16.67% da largura útil do painel (`treePanelW * (1.0 / 6.0)`).
+  - As Colunas 2 (Centro: 33.3% a 66.6%) e 3 (Direita: 66.6% a 100%) ficam estruturadas e reservadas para as futuras especializações/árvores adicionais da classe.
+- [x] **Geometria de Botões e Conexões Ortogonais Preservada:**
+  - Cada tier mantém os botões 80x80px com espaçamento horizontal de 80px entre as duas opções, encaixando-se com folga e simetria na primeira coluna.
+  - As linhas pontilhadas de trilha dourada (`#BA8E23`) acompanham os nós vertical e horizontalmente.
+
+---
+
 ### [TASK-13] Tela de Lobby Online & Sistema de Salas Co-op (v0.1.027 ALPHA)
 - [x] **Fluxo Natural de Entrada via Herói:**
   - O botão inferior solto `ONLINE LOBBY` foi removido, restaurando o layout limpo de 2 botões na barra inferior (`LOGOUT` e `SETTINGS`).
@@ -1388,7 +1415,5 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
     - **PBAoE / Giros ao Redor do Herói:** 4 a 5 tiles (64px a 80px) (*Whirlwind* reduzido de 160px para 64px; *Frost Nova* reduzido de 144px para 64px; *Fan of Knives* reduzido de 128px para 64px; *War Cry* reduzido de 224px para 80px; *Smoke Screen* reduzido de 96px para 64px).
     - **Magias de Área / Totens / Ultimates:** 4 a 6 tiles (64px a 96px) (*Earthquake* de 208px para 96px; *Meteor* de 160px para 80px; *Blizzard* e *Rain of Arrows* de 160px/112px para 80px; *Explosive Trap* e *Ballista* de 128px/144px para 64px; *Chain Lightning* de 144px para 64px).
   - Versão do projeto atualizada para `v0.1.094 ALPHA`.
-
-
 
 

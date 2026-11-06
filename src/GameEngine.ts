@@ -273,6 +273,7 @@ export class GameEngine {
   public currentDps: number = 0;
   public isDiscardMode: boolean = false;
   public markedForDiscard: Set<number> = new Set<number>();
+  public resetSkillsModalOpen: boolean = false;
 
   // Title & Authentication Screen State
   public authMode: 'signin' | 'signup' = 'signin';
@@ -2405,6 +2406,10 @@ export class GameEngine {
         }
         if (this.activeView === 'settings') {
           this.activeView = this.settingsReturnView;
+          return;
+        }
+        if (this.resetSkillsModalOpen) {
+          this.resetSkillsModalOpen = false;
           return;
         }
         // If an in-game modal is open, return to gameplay
@@ -10615,26 +10620,29 @@ export class GameEngine {
     const tierDefs = GameEngine.CLASS_SKILL_TIERS[classKey] || GameEngine.CLASS_SKILL_TIERS['warrior'];
     const nodes: { skillId: string; tier: number; levelReq: number; x: number; y: number; w: number; h: number }[] = [];
     
-    // Square skill buttons (80x80) with 2 columns, centered and spaced vertically
+    // Square skill buttons (80x80) with 2 columns, centered inside the LEFT 1/3 COLUMN (0% to 33.3%)
     const nodeSize = 80;
-    const colSpacing = 160;
+    const colSpacing = 80;
     const topMargin = 100;
     const bottomMargin = 40;
     const availableH = Math.max(200, treePanelH - topMargin - bottomMargin - nodeSize);
     const tierCount = tierDefs.length; // 4 tiers
     const stepY = tierCount > 1 ? availableH / (tierCount - 1) : 0;
 
+    // Center of Column 1 (Left 1/3 of the panel)
+    const col1CenterX = treePanelX + (treePanelW * (1.0 / 6.0)); // 16.67% of panel width
+
     for (let t = 0; t < tierDefs.length; t++) {
       const def = tierDefs[t];
       const ty = treePanelY + topMargin + Math.round(t * stepY);
       const count = def.skills.length;
       if (count === 2) {
-        const leftX = treePanelX + (treePanelW / 2) - nodeSize - (colSpacing / 2);
-        const rightX = treePanelX + (treePanelW / 2) + (colSpacing / 2);
+        const leftX = col1CenterX - nodeSize - (colSpacing / 2);
+        const rightX = col1CenterX + (colSpacing / 2);
         nodes.push({ skillId: def.skills[0], tier: def.tier, levelReq: def.levelReq, x: Math.round(leftX), y: Math.round(ty), w: nodeSize, h: nodeSize });
         nodes.push({ skillId: def.skills[1], tier: def.tier, levelReq: def.levelReq, x: Math.round(rightX), y: Math.round(ty), w: nodeSize, h: nodeSize });
       } else {
-        const centerX = treePanelX + (treePanelW / 2) - (nodeSize / 2);
+        const centerX = col1CenterX - (nodeSize / 2);
         nodes.push({ skillId: def.skills[0], tier: def.tier, levelReq: def.levelReq, x: Math.round(centerX), y: Math.round(ty), w: nodeSize, h: nodeSize });
       }
     }
@@ -10741,7 +10749,7 @@ export class GameEngine {
     const resetBtnH = 34;
     const resetBtnX = treeX + treeW - resetBtnW - 32;
     const resetBtnY = ptsBadgeY;
-    const isResetHover = this.mouseX >= resetBtnX && this.mouseX <= resetBtnX + resetBtnW && this.mouseY >= resetBtnY && this.mouseY <= resetBtnY + resetBtnH;
+    const isResetHover = !this.resetSkillsModalOpen && this.mouseX >= resetBtnX && this.mouseX <= resetBtnX + resetBtnW && this.mouseY >= resetBtnY && this.mouseY <= resetBtnY + resetBtnH;
     const resetSlice = isResetHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice';
     this.draw9Slice(resetSlice, resetBtnX, resetBtnY, resetBtnW, resetBtnH);
 
@@ -10940,12 +10948,88 @@ export class GameEngine {
       }
     }
 
-    if (hoveredSkill && (!this.contextMenu || !this.contextMenu.visible)) {
+    if (hoveredSkill && !this.resetSkillsModalOpen && (!this.contextMenu || !this.contextMenu.visible)) {
       this.drawSkillTooltip(hoveredSkill, hoveredSkillRank, hoveredNodeReq, this.mouseX + 18, this.mouseY + 18, hoveredNodeMutuallyLocked);
     }
 
     // 2. Context Menu (for hotbar assignment)
-    this.drawContextMenu();
+    if (!this.resetSkillsModalOpen) {
+      this.drawContextMenu();
+    }
+
+    // 3. Reset Skills Confirmation Modal
+    if (this.resetSkillsModalOpen) {
+      this.drawResetSkillsConfirmationModal();
+    }
+  }
+
+  private drawResetSkillsConfirmationModal() {
+    // Dim background overlay
+    this.ctx.fillStyle = 'rgba(5, 6, 8, 0.75)';
+    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+    const modalW = 420;
+    const modalH = 260;
+    const modalX = Math.round((this.canvas.width - modalW) / 2);
+    const modalY = Math.round((this.canvas.height - modalH) / 2);
+
+    // Dark solid backdrop & ornate frame
+    this.ctx.fillStyle = '#0b0c10';
+    this.ctx.fillRect(modalX + 4, modalY + 4, modalW - 8, modalH - 8);
+    this.draw9Slice('mainPanel9-Slice', modalX, modalY, modalW, modalH);
+
+    // Header Title
+    this.ctx.textAlign = 'center';
+    this.ctx.font = this.getFont(10.0);
+    this.ctx.fillStyle = '#f87171';
+    this.ctx.fillText('RESET ACTIVE SKILLS', modalX + modalW / 2, modalY + 36);
+
+    this.drawOrnateSprite('dividerMiddle', modalX + 24, modalY + 48, modalW - 48, 8);
+
+    // Calculation details
+    const resetCost = this.player.level * 1000;
+    const canAfford = this.player.gold >= resetCost;
+
+    this.ctx.font = this.getFont(8.0);
+    this.ctx.fillStyle = '#cbd5e1';
+    this.ctx.fillText(`LEVEL: ${this.player.level}`, modalX + modalW / 2, modalY + 84);
+
+    this.ctx.font = this.getFont(7.5);
+    this.ctx.fillStyle = '#94a3b8';
+    this.ctx.fillText('FEE: 1,000 GOLD', modalX + modalW / 2, modalY + 110);
+
+    // Cost
+    this.ctx.font = this.getFont(8.5);
+    this.ctx.fillStyle = canAfford ? '#ffd60a' : '#ef4444';
+    this.ctx.fillText(`COST: ${resetCost.toLocaleString()} GOLD`, modalX + modalW / 2, modalY + 142);
+
+    // Buttons: [CONFIRM] and [CANCEL]
+    const btnW = 140;
+    const btnH = 36;
+    const btnGap = 24;
+    const btnY = modalY + modalH - btnH - 24;
+    const confirmBtnX = modalX + Math.floor((modalW - (btnW * 2 + btnGap)) / 2);
+    const cancelBtnX = confirmBtnX + btnW + btnGap;
+
+    const isConfirmHover = this.mouseX >= confirmBtnX && this.mouseX <= confirmBtnX + btnW && this.mouseY >= btnY && this.mouseY <= btnY + btnH;
+    const isCancelHover = this.mouseX >= cancelBtnX && this.mouseX <= cancelBtnX + btnW && this.mouseY >= btnY && this.mouseY <= btnY + btnH;
+
+    // Confirm Button
+    const confirmSlice = canAfford
+      ? (isConfirmHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice')
+      : 'buttonNormal9-Slice';
+    this.draw9Slice(confirmSlice, confirmBtnX, btnY, btnW, btnH);
+    this.ctx.font = this.getFont(8.0);
+    this.ctx.fillStyle = canAfford ? (isConfirmHover ? '#4ade80' : '#ffffff') : '#64748b';
+    this.ctx.fillText('CONFIRM', confirmBtnX + btnW / 2, btnY + 23);
+
+    // Cancel Button
+    const cancelSlice = isCancelHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice';
+    this.draw9Slice(cancelSlice, cancelBtnX, btnY, btnW, btnH);
+    this.ctx.fillStyle = isCancelHover ? '#f87171' : '#cbd5e1';
+    this.ctx.fillText('CANCEL', cancelBtnX + btnW / 2, btnY + 23);
+
+    this.ctx.textAlign = 'left';
   }
 
   private drawSkillTooltip(skill: ActiveSkillDefinition, rank: number, levelReq: number, rawX: number, rawY: number, isMutuallyLocked: boolean = false) {
@@ -11052,6 +11136,77 @@ export class GameEngine {
 
   private handleSpellbookMouseDown() {
     // 1. Close Button [X]
+    // 0. If Reset Skills Modal is open, handle modal actions exclusively
+    if (this.resetSkillsModalOpen) {
+      const modalW = 420;
+      const modalH = 260;
+      const modalX = Math.round((this.canvas.width - modalW) / 2);
+      const modalY = Math.round((this.canvas.height - modalH) / 2);
+
+      const btnW = 140;
+      const btnH = 36;
+      const btnGap = 24;
+      const btnY = modalY + modalH - btnH - 24;
+      const confirmBtnX = modalX + Math.floor((modalW - (btnW * 2 + btnGap)) / 2);
+      const cancelBtnX = confirmBtnX + btnW + btnGap;
+
+      // Click Confirm
+      if (this.mouseX >= confirmBtnX && this.mouseX <= confirmBtnX + btnW && this.mouseY >= btnY && this.mouseY <= btnY + btnH) {
+        const resetCost = this.player.level * 1000;
+        if (this.player.gold < resetCost) {
+          audio.play('ui_reject', 0.8);
+          return;
+        }
+
+        let refundedPoints = 0;
+        const skillKeys = Object.keys(this.playerSkillLevels);
+        for (let k = 0; k < skillKeys.length; k++) {
+          const key = skillKeys[k];
+          const lvl = this.playerSkillLevels[key] || 0;
+          if (lvl > 0) {
+            refundedPoints += lvl;
+            this.playerSkillLevels[key] = 0;
+          }
+        }
+
+        if (refundedPoints > 0) {
+          this.player.gold -= resetCost;
+          this.skillPointsAvailable += refundedPoints;
+          // Unequip all skills from hotbar on reset
+          for (let s = 0; s < 4; s++) {
+            this.playerEquippedSkills[s] = '';
+            this.skillCooldowns[s] = 0.0;
+          }
+          audio.play('stat_point', 0.9);
+          audio.play('coin', 0.8);
+          this.resetSkillsModalOpen = false;
+          this.saveGame();
+        } else {
+          // No points to refund
+          audio.play('ui_reject', 0.6);
+          this.resetSkillsModalOpen = false;
+        }
+        return;
+      }
+
+      // Click Cancel (or outside modal)
+      if (this.mouseX >= cancelBtnX && this.mouseX <= cancelBtnX + btnW && this.mouseY >= btnY && this.mouseY <= btnY + btnH) {
+        audio.play('ui_click', 0.6);
+        this.resetSkillsModalOpen = false;
+        return;
+      }
+
+      const isInsideModal = this.mouseX >= modalX && this.mouseX <= modalX + modalW && this.mouseY >= modalY && this.mouseY <= modalY + modalH;
+      if (!isInsideModal) {
+        this.resetSkillsModalOpen = false;
+        audio.play('ui_click', 0.6);
+        return;
+      }
+
+      return;
+    }
+
+    // 1. Close Button [X]
     const closeX = this.canvas.width - 60;
     const closeY = 85;
     const closeW = 34;
@@ -11083,7 +11238,7 @@ export class GameEngine {
       }
     }
 
-    // 2b. Reset Skills Button (Refunds all skill points back to player)
+    // 2b. Reset Skills Button (Opens confirmation modal)
     const treeX = 20;
     const treeY = 146;
     const treeW = this.canvas.width - 40;
@@ -11094,30 +11249,8 @@ export class GameEngine {
     const resetBtnY = ptsBadgeY;
 
     if (this.mouseX >= resetBtnX && this.mouseX <= resetBtnX + resetBtnW && this.mouseY >= resetBtnY && this.mouseY <= resetBtnY + resetBtnH) {
-      let refundedPoints = 0;
-      const skillKeys = Object.keys(this.playerSkillLevels);
-      for (let k = 0; k < skillKeys.length; k++) {
-        const key = skillKeys[k];
-        const lvl = this.playerSkillLevels[key] || 0;
-        if (lvl > 0) {
-          refundedPoints += lvl;
-          this.playerSkillLevels[key] = 0;
-        }
-      }
-
-      if (refundedPoints > 0) {
-        this.skillPointsAvailable += refundedPoints;
-        // Unequip all skills from hotbar on reset
-        for (let s = 0; s < 4; s++) {
-          this.playerEquippedSkills[s] = '';
-          this.skillCooldowns[s] = 0.0;
-        }
-        audio.play('stat_point', 0.9);
-        audio.play('coin', 0.8);
-        this.saveGame();
-      } else {
-        audio.play('ui_reject', 0.6);
-      }
+      audio.play('ui_click', 0.6);
+      this.resetSkillsModalOpen = true;
       return;
     }
 
@@ -11167,6 +11300,7 @@ export class GameEngine {
   }
 
   public openSkillContextMenuAt(clickX: number, clickY: number) {
+    if (this.resetSkillsModalOpen) return;
     const curHeroClass = (this.characterClasses[this.selectedClassIndex]?.id || 'warrior').toLowerCase();
     const activeTab = this.spellbookTab ?? (curHeroClass as 'warrior' | 'mage' | 'hunter' | 'rogue');
     const treeX = 20;
