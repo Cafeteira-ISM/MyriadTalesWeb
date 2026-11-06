@@ -6,6 +6,43 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
 
 ## 1. Backlog de Tarefas Planejadas
 
+### [TASK-76] Reposicionamento do Badge de Skill Points Junto ao Reset Skills (v0.1.100 ALPHA)
+- [x] **Agrupamento de Controles no Canto Superior Direito:**
+  - O badge indicador `SKILL POINTS: X` foi movido do centro da tela para a direita, ficando alinhado lado a lado imediatamente à esquerda do botão `RESET SKILLS` com um espaçamento harmonioso de 16px.
+  - Libera a área central superior da janela para clareza visual e simetria do painel.
+
+---
+
+### [TASK-75] Centralização do Título e Limpeza do Cabeçalho do Spellbook (v0.1.099 ALPHA)
+- [x] **Título Centralizado:**
+  - O título da janela foi simplificado de `SPELLBOOK & ACTIVE SKILLS TREE` para unicamente `SPELLBOOK` e alinhado ao centro horizontal do banner (`headerX + headerW / 2`).
+- [x] **Remoção de Subtítulo/Instruções:**
+  - Removido o texto explicativo inferior em cinza/branco (`HERO: ... • LEFT CLICK ...`), deixando a barra de cabeçalho limpa, moderna e despoluída.
+
+---
+
+### [TASK-74] Ajuste de Espaçamento Vertical e Remoção de Marcadores do Spellbook (v0.1.098 ALPHA)
+- [x] **Remoção de Marcadores (Bullets) nos Títulos de Especialização:**
+  - O título da árvore ativa agora é exibido limpo e centralizado: `WARFARE`, `ELEMENTAL`, `MARKSMANSHIP` ou `ASSASSINATION` (sem os pontos `•`).
+- [x] **Ajuste de Margem e Espaçamento Vertical dos Nós:**
+  - A margem superior dos nós (`topMargin`) foi expandida de 100px para 146px, afastando a primeira linha de botões (Tier 1) do título da árvore e do divisor superior.
+  - O espaçamento horizontal entre as escolhas (`colSpacing`) foi ajustado para 64px, mantendo as árvores simétricas e perfeitamente contidas no primeiro terço da tela.
+
+---
+
+### [TASK-73] Polimento do Spellbook: Divisores, Cabeçalhos e Badges de Rank (v0.1.097 ALPHA)
+- [x] **Cabeçalhos e Divisores Verticais de Coluna:**
+  - Adicionadas linhas divisórias verticais delimitando os 3 terços da janela (`treeW / 3`).
+  - Coluna 1 exibe o título da especialização ativa da classe (ex.: `• WARFARE •`, `• ELEMENTAL •`, `• MARKSMANSHIP •`, `• ASSASSINATION •`) em amarelo ouro (`#ffd60a`).
+  - Colunas 2 e 3 exibem cabeçalhos informativos `SPECIALIZATION II` e `SPECIALIZATION III` com o status `[COMING SOON]` em tons suaves de slate.
+- [x] **Indicador de Rank e Disponibilidade nos Botões de Habilidade:**
+  - Quando a habilidade ainda não foi aprendida (`rank == 0`) e o jogador possui pontos disponíveis para investir atendendo ao nível exigido, exibe um `+` em verde suave (`#4ade80`) no canto inferior direito do botão.
+  - Quando a habilidade já possui pontos investidos (`rank > 0` e `< 20`), exibe o rank atual formatado como `[n]` em verde suave (`#4ade80`).
+  - Quando a habilidade atinge o nível máximo (`rank == 20`), o badge `[20]` passa a brilhar em amarelo dourado (`#ffd60a`).
+  - Hotbar Gold Badge (`[1]` a `[4]`) preservado intacto no canto superior direito do botão.
+
+---
+
 ### [TASK-72] Custo Escalonável de Reset de Habilidades e Modal de Confirmação (v0.1.096 ALPHA)
 - [x] **Custo Escalonável com o Nível do Personagem:**
   - Redefinir pontos de habilidades ativas possui taxa base de `1.000 Gold por nível do personagem` (`player.level * 1000`).

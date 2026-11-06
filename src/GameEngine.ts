@@ -10622,9 +10622,9 @@ export class GameEngine {
     
     // Square skill buttons (80x80) with 2 columns, centered inside the LEFT 1/3 COLUMN (0% to 33.3%)
     const nodeSize = 80;
-    const colSpacing = 80;
-    const topMargin = 100;
-    const bottomMargin = 40;
+    const colSpacing = 64;
+    const topMargin = 146;
+    const bottomMargin = 28;
     const availableH = Math.max(200, treePanelH - topMargin - bottomMargin - nodeSize);
     const tierCount = tierDefs.length; // 4 tiers
     const stepY = tierCount > 1 ? availableH / (tierCount - 1) : 0;
@@ -10665,17 +10665,11 @@ export class GameEngine {
 
     this.draw9Slice('mainPanel9-Slice', headerX, headerY, headerW, headerH);
 
+    this.ctx.textAlign = 'center';
     this.ctx.fillStyle = '#f87171';
     this.ctx.font = this.getFont(12.0);
-    this.ctx.fillText('SPELLBOOK & ACTIVE SKILLS TREE', 40, 98);
-
-    this.ctx.fillStyle = '#94a3b8';
-    this.ctx.font = this.getFont(7.5);
-    this.ctx.fillText(
-      `HERO: ${curHeroClass.toUpperCase()} • LEFT CLICK (+1 RANK) • RIGHT CLICK (ASSIGN HOTBAR 1-4) • MAX RANK 20`,
-      40,
-      120
-    );
+    this.ctx.fillText('SPELLBOOK', headerX + headerW / 2, headerY + 41);
+    this.ctx.textAlign = 'left';
 
     // Class Filter Tabs inside header banner (unlockable cross-class at Fragment 3)
     const curHeroClassTab = curHeroClass as 'warrior' | 'mage' | 'hunter' | 'rogue';
@@ -10728,27 +10722,11 @@ export class GameEngine {
     this.ctx.fillRect(treeX + 4, treeY + 4, treeW - 8, treeH - 8);
     this.draw9Slice('mainPanel9-Slice', treeX, treeY, treeW, treeH);
 
-    // Decorative ornate top design
-    this.drawOrnateSprite('ornateDesign8', treeX + Math.floor((treeW - 140) / 2), treeY + 8, 140, 18);
-
-    // Skill Points Available Badge Banner
-    const ptsBadgeW = 280;
-    const ptsBadgeH = 34;
-    const ptsBadgeX = treeX + Math.floor((treeW - ptsBadgeW) / 2);
-    const ptsBadgeY = treeY + 34;
-    this.draw9Slice('panelFrame9-Slice', ptsBadgeX, ptsBadgeY, ptsBadgeW, ptsBadgeH);
-
-    this.ctx.textAlign = 'center';
-    this.ctx.font = this.getFont(8.5);
-    this.ctx.fillStyle = this.skillPointsAvailable > 0 ? '#4ade80' : '#94a3b8';
-    this.ctx.fillText(`SKILL POINTS: ${this.skillPointsAvailable}`, ptsBadgeX + ptsBadgeW / 2, ptsBadgeY + 22);
-    this.ctx.textAlign = 'left';
-
     // Reset Skills Button at the far right of this same bar
     const resetBtnW = 140;
     const resetBtnH = 34;
     const resetBtnX = treeX + treeW - resetBtnW - 32;
-    const resetBtnY = ptsBadgeY;
+    const resetBtnY = treeY + 34;
     const isResetHover = !this.resetSkillsModalOpen && this.mouseX >= resetBtnX && this.mouseX <= resetBtnX + resetBtnW && this.mouseY >= resetBtnY && this.mouseY <= resetBtnY + resetBtnH;
     const resetSlice = isResetHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice';
     this.draw9Slice(resetSlice, resetBtnX, resetBtnY, resetBtnW, resetBtnH);
@@ -10759,8 +10737,74 @@ export class GameEngine {
     this.ctx.fillText('RESET SKILLS', resetBtnX + resetBtnW / 2, resetBtnY + 22);
     this.ctx.textAlign = 'left';
 
+    // Skill Points Available Badge Banner (Positioned directly next to RESET SKILLS)
+    const ptsBadgeW = 260;
+    const ptsBadgeH = 34;
+    const ptsGap = 16;
+    const ptsBadgeX = resetBtnX - ptsBadgeW - ptsGap;
+    const ptsBadgeY = resetBtnY;
+    this.draw9Slice('panelFrame9-Slice', ptsBadgeX, ptsBadgeY, ptsBadgeW, ptsBadgeH);
+
+    this.ctx.textAlign = 'center';
+    this.ctx.font = this.getFont(8.5);
+    this.ctx.fillStyle = this.skillPointsAvailable > 0 ? '#4ade80' : '#94a3b8';
+    this.ctx.fillText(`SKILL POINTS: ${this.skillPointsAvailable}`, ptsBadgeX + ptsBadgeW / 2, ptsBadgeY + 22);
+    this.ctx.textAlign = 'left';
+
     // Divider under badge
     this.drawOrnateSprite('dividerMiddle', treeX + 32, treeY + 76, treeW - 64, 8);
+
+    // 2c. THREE-COLUMN HEADERS & VERTICAL DIVIDERS
+    const colW = treeW / 3;
+    const headerTitleY = treeY + 104;
+
+    // Names for Tree 1 according to current hero class
+    const classTreeNames: Record<string, string> = {
+      warrior: 'WARFARE',
+      mage: 'ELEMENTAL',
+      hunter: 'MARKSMANSHIP',
+      rogue: 'ASSASSINATION'
+    };
+    const tree1Title = classTreeNames[activeTab] || 'WARFARE';
+
+    // Vertical column separator line helper (soft dark red/slate line)
+    this.ctx.strokeStyle = '#2d1b24';
+    this.ctx.lineWidth = 1.5;
+
+    // Divider between Col 1 and Col 2
+    this.ctx.beginPath();
+    this.ctx.moveTo(treeX + colW, treeY + 86);
+    this.ctx.lineTo(treeX + colW, treeY + treeH - 24);
+    this.ctx.stroke();
+
+    // Divider between Col 2 and Col 3
+    this.ctx.beginPath();
+    this.ctx.moveTo(treeX + colW * 2, treeY + 86);
+    this.ctx.lineTo(treeX + colW * 2, treeY + treeH - 24);
+    this.ctx.stroke();
+
+    // Column 1 Header: Active Tree
+    this.ctx.textAlign = 'center';
+    this.ctx.font = this.getFont(9.0);
+    this.ctx.fillStyle = '#ffd60a';
+    this.ctx.fillText(tree1Title, treeX + colW * 0.5, headerTitleY);
+
+    // Column 2 Header: Future Tree 2 (Locked / Coming Soon)
+    this.ctx.font = this.getFont(8.0);
+    this.ctx.fillStyle = '#64748b';
+    this.ctx.fillText('SPECIALIZATION II', treeX + colW * 1.5, headerTitleY);
+    this.ctx.font = this.getFont(6.5);
+    this.ctx.fillStyle = '#475569';
+    this.ctx.fillText('[COMING SOON]', treeX + colW * 1.5, headerTitleY + 20);
+
+    // Column 3 Header: Future Tree 3 (Locked / Coming Soon)
+    this.ctx.font = this.getFont(8.0);
+    this.ctx.fillStyle = '#64748b';
+    this.ctx.fillText('SPECIALIZATION III', treeX + colW * 2.5, headerTitleY);
+    this.ctx.font = this.getFont(6.5);
+    this.ctx.fillStyle = '#475569';
+    this.ctx.fillText('[COMING SOON]', treeX + colW * 2.5, headerTitleY + 20);
+    this.ctx.textAlign = 'left';
 
     // 3. TREE CONNECTORS & NODES
     const skillNodes = this.getSkillNodePositions(treeX, treeY, treeW, treeH, activeTab);
@@ -10875,6 +10919,27 @@ export class GameEngine {
         this.ctx.font = this.getFont(6);
         this.ctx.textAlign = 'center';
         this.ctx.fillText(`${equippedSlot + 1}`, bx + badgeW / 2, by + 10);
+        this.ctx.textAlign = 'left';
+      }
+
+      // Can level up badge check: has skill points, meets level req, not locked, rank < 20
+      const canLevelUp = this.skillPointsAvailable > 0 && isLevelMet && !isMutuallyLocked && currentRank < 20;
+
+      // Bottom-Right Corner Badge:
+      // If currentRank == 0 and can level up -> show [+] in green
+      // If currentRank > 0 and currentRank < 20 -> show [n] in green
+      // If currentRank >= 20 -> show [20] in yellow
+      if (canLevelUp && currentRank === 0) {
+        this.ctx.textAlign = 'right';
+        this.ctx.font = this.getFont(8.0);
+        this.ctx.fillStyle = '#4ade80';
+        this.ctx.fillText('+', n.x + n.w - 8, n.y + n.h - 8);
+        this.ctx.textAlign = 'left';
+      } else if (currentRank > 0) {
+        this.ctx.textAlign = 'right';
+        this.ctx.font = this.getFont(6.5);
+        this.ctx.fillStyle = currentRank >= 20 ? '#ffd60a' : '#4ade80';
+        this.ctx.fillText(`[${currentRank}]`, n.x + n.w - 6, n.y + n.h - 7);
         this.ctx.textAlign = 'left';
       }
 
