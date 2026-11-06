@@ -6,6 +6,38 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
 
 ## 1. Backlog de Tarefas Planejadas
 
+### [TASK-79] Bloqueio Estrito de Ultimates em Cross-Class (v0.1.103 ALPHA)
+- [x] **Regra de Exclusividade de Ultimates (Tier 4):**
+  - Jogadores continuam com a possibilidade de selecionar no máximo 1 habilidade de outra classe (Tiers 1 a 3).
+  - Habilidades Ultimate (Tier 4, nível 24+) de outras classes permanecem estritamente bloqueadas com status `[LOCKED]` e aviso no tooltip: `LOCKED: CROSS-CLASS ULTIMATES NOT PERMITTED`.
+  - O jogador só tem acesso às 2 ultimates de sua própria classe primária, das quais escolhe no máximo 1 (exclusão mútua de Tier 4).
+  - Tentativas de alocação de pontos em ultimates de abas de outras classes são rejeitadas com áudio `ui_reject`.
+
+---
+
+### [TASK-78] Cheat DevTools: Completar Todos os Atos e Nível Máximo (v0.1.102 ALPHA)
+- [x] **Novo Botão no DevTools (Coluna 2 - CHEATS & SPAWNER):**
+  - Adicionado o botão `MAX LEVEL & COMPLETE ACTS` com destaque na cor rosa/magenta (`#ec4899`).
+  - Eleva instantaneamente o personagem para o nível máximo (Level 50).
+  - Concede os pontos de passiva e skill points remanescentes até o nível 50 (`50 - player.level`).
+  - Desbloqueia e marca todos os waypoints de todos os 3 Atos como concluídos (`cleared`).
+  - Desbloqueia todos os 3 Fragmentos Divinos (`fragmentsUnlocked = 3`), liberando o acesso imediato às abas cross-class no Spellbook e especializações de Ascendência.
+  - Recalcula todos os atributos, restaura totalmente a vida, mana e escudo de energia do jogador.
+  - Salva o progresso no save ativo (`saveActiveCharacterData()`) e dispara efeitos sonoros confirmatórios (`level_up` e `area_clear`).
+
+---
+
+### [TASK-77] Exclusividade de 1 Habilidade Cross-Class no Spellbook (v0.1.101 ALPHA)
+- [x] **Regra de Exclusividade de Habilidade Externa:**
+  - Implementado o método helper `getActiveCrossClassSkill()` para detectar em tempo real se o jogador investiu pontos em alguma habilidade fora de sua classe base.
+  - Ao colocar o primeiro ponto em qualquer habilidade de uma classe externa, todas as outras habilidades de todas as outras classes (e dessa mesma classe externa) entram automaticamente no estado `[LOCKED]`.
+  - A habilidade externa escolhida continua livre para ser evoluída normalmente até o rank 20.
+  - Tentativas de alocar pontos em outras habilidades externas bloqueadas são rejeitadas com áudio `ui_reject`.
+  - As habilidades da classe primária do herói permanecem 100% livres para alocação normal de pontos.
+  - Para escolher outra habilidade cross-class, o jogador pode usar a função `RESET SKILLS` para zerar as alocações.
+
+---
+
 ### [TASK-76] Reposicionamento do Badge de Skill Points Junto ao Reset Skills (v0.1.100 ALPHA)
 - [x] **Agrupamento de Controles no Canto Superior Direito:**
   - O badge indicador `SKILL POINTS: X` foi movido do centro da tela para a direita, ficando alinhado lado a lado imediatamente à esquerda do botão `RESET SKILLS` com um espaçamento harmonioso de 16px.

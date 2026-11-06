@@ -10018,7 +10018,7 @@ export class GameEngine {
       }
 
       // 2. Column 2 Clicks: Cheats & Spawner
-      const col2Actions = ['toggle_god', 'kill_monsters', 'unlock_acts', 'spawn_gear', 'fill_satchel', 'spawn_gear_plus9'];
+      const col2Actions = ['toggle_god', 'kill_monsters', 'unlock_acts', 'complete_all_game', 'spawn_gear', 'fill_satchel', 'spawn_gear_plus9'];
       for (let i = 0; i < col2Actions.length; i++) {
         const by = topY + 22 + i * (btnH + btnGap);
         if (x >= col2X && x <= col2X + colW && y >= by && y <= by + btnH) {
@@ -10045,6 +10045,33 @@ export class GameEngine {
           } else if (act === 'unlock_acts') {
             this.worldMap.unlockAllWaypoints();
             audio.play('item_unique', 0.9);
+          } else if (act === 'complete_all_game') {
+            // Level 50 & points grant
+            const added = Math.max(0, 50 - this.player.level);
+            this.player.level = 50;
+            this.player.currentXp = 0;
+            this.player.nextLevelXp = Math.round(100 * Math.pow(1.22, 49));
+            this.passiveTree.availablePoints += added;
+            this.skillPointsAvailable += added;
+
+            // Complete and unlock all waypoints and acts
+            this.worldMap.unlockAllWaypoints();
+            for (const wp of this.worldMap.waypoints.values()) {
+              wp.status = 'cleared';
+            }
+
+            // Unlock all 3 divine fragments (enables cross-class skills & ascendancies)
+            this.fragmentsUnlocked = 3;
+
+            // Stats recalculation and full vitals restore
+            this.recalculateStats();
+            this.player.hp = this.player.maxHp;
+            this.player.mana = this.player.maxMana;
+            this.player.energyShield = this.player.maxEnergyShield;
+
+            this.saveActiveCharacterData();
+            audio.play('level_up', 1.0);
+            audio.play('area_clear', 1.0);
           } else if (act === 'spawn_gear') {
             const rarities: import('./ItemGenerator').ItemRarity[] = ['Normal', 'Magic', 'Rare', 'Unique'];
             const targetLvl = Math.max(1, this.player.level);
@@ -10465,6 +10492,7 @@ export class GameEngine {
         { label: godLabel, action: 'toggle_god', color: this.isGodMode ? '#22c55e' : '#f87171' },
         { label: 'KILL ALL MONSTERS', action: 'kill_monsters', color: '#ef4444' },
         { label: 'UNLOCK ALL ACTS & MAPS', action: 'unlock_acts', color: '#38bdf8' },
+        { label: 'MAX LEVEL & COMPLETE ACTS', action: 'complete_all_game', color: '#ec4899' },
         { label: 'SPAWN GEAR PACK (4 ITEMS)', action: 'spawn_gear', color: '#f59e0b' },
         { label: 'FILL SATCHEL WITH GEAR', action: 'fill_satchel', color: '#c084fc' },
         { label: 'SPAWN +9 REFINED GEAR', action: 'spawn_gear_plus9', color: '#fbbf24' }
@@ -10615,6 +10643,21 @@ export class GameEngine {
       { tier: 4, levelReq: 24, name: 'TIER 4 • ULTIMATE SHADOW CLONE', skills: ['blade_flurry', 'shadow_clone'] }
     ]
   };
+
+  public getActiveCrossClassSkill(): string | null {
+    const curHeroClass = (this.characterClasses[this.selectedClassIndex]?.id || 'warrior').toLowerCase();
+    for (const [classKey, tiers] of Object.entries(GameEngine.CLASS_SKILL_TIERS)) {
+      if (classKey.toLowerCase() === curHeroClass) continue;
+      for (const t of tiers) {
+        for (const sId of t.skills) {
+          if ((this.playerSkillLevels[sId] || 0) > 0) {
+            return sId;
+          }
+        }
+      }
+    }
+    return null;
+  }
 
   private getSkillNodePositions(treePanelX: number, treePanelY: number, treePanelW: number, treePanelH: number, classKey: string) {
     const tierDefs = GameEngine.CLASS_SKILL_TIERS[classKey] || GameEngine.CLASS_SKILL_TIERS['warrior'];
@@ -10874,6 +10917,10 @@ export class GameEngine {
     this.ctx.setLineDash([]);
     this.ctx.restore();
 
+    // Cross-Class exclusivity check
+    const activeCrossClassSkill = this.getActiveCrossClassSkill();
+    const isOtherClassTab = activeTab !== curHeroClass;
+
     // 4. DRAW NODES
     for (let i = 0; i < skillNodes.length; i++) {
       const n = skillNodes[i];
@@ -10891,6 +10938,16 @@ export class GameEngine {
         if (otherT4Node && (this.playerSkillLevels[otherT4Node.skillId] || 0) > 0) {
           isMutuallyLocked = true;
         }
+      }
+
+      // Ultimates (Tier 4) are exclusive to the hero's primary class (no cross-class ultimates allowed)
+      if (isOtherClassTab && n.tier === 4) {
+        isMutuallyLocked = true;
+      }
+
+      // Cross-Class Mutual Exclusivity: If player has invested in a cross-class skill, ALL other cross-class skills are locked
+      if (isOtherClassTab && activeCrossClassSkill && activeCrossClassSkill !== skill.id) {
+        isMutuallyLocked = true;
       }
 
       // Check if equipped in any hotbar slot 1..4
@@ -10993,6 +11050,10 @@ export class GameEngine {
     let hoveredSkillRank: number = 0;
     let hoveredNodeReq: number = 1;
     let hoveredNodeMutuallyLocked: boolean = false;
+    let hoveredLockReason: string = '';
+
+    const activeCrossClassSkill = this.getActiveCrossClassSkill();
+    const isOtherClassTab = activeTab !== curHeroClass;
 
     for (let i = 0; i < skillNodes.length; i++) {
       const n = skillNodes[i];
@@ -11008,13 +11069,22 @@ export class GameEngine {
               hoveredNodeMutuallyLocked = true;
             }
           }
+          if (isOtherClassTab && n.tier === 4) {
+            hoveredNodeMutuallyLocked = true;
+            hoveredLockReason = 'LOCKED: CROSS-CLASS ULTIMATES NOT PERMITTED';
+          } else if (isOtherClassTab && activeCrossClassSkill && activeCrossClassSkill !== skill.id) {
+            hoveredNodeMutuallyLocked = true;
+            hoveredLockReason = 'LOCKED: CROSS-CLASS SKILL ALREADY CHOSEN';
+          } else if (hoveredNodeMutuallyLocked) {
+            hoveredLockReason = 'LOCKED: SPECIALIZATION CHOSEN (RESET TO CHANGE)';
+          }
           break;
         }
       }
     }
 
     if (hoveredSkill && !this.resetSkillsModalOpen && (!this.contextMenu || !this.contextMenu.visible)) {
-      this.drawSkillTooltip(hoveredSkill, hoveredSkillRank, hoveredNodeReq, this.mouseX + 18, this.mouseY + 18, hoveredNodeMutuallyLocked);
+      this.drawSkillTooltip(hoveredSkill, hoveredSkillRank, hoveredNodeReq, this.mouseX + 18, this.mouseY + 18, hoveredNodeMutuallyLocked, hoveredLockReason);
     }
 
     // 2. Context Menu (for hotbar assignment)
@@ -11097,7 +11167,7 @@ export class GameEngine {
     this.ctx.textAlign = 'left';
   }
 
-  private drawSkillTooltip(skill: ActiveSkillDefinition, rank: number, levelReq: number, rawX: number, rawY: number, isMutuallyLocked: boolean = false) {
+  private drawSkillTooltip(skill: ActiveSkillDefinition, rank: number, levelReq: number, rawX: number, rawY: number, isMutuallyLocked: boolean = false, lockReason: string = '') {
     const scaleFactor = Math.max(1.0, this.fontScale / 1.3);
     const titleSize = Math.max(9, Math.round(11 * scaleFactor));
     const subSize = Math.max(7, Math.round(8.5 * scaleFactor));
@@ -11148,7 +11218,7 @@ export class GameEngine {
     this.ctx.font = `${statSize}px PressStart2P, monospace`;
     if (isMutuallyLocked) {
       this.ctx.fillStyle = '#f87171';
-      this.ctx.fillText('LOCKED: OTHER ULTIMATE CHOSEN (RESET TO CHANGE)', x + 16, curY + 12);
+      this.ctx.fillText(lockReason || 'LOCKED: SPECIALIZATION CHOSEN (RESET TO CHANGE)', x + 16, curY + 12);
     } else if (!isLevelMet) {
       this.ctx.fillStyle = '#f87171';
       this.ctx.fillText(`LOCKED (REQUIRES LEVEL ${levelReq})`, x + 16, curY + 12);
@@ -11346,6 +11416,22 @@ export class GameEngine {
             audio.play('ui_reject', 0.8);
             return;
           }
+        }
+
+        // Cross-Class Rules:
+        const isOtherClassTab = activeTab !== curHeroClass;
+
+        // Rule 1: Ultimates (Tier 4) are strictly exclusive to the hero's primary class
+        if (isOtherClassTab && n.tier === 4) {
+          audio.play('ui_reject', 0.8);
+          return;
+        }
+
+        // Rule 2: Only 1 skill from other classes can be unlocked
+        const activeCrossClassSkill = this.getActiveCrossClassSkill();
+        if (isOtherClassTab && activeCrossClassSkill && activeCrossClassSkill !== n.skillId) {
+          audio.play('ui_reject', 0.8);
+          return;
         }
 
         const currentRank = this.playerSkillLevels[n.skillId] || 0;
