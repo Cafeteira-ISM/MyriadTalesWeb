@@ -579,29 +579,38 @@ export class PassiveTree {
     const subBarY = 68;
 
     // A. Left Banner: Available Passive Points & Quick Help
-    this.draw9Slice(ctx, 'mainPanel9-Slice', 20, subBarY, 440, 56);
+    const bannerW = 440;
+    const bannerH = 56;
+    this.draw9Slice(ctx, 'mainPanel9-Slice', 20, subBarY, bannerW, bannerH);
+
+    const bannerScale = this.fontScale / 1.3;
+    const ptsFontSize = Math.max(9, Math.round(11 * bannerScale));
+    const helpFontSize = Math.max(7, Math.round(8.5 * bannerScale));
 
     ctx.fillStyle = '#fef08a';
-    ctx.font = '12px PressStart2P, monospace';
+    ctx.font = `${ptsFontSize}px PressStart2P, monospace`;
     ctx.fillText(`PASSIVE POINTS: ${this.availablePoints}`, 38, subBarY + 24);
 
     ctx.fillStyle = '#94a3b8';
-    ctx.font = '9px PressStart2P, monospace';
+    ctx.font = `${helpFontSize}px PressStart2P, monospace`;
     ctx.fillText('L-Click: Allocate | R-Click: Refund', 38, subBarY + 44);
 
     // B. Right Action: RESET POINTS Button
-    const resetBtnX = width - 210;
-    const resetBtnY = subBarY + 8;
     const resetBtnW = 190;
     const resetBtnH = 40;
+    const resetBtnX = width - resetBtnW - 20;
+    const resetBtnY = subBarY + 8;
     const isResetHover = mouseX >= resetBtnX && mouseX <= resetBtnX + resetBtnW && mouseY >= resetBtnY && mouseY <= resetBtnY + resetBtnH;
     const isResetPress = isResetHover && isMouseDown;
     const resetSlice = isResetPress ? 'buttonPressed9-Slice' : (isResetHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice');
     this.draw9Slice(ctx, resetSlice, resetBtnX, resetBtnY, resetBtnW, resetBtnH);
 
+    const resetFontSize = Math.max(8, Math.round(9.5 * bannerScale));
     ctx.fillStyle = isResetHover ? '#ffffff' : '#cbd5e1';
-    ctx.font = '10px PressStart2P, monospace';
-    ctx.fillText('RESET POINTS', resetBtnX + 22, resetBtnY + 25);
+    ctx.font = `${resetFontSize}px PressStart2P, monospace`;
+    ctx.textAlign = 'center';
+    ctx.fillText('RESET POINTS', resetBtnX + resetBtnW / 2, resetBtnY + 25);
+    ctx.textAlign = 'left';
 
     // -------------------------------------------------------------
     // NODE DETAILS FLOATING TOOLTIP CARD (FOLLOWS MOUSE CURSOR)

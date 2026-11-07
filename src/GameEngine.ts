@@ -958,9 +958,11 @@ export class GameEngine {
     };
 
     this.setupInputs();
+    this.updateCursor();
   }
 
   public async init() {
+    this.updateCursor();
     await ItemGenerator.load();
     await this.passiveTree.load();
     await this.worldMap.init();
@@ -2590,11 +2592,11 @@ export class GameEngine {
 
       if (this.activeView === 'tree') {
         if (e.button === 0) {
-          // Check RESET POINTS button click (width - 180, y: 74, w: 160, h: 36)
-          const resetBtnX = this.canvas.width - 180;
-          const resetBtnY = 74;
-          const resetBtnW = 160;
-          const resetBtnH = 36;
+          // Check RESET POINTS button click
+          const resetBtnW = 190;
+          const resetBtnH = 40;
+          const resetBtnX = this.canvas.width - resetBtnW - 20;
+          const resetBtnY = 68 + 8;
           if (this.mouseX >= resetBtnX && this.mouseX <= resetBtnX + resetBtnW && this.mouseY >= resetBtnY && this.mouseY <= resetBtnY + resetBtnH) {
             audio.play('ui_click', 0.6);
             this.passiveTree.resetTree();

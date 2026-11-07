@@ -5,6 +5,29 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
 ---
 
 ## 1. Backlog de Tarefas Planejadas
+ 
+### [TASK-83] Ajuste Fixo dos Modais e Botão Reset da Passive Tree (v0.1.107 ALPHA)
+- [x] **Dimensões Fixas de UI e Escala Exclusiva nos Textos:**
+  - O modal de `PASSIVE POINTS` / Ajuda voltou a ter dimensões fixas (440x56px), assim como o botão `RESET POINTS` (190x40px).
+  - O `Font Scale` passa a atuar estritamente sobre os tamanhos de fonte dos textos internos (`PASSIVE POINTS: X`, atalhos de clique e rótulo `RESET POINTS`), sem deformar ou inflar os botões e painéis visuais na tela.
+  - Sincronizada a área de clique do botão `RESET POINTS` em `GameEngine.ts` com o tamanho fixo padrão.
+
+---
+
+### [TASK-82] Inicialização Padrão do Cursor Scale em 200% (v0.1.106 ALPHA)
+- [x] **Aplicação Imediata do Tamanho do Cursor no Boot:**
+  - O método `this.updateCursor()` agora é disparado tanto no término do `constructor` (após `setupInputs()`) quanto no início do ciclo assíncrono `init()`.
+  - Garante que a imagem do cursor customizado (`cursor_triangle.png`) seja redimensionada para 32x32px (escala padrão de 2.0 / 200%) imediatamente ao carregar a página e o canvas, sem a necessidade de o jogador abrir o menu de configurações e clicar em `RESET`.
+
+---
+
+### [TASK-81] Font Scale Dinâmico no Header e Botão Reset da Árvore de Passivas (v0.1.105 ALPHA)
+- [x] **Suporte a Font Scale na Barra de Passivas:**
+  - O banner de `PASSIVE POINTS` e ajuda de cliques agora escala dinamicamente com base em `fontScale` (`fontScale / 1.3`), adaptando o tamanho das fontes (`11px` e `8.5px` base escalados) e largura da moldura proporcionalmente.
+  - O botão `RESET POINTS` agora ajusta o tamanho da fonte (`9.5px` base escalada), largura e altura da moldura dinamicamente, mantendo o rótulo centralizado.
+  - As coordenadas de clique e detecção de hover em `GameEngine.ts` foram sincronizadas com a nova fórmula responsiva, garantindo precisão milimétrica em qualquer nível de zoom de fonte configurado.
+
+---
 
 ### [TASK-80] Ocultação e Esvaziamento do Slot Shadow Clone no Spellbook (v0.1.104 ALPHA)
 - [x] **Slot Vazio e Ocultação de Tooltip:**
