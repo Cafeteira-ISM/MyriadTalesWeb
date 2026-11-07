@@ -6,6 +6,15 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
 
 ## 1. Backlog de Tarefas Planejadas
 
+### [TASK-80] Ocultação e Esvaziamento do Slot Shadow Clone no Spellbook (v0.1.104 ALPHA)
+- [x] **Slot Vazio e Ocultação de Tooltip:**
+  - O slot correspondente a `shadow_clone` na árvore do Rogue permanece com a moldura intacta, porém limpo de qualquer texto, nome ou tag `[LOCKED]`.
+  - Passar o mouse sobre o slot não exibe mais tooltip (`hoveredSkill` desconsiderado para esse slot).
+  - Cliques esquerdo (alocação) e direito (menu de hotbar) desativados nesse slot.
+  - Atualizado o título do Tier 4 do Rogue em `CLASS_SKILL_TIERS` para `TIER 4 • ULTIMATE BLADE FLURRY`.
+
+---
+
 ### [TASK-79] Bloqueio Estrito de Ultimates em Cross-Class (v0.1.103 ALPHA)
 - [x] **Regra de Exclusividade de Ultimates (Tier 4):**
   - Jogadores continuam com a possibilidade de selecionar no máximo 1 habilidade de outra classe (Tiers 1 a 3).

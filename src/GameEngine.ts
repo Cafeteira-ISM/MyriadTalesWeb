@@ -10640,7 +10640,7 @@ export class GameEngine {
       { tier: 1, levelReq: 1, name: 'TIER 1 • TWIN BLADES & COSMOS', skills: ['twin_daggers', 'poison_blade'] },
       { tier: 2, levelReq: 6, name: 'TIER 2 • SHADOW & FAN KNIVES', skills: ['shadow_step', 'fan_of_knives'] },
       { tier: 3, levelReq: 12, name: 'TIER 3 • SMOKE & ADRENALINE', skills: ['smoke_screen', 'adrenaline'] },
-      { tier: 4, levelReq: 24, name: 'TIER 4 • ULTIMATE SHADOW CLONE', skills: ['blade_flurry', 'shadow_clone'] }
+      { tier: 4, levelReq: 24, name: 'TIER 4 • ULTIMATE BLADE FLURRY', skills: ['blade_flurry', 'shadow_clone'] }
     ]
   };
 
@@ -10960,6 +10960,12 @@ export class GameEngine {
       // Button Frame: Use ornate lace frame (mainPanel9-Slice) like the tooltip
       this.draw9Slice('mainPanel9-Slice', n.x, n.y, n.w, n.h);
 
+      // If this is the placeholder/empty shadow_clone slot, render empty ornate frame without text or badges
+      if (skill.id === 'shadow_clone') {
+        this.ctx.textAlign = 'left';
+        continue;
+      }
+
       // Hotbar Gold Badge (if equipped) in top-right corner
       if (equippedSlot !== -1) {
         const badgeW = 20;
@@ -11058,6 +11064,7 @@ export class GameEngine {
     for (let i = 0; i < skillNodes.length; i++) {
       const n = skillNodes[i];
       if (this.mouseX >= n.x && this.mouseX <= n.x + n.w && this.mouseY >= n.y && this.mouseY <= n.y + n.h) {
+        if (n.skillId === 'shadow_clone') break;
         const skill = ALL_SKILLS_MAP[n.skillId];
         if (skill) {
           hoveredSkill = skill;
@@ -11397,6 +11404,9 @@ export class GameEngine {
     for (let i = 0; i < skillNodes.length; i++) {
       const n = skillNodes[i];
       if (this.mouseX >= n.x && this.mouseX <= n.x + n.w && this.mouseY >= n.y && this.mouseY <= n.y + n.h) {
+        // Empty slot placeholder
+        if (n.skillId === 'shadow_clone') return;
+
         // Check level requirement
         if (this.player.level < n.levelReq) {
           audio.play('ui_reject', 0.8);
@@ -11463,6 +11473,7 @@ export class GameEngine {
     for (let i = 0; i < skillNodes.length; i++) {
       const n = skillNodes[i];
       if (clickX >= n.x && clickX <= n.x + n.w && clickY >= n.y && clickY <= n.y + n.h) {
+        if (n.skillId === 'shadow_clone') return;
         const skill = ALL_SKILLS_MAP[n.skillId];
         if (!skill) return;
 
