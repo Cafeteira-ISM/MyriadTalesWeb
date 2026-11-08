@@ -14,6 +14,7 @@ import { MultiplayerP2PManager, type PeerMonsterState } from './MultiplayerP2PMa
 import { FULL_GAME_VERSION } from './version';
 import { ProceduralMapEngine, MAP_GRID_SIZE, TILE_SIZE } from './ProceduralMapEngine';
 import { MONSTER_BALANCE } from './MonsterBalance';
+import { DESTINY_TREES, type DestinyPerk } from './DestinyTreeData';
 
 export type SpellbookSkill = ActiveSkillDefinition;
 export const SPELLBOOK_SKILLS: Record<string, ActiveSkillDefinition[]> = SKILL_DATABASE;
@@ -274,6 +275,7 @@ export class GameEngine {
   public isDiscardMode: boolean = false;
   public markedForDiscard: Set<number> = new Set<number>();
   public resetSkillsModalOpen: boolean = false;
+  public resetDestinyModalOpen: boolean = false;
 
   // Title & Authentication Screen State
   public authMode: 'signin' | 'signup' = 'signin';
@@ -623,6 +625,8 @@ export class GameEngine {
   public selectedClassIndex: number = 0; // Default: Warrior (Defined at character creation)
   public selectedAscendancyIds: string[] = []; // Starts with 0 active paths (Select up to 2 via Path screen)
   public fragmentsUnlocked: number = 0; // 0 to 3 fragments (unlocked via Act / WorldTier progression)
+  public allocatedDestinyPerks: Set<string> = new Set(); // Allocated perks in Destiny skill trees
+  public destinyPointsAvailable: number = 0; // Unlocked via Fragments: +5 per Act boss cleared (Max 15)
 
   // Subsystems
   public passiveTree: PassiveTree = new PassiveTree();
@@ -1025,6 +1029,8 @@ export class GameEngine {
       selectedClassIndex: this.selectedClassIndex,
       selectedBloodlineIndex: this.selectedBloodlineIndex,
       selectedAscendancyIds: [...this.selectedAscendancyIds],
+      allocatedDestinyPerks: Array.from(this.allocatedDestinyPerks),
+      destinyPointsAvailable: this.destinyPointsAvailable,
       fragmentsUnlocked: this.fragmentsUnlocked,
       worldTier: this.player.worldTier,
       materials: { ...this.player.materials },
@@ -1053,6 +1059,19 @@ export class GameEngine {
     if (typeof save.selectedClassIndex === 'number') this.selectedClassIndex = save.selectedClassIndex;
     if (typeof save.selectedBloodlineIndex === 'number') this.selectedBloodlineIndex = save.selectedBloodlineIndex;
     if (Array.isArray(save.selectedAscendancyIds)) this.selectedAscendancyIds = [...save.selectedAscendancyIds];
+    this.allocatedDestinyPerks.clear();
+    if (Array.isArray(save.allocatedDestinyPerks)) {
+      for (const p of save.allocatedDestinyPerks) {
+        this.allocatedDestinyPerks.add(p);
+      }
+    }
+    if (typeof save.destinyPointsAvailable === 'number') {
+      this.destinyPointsAvailable = save.destinyPointsAvailable;
+    } else {
+      // Fallback based on fragmentsUnlocked: 5 points per unlocked fragment
+      const frags = typeof save.fragmentsUnlocked === 'number' ? save.fragmentsUnlocked : 0;
+      this.destinyPointsAvailable = Math.max(0, frags * 5 - this.allocatedDestinyPerks.size);
+    }
     if (typeof save.fragmentsUnlocked === 'number') this.fragmentsUnlocked = save.fragmentsUnlocked;
     if (typeof save.worldTier === 'number') this.player.worldTier = save.worldTier;
     if (save.materials) this.player.materials = { ...this.player.materials, ...save.materials };
@@ -1541,6 +1560,41 @@ export class GameEngine {
             incFirePct += v;
             incColdPct += v;
             incLightningPct += v;
+          }
+        }
+      }
+
+      // Apply bonuses from allocated Destiny Perks belonging to this active Path
+      const pathPerks = DESTINY_TREES[ascId] || [];
+      for (const perk of pathPerks) {
+        if (this.allocatedDestinyPerks.has(perk.id) && perk.stats) {
+          for (const [pk, pv] of Object.entries(perk.stats)) {
+            if (pk === 'max_life' || pk === 'flat_life') baseMaxHp += pv;
+            if (pk === 'maxMana') baseMaxMana += pv;
+            if (pk === 'move_speed') baseSpeed += pv;
+            if (pk === 'damage' || pk === 'flat_phys') { baseMinDmg += pv; baseMaxDmg += pv; }
+            if (pk === 'inc_physical_damage' || pk === 'inc_phys') bonusDamagePct += pv;
+            if (pk === 'baseArmor' || pk === 'armor') totalArmor += pv;
+            if (pk === 'lifeRegen') lifeRegen += pv;
+            if (pk === 'manaRegen') manaRegen += pv;
+            if (pk === 'block' || pk === 'block_chance') blockChance += pv;
+            if (pk === 'action_speed' || pk === 'attack_speed') atkSpeed += (pv > 1.0 ? pv / 100.0 : pv);
+            if (pk === 'crit_chance') critChance += (pv > 1.0 ? pv : pv * 100.0);
+            if (pk === 'crit_multi' || pk === 'crit_multiplier') critMulti += pv;
+            if (pk === 'inc_fire_damage') incFirePct += pv;
+            if (pk === 'inc_cold_damage') incColdPct += pv;
+            if (pk === 'inc_lightning_damage') incLightningPct += pv;
+            if (pk === 'inc_chaos_damage') incChaosPct += pv;
+            if (pk === 'inc_elemental_damage') {
+              incFirePct += pv;
+              incColdPct += pv;
+              incLightningPct += pv;
+            }
+            if (pk === 'fire_res' || pk === 'fire_resist') resistFire += pv;
+            if (pk === 'cold_res' || pk === 'cold_resist') resistCold += pv;
+            if (pk === 'lightning_res' || pk === 'lightning_resist') resistLightning += pv;
+            if (pk === 'chaos_res' || pk === 'chaos_resist') resistChaos += pv;
+            if (pk === 'flat_energy_shield' || pk === 'energy_shield') flatEnergyShield += pv;
           }
         }
       }
@@ -2414,6 +2468,10 @@ export class GameEngine {
           this.resetSkillsModalOpen = false;
           return;
         }
+        if (this.resetDestinyModalOpen) {
+          this.resetDestinyModalOpen = false;
+          return;
+        }
         // If an in-game modal is open, return to gameplay
         if (['inventory', 'tree', 'ascendancy', 'map', 'spellbook'].includes(this.activeView)) {
           this.isDiscardMode = false;
@@ -2619,9 +2677,7 @@ export class GameEngine {
       }
 
       if (this.activeView === 'ascendancy') {
-        if (e.button === 0) {
-          this.handleAscendancyMouseDown();
-        }
+        this.handleAscendancyMouseDown(e.button);
         return;
       }
 
@@ -4624,22 +4680,25 @@ export class GameEngine {
 
   private handleZoneCleared(zoneId: string) {
     // Fragment Progression:
-    // 1st Fragment: Cleared Act 1 Stage 8 (transition to Act 2)
-    // 2nd Fragment: Cleared Act 2 Stage 8 (transition to Act 3)
-    // 3rd Fragment: Cleared Act 3 Stage 8 (transition from WT1 to WT2, unlocks skill from another class)
+    // 1st Fragment: Cleared Act 1 Stage 8 (transition to Act 2) -> +5 Destiny Points & unlocks 1st Path
+    // 2nd Fragment: Cleared Act 2 Stage 8 (transition to Act 3) -> +5 Destiny Points & unlocks 2nd Path
+    // 3rd Fragment: Cleared Act 3 Stage 8 (transition from WT1 to WT2, unlocks skill from another class) -> +5 Destiny Points
     if (zoneId === 'act1_stage8') {
       if (this.fragmentsUnlocked < 1) {
         this.fragmentsUnlocked = 1;
+        this.destinyPointsAvailable += 5;
         audio.play('item_unique', 1.0);
       }
     } else if (zoneId === 'act2_stage8') {
       if (this.fragmentsUnlocked < 2) {
         this.fragmentsUnlocked = 2;
+        this.destinyPointsAvailable += 5;
         audio.play('item_unique', 1.0);
       }
     } else if (zoneId === 'act3_stage8') {
       if (this.fragmentsUnlocked < 3) {
         this.fragmentsUnlocked = 3;
+        this.destinyPointsAvailable += 5;
         this.player.worldTier = Math.max(2, this.player.worldTier + 1);
         audio.play('item_unique', 1.0);
       }
@@ -5856,6 +5915,9 @@ export class GameEngine {
     if (this.activeView === 'ascendancy') {
       this.drawAscendancyScreen();
       this.drawHUD();
+      if (this.resetDestinyModalOpen) {
+        this.drawResetDestinyConfirmationModal();
+      }
       if (this.isLoadingScreen) this.drawLoadingScreen();
       return;
     }
@@ -9625,6 +9687,9 @@ export class GameEngine {
     this.ctx.fillStyle = '#07080c';
     this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
+    const curHeroClass = (this.characterClasses[this.selectedClassIndex]?.id || 'warrior').toLowerCase();
+    const heroClassObj = this.characterClasses.find(c => c.id.toLowerCase() === curHeroClass) || this.characterClasses[0];
+
     // 1. TOP HEADER BANNER (Full width under top navigation bar)
     const headerX = 20;
     const headerY = 68;
@@ -9632,172 +9697,736 @@ export class GameEngine {
     const headerH = 68;
     this.draw9Slice('mainPanel9-Slice', headerX, headerY, headerW, headerH);
 
-    this.ctx.fillStyle = '#f87171';
-    this.ctx.font = this.getFont(13);
-    this.ctx.fillText('PATH OF DESTINY - THE 12 SPECIALIZATIONS', 40, 98);
-
-    const activeSummary = this.selectedAscendancyIds
-      .map(id => {
-        for (const c of this.characterClasses) {
-          const a = c.ascendancies.find(x => x.id === id);
-          if (a) return a.name.toUpperCase();
-        }
-        return id.toUpperCase();
-      })
-      .join(' + ');
-
-    const maxAllowedPaths = Math.min(2, this.fragmentsUnlocked);
+    // Left Side of Header Banner: DESTINY POINTS (Matching normal text color #94a3b8)
+    this.ctx.textAlign = 'left';
     this.ctx.fillStyle = '#94a3b8';
-    this.ctx.font = this.getFont(9);
-    this.ctx.fillText(`ACTIVE PATHS (${this.selectedAscendancyIds.length}/${maxAllowedPaths}): ${activeSummary || 'NONE'} • FRAGMENTS UNLOCKED: ${this.fragmentsUnlocked}/3`, 40, 120);
+    this.ctx.font = this.getFont(7.5);
+    this.ctx.fillText(`DESTINY POINTS: ${this.destinyPointsAvailable}`, headerX + 24, headerY + 41);
 
-    // 2. GRID OF 12 ASCENDANCY CARDS (4 COLUMNS - 1 PER CLASS, 3 CARDS EACH)
-    const colCount = 4;
-    const colW = Math.floor((this.canvas.width - 40 - (colCount - 1) * 16) / colCount); // ~458px per class column
+    // Center of Header Banner: Title & FRAGMENTS directly underneath
+    this.ctx.textAlign = 'center';
+    this.ctx.fillStyle = '#f87171';
+    this.ctx.font = this.getFont(12);
+    this.ctx.fillText('PATH OF DESTINY', headerX + headerW / 2, headerY + 30);
+
+    this.ctx.fillStyle = '#94a3b8';
+    this.ctx.font = this.getFont(7.5);
+    this.ctx.fillText(`FRAGMENTS: ${this.fragmentsUnlocked}/3`, headerX + headerW / 2, headerY + 50);
+    this.ctx.textAlign = 'left';
+
+    // Reset Button on Right Side of Header
+    const resetBtnW = 110;
+    const resetBtnH = 36;
+    const resetBtnX = headerX + headerW - resetBtnW - 20;
+    const resetBtnY = headerY + 16;
+    const isResetHover = this.mouseX >= resetBtnX && this.mouseX <= resetBtnX + resetBtnW && this.mouseY >= resetBtnY && this.mouseY <= resetBtnY + resetBtnH;
+    const hasAllocatedPerks = this.allocatedDestinyPerks.size > 0;
+
+    this.draw9Slice(isResetHover && hasAllocatedPerks ? 'buttonHovered9-Slice' : (hasAllocatedPerks ? 'buttonNormal9-Slice' : 'buttonPressed9-Slice'), resetBtnX, resetBtnY, resetBtnW, resetBtnH);
+    this.ctx.fillStyle = hasAllocatedPerks ? (isResetHover ? '#fef08a' : '#fbbf24') : '#64748b';
+    this.ctx.font = this.getFont(7.5);
+    this.ctx.textAlign = 'center';
+    this.ctx.fillText('RESET', resetBtnX + resetBtnW / 2, resetBtnY + 22);
+    this.ctx.textAlign = 'left';
+
+    // 2. 3 COLUMNS OF ASCENDANCIES (Exclusive to current hero class)
+    const colCount = 3;
     const startX = 20;
-    const startY = 148;
-    const cardH = 280;
-    const cardGap = 14;
+    const startY = 146;
+    const totalAvailW = this.canvas.width - 40;
+    const colGap = 16;
+    const colW = Math.floor((totalAvailW - (colCount - 1) * colGap) / colCount);
+    const panelH = this.canvas.height - startY - 20;
+    const maxAllowedPaths = Math.min(2, this.fragmentsUnlocked);
 
-    for (let c = 0; c < this.characterClasses.length; c++) {
-      const cls = this.characterClasses[c];
-      const colX = startX + c * (colW + 16);
+    const ascendancies = heroClassObj.ascendancies || [];
+    let hoveredPerkTooltip: {
+      perk: DestinyPerk;
+      isAllocated: boolean;
+      canAllocate: boolean;
+      canRefund: boolean;
+      missingReqs: string[];
+      pathSelected: boolean;
+    } | null = null;
 
-      // Class Column Header
-      this.draw9Slice('panelFrame9-Slice', colX, startY, colW, 36);
-      this.ctx.fillStyle = '#fef08a';
-      this.ctx.font = this.getFont(10);
+    for (let i = 0; i < ascendancies.length && i < colCount; i++) {
+      const asc = ascendancies[i];
+      const colX = startX + i * (colW + colGap);
+      const isSelected = this.selectedAscendancyIds.includes(asc.id);
+
+      // Main Outer Panel
+      this.draw9Slice('mainPanel9-Slice', colX, startY, colW, panelH);
+
+      // Header Bar for the Path (Card Header)
+      const topBarH = 74;
+      const topBarY = startY + 14;
+      const topBarX = colX + 14;
+      const topBarW = colW - 28;
+      this.draw9Slice('panelFrame9-Slice', topBarX, topBarY, topBarW, topBarH);
+
+      // Icon Frame & Texture
+      const iconBoxSize = 48;
+      const iconBoxX = topBarX + 12;
+      const iconBoxY = topBarY + Math.floor((topBarH - iconBoxSize) / 2);
+      this.draw9Slice('buttonNormal9-Slice', iconBoxX, iconBoxY, iconBoxSize, iconBoxSize);
+
+      const iconTex = this.getTexture(asc.icon);
+      if (iconTex && iconTex.complete && iconTex.naturalWidth > 0) {
+        this.ctx.drawImage(iconTex, iconBoxX + 6, iconBoxY + 6, 36, 36);
+      }
+
+      // Name
+      this.ctx.fillStyle = isSelected ? '#fef08a' : '#ffffff';
+      this.ctx.font = this.getFont(11);
+      this.ctx.fillText(asc.name.toUpperCase(), iconBoxX + iconBoxSize + 14, topBarY + 32);
+
+      // Element Tag
+      this.ctx.fillStyle = '#94a3b8';
+      this.ctx.font = this.getFont(7.5);
+      this.ctx.fillText(`ELEMENT: ${asc.primaryElement.toUpperCase()}`, iconBoxX + iconBoxSize + 14, topBarY + 52);
+
+      // Action Button (SELECT PATH / ACTIVE / LOCKED)
+      const btnW = topBarW;
+      const btnH = 34;
+      const btnX = topBarX;
+      const btnY = topBarY + topBarH + 10;
+      const isBtnHover = this.mouseX >= btnX && this.mouseX <= btnX + btnW && this.mouseY >= btnY && this.mouseY <= btnY + btnH;
+
+      const isLockedByFragment = maxAllowedPaths === 0 && !isSelected;
+      const btnFrame = isSelected ? 'buttonPressed9-Slice' : (isLockedByFragment ? 'buttonPressed9-Slice' : (isBtnHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice'));
+      this.draw9Slice(btnFrame, btnX, btnY, btnW, btnH);
+
       this.ctx.textAlign = 'center';
-      this.ctx.fillText(cls.name.toUpperCase(), colX + colW / 2, startY + 23);
+      this.ctx.font = this.getFont(8.5);
+      this.ctx.fillStyle = isSelected ? '#4ade80' : (isLockedByFragment ? '#64748b' : (isBtnHover ? '#fef08a' : '#ffffff'));
+      const btnText = isSelected ? '[ACTIVE PATH]' : (isLockedByFragment ? 'LOCKED (REQUIRES FRAGMENT)' : 'SELECT PATH');
+      this.ctx.fillText(btnText, btnX + btnW / 2, btnY + 22);
       this.ctx.textAlign = 'left';
 
-      // 3 Specializations per class
-      for (let i = 0; i < cls.ascendancies.length; i++) {
-        const asc = cls.ascendancies[i];
-        const cardY = startY + 44 + i * (cardH + cardGap);
-        const isSelected = this.selectedAscendancyIds.includes(asc.id);
+      // Divider below selection button
+      const dividerY = btnY + btnH + 12;
+      this.drawOrnateSprite('dividerMiddle', topBarX, dividerY, topBarW, 8);
 
-        // Card Frame: always use dark mainPanel9-Slice, hover effect belongs exclusively to the select button
-        this.draw9Slice('mainPanel9-Slice', colX, cardY, colW, cardH);
+      // --- DIABLO 2 SKILL TREE LAYOUT ---
+      const perks = DESTINY_TREES[asc.id] || [];
+      const treeTopY = dividerY + 24;
+      const treeAvailH = panelH - (treeTopY - startY) - 24;
 
-        // Icon Box
-        const iconBoxX = colX + 16;
-        const iconBoxY = cardY + 14;
-        const iconBoxSize = 44;
-        this.draw9Slice('buttonNormal9-Slice', iconBoxX, iconBoxY, iconBoxSize, iconBoxSize);
+      const treeCols = 3;
+      const treeRows = 4;
+      const nodeSize = 64;
 
-        const iconTex = this.getTexture(asc.icon);
-        if (iconTex && iconTex.complete && iconTex.naturalWidth > 0) {
-          this.ctx.drawImage(iconTex, iconBoxX + 6, iconBoxY + 6, 32, 32);
-        }
+      // Inner padding so left and right nodes don't touch the panel borders
+      const treePaddingX = 54;
+      const innerTreeW = colW - treePaddingX * 2;
+      const innerStartX = colX + treePaddingX;
 
-        // Title and Subtitle
-        this.ctx.fillStyle = isSelected ? '#fef08a' : '#ffffff';
-        this.ctx.font = this.getFont(11);
-        this.ctx.fillText(asc.name.toUpperCase(), colX + 70, cardY + 32);
+      const colStep = (innerTreeW - nodeSize) / (treeCols - 1);
+      const rowStep = (treeAvailH - nodeSize) / (treeRows - 1);
 
-        this.ctx.fillStyle = '#38bdf8';
-        this.ctx.font = this.getFont(8);
-        this.ctx.fillText(asc.title, colX + 70, cardY + 48);
-
-        // Divider
-        this.drawOrnateSprite('dividerMiddle', colX + 16, cardY + 64, colW - 32, 10);
-
-        // Element & Tag
-        this.ctx.fillStyle = '#fca5a5';
-        this.ctx.font = this.getFont(8);
-        this.ctx.fillText(`ELEMENT: ${asc.primaryElement}`, colX + 18, cardY + 86);
-
-        // Description
-        this.ctx.fillStyle = '#cbd5e1';
-        this.ctx.font = this.getFont(8);
-        const d1 = asc.description.substring(0, 36);
-        const d2 = asc.description.substring(36, 72);
-        this.ctx.fillText(d1, colX + 18, cardY + 106);
-        if (d2) this.ctx.fillText(d2, colX + 18, cardY + 120);
-
-        // Perks
-        this.drawOrnateSprite('dividerMiddle', colX + 16, cardY + 132, colW - 32, 8);
-        this.ctx.fillStyle = '#ffd60a';
-        this.ctx.font = this.getFont(8);
-        this.ctx.fillText('PERKS:', colX + 18, cardY + 152);
-
-        let pY = cardY + 170;
-        for (const [statKey, statVal] of Object.entries(asc.bonusStats)) {
-          this.ctx.fillStyle = '#4ade80';
-          this.ctx.font = this.getFont(8);
-          const formattedKey = statKey.replace(/_/g, ' ').toUpperCase();
-          this.ctx.fillText(`+${statVal} ${formattedKey}`, colX + 18, pY);
-          pY += 16;
-        }
-
-        // Select Button at bottom of card
-        const btnW = colW - 36;
-        const btnH = 34;
-        const btnX = colX + 18;
-        const btnY = cardY + cardH - 44;
-        const isBtnHover = this.mouseX >= btnX && this.mouseX <= btnX + btnW && this.mouseY >= btnY && this.mouseY <= btnY + btnH;
-
-        const maxAllowedPaths = Math.min(2, this.fragmentsUnlocked);
-        const isLockedByFragment = maxAllowedPaths === 0 && !isSelected;
-        const btnFrame = isSelected ? 'buttonPressed9-Slice' : (isLockedByFragment ? 'buttonPressed9-Slice' : (isBtnHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice'));
-        this.draw9Slice(btnFrame, btnX, btnY, btnW, btnH);
-
-        this.ctx.fillStyle = isSelected ? '#4ade80' : (isLockedByFragment ? '#64748b' : (isBtnHover ? '#ffffff' : '#cbd5e1'));
-        this.ctx.font = this.getFont(9);
-        this.ctx.textAlign = 'center';
-        this.ctx.fillText(isSelected ? '[ACTIVE]' : (isLockedByFragment ? 'LOCKED (ACT 1)' : 'SELECT PATH'), btnX + btnW / 2, btnY + 22);
-        this.ctx.textAlign = 'left';
+      // Calculate pixel coordinates for all perks
+      const nodePosMap = new Map<string, { x: number; y: number }>();
+      for (const p of perks) {
+        const nx = Math.round(innerStartX + p.col * colStep);
+        const ny = Math.round(treeTopY + p.row * rowStep);
+        nodePosMap.set(p.id, { x: nx, y: ny });
       }
+
+      // 1. Draw Connecting Arrows / Lines
+      this.ctx.save();
+      for (const p of perks) {
+        if (!p.requires || p.requires.length === 0) continue;
+        const targetPos = nodePosMap.get(p.id);
+        if (!targetPos) continue;
+        const toX = targetPos.x + nodeSize / 2;
+        const toY = targetPos.y; // Top center of child node
+
+        for (const parentId of p.requires) {
+          const parentPos = nodePosMap.get(parentId);
+          if (!parentPos) continue;
+
+          const fromX = parentPos.x + nodeSize / 2;
+          const fromY = parentPos.y + nodeSize; // Bottom center of parent node
+
+          const isParentAllocated = this.allocatedDestinyPerks.has(parentId);
+          const isTargetAllocated = this.allocatedDestinyPerks.has(p.id);
+
+          this.ctx.lineWidth = 3.0;
+          this.ctx.strokeStyle = isSelected && (isParentAllocated && isTargetAllocated)
+            ? '#BA8E23'
+            : (isSelected && isParentAllocated ? '#856417' : '#2b2c33');
+          this.ctx.fillStyle = this.ctx.strokeStyle;
+
+          this.ctx.beginPath();
+          this.ctx.moveTo(fromX, fromY);
+
+          if (Math.abs(fromX - toX) < 4) {
+            // Straight vertical line
+            this.ctx.lineTo(toX, toY);
+            this.ctx.stroke();
+
+            // Arrow head pointing down
+            this.ctx.beginPath();
+            this.ctx.moveTo(toX, toY);
+            this.ctx.lineTo(toX - 5, toY - 8);
+            this.ctx.lineTo(toX + 5, toY - 8);
+            this.ctx.closePath();
+            this.ctx.fill();
+          } else {
+            // Angled elbow connector (D2 style)
+            const midY = fromY + (toY - fromY) / 2;
+            this.ctx.lineTo(fromX, midY);
+            this.ctx.lineTo(toX, midY);
+            this.ctx.lineTo(toX, toY);
+            this.ctx.stroke();
+
+            // Arrow head pointing down
+            this.ctx.beginPath();
+            this.ctx.moveTo(toX, toY);
+            this.ctx.lineTo(toX - 5, toY - 8);
+            this.ctx.lineTo(toX + 5, toY - 8);
+            this.ctx.closePath();
+            this.ctx.fill();
+          }
+        }
+      }
+      this.ctx.restore();
+
+      // 2. Draw Perk Nodes (D2 Square Slots)
+      for (const p of perks) {
+        const pos = nodePosMap.get(p.id);
+        if (!pos) continue;
+
+        const nx = pos.x;
+        const ny = pos.y;
+        const isAllocated = this.allocatedDestinyPerks.has(p.id);
+
+        // Check prerequisites
+        let reqsMet = true;
+        const missingReqs: string[] = [];
+        if (p.requires && p.requires.length > 0) {
+          for (const reqId of p.requires) {
+            if (!this.allocatedDestinyPerks.has(reqId)) {
+              reqsMet = false;
+              const reqPerk = perks.find(x => x.id === reqId);
+              missingReqs.push(reqPerk ? reqPerk.name : reqId);
+            }
+          }
+        }
+
+        const canAllocate = isSelected && !isAllocated && this.destinyPointsAvailable > 0 && reqsMet;
+
+        // Check refundability: can refund if no OTHER allocated perk requires this one
+        let canRefund = isAllocated;
+        if (isAllocated) {
+          for (const other of perks) {
+            if (this.allocatedDestinyPerks.has(other.id) && other.requires && other.requires.includes(p.id)) {
+              canRefund = false;
+              break;
+            }
+          }
+        }
+
+        const isHoverNode = this.mouseX >= nx && this.mouseX <= nx + nodeSize && this.mouseY >= ny && this.mouseY <= ny + nodeSize;
+
+        // Golden glow under allocated perks (like Diablo 2 orange/golden aura)
+        if (isSelected && isAllocated) {
+          this.ctx.save();
+          this.ctx.shadowColor = '#f59e0b';
+          this.ctx.shadowBlur = 12;
+          this.ctx.fillStyle = '#f59e0b';
+          this.ctx.fillRect(nx + 4, ny + 4, nodeSize - 8, nodeSize - 8);
+          this.ctx.restore();
+        }
+
+        // Slot Background (Lace/Ornate frame matching Spellbook skills: mainPanel9-Slice)
+        this.ctx.fillStyle = isAllocated ? '#15120c' : (canAllocate ? '#0f172a' : '#050608');
+        this.ctx.fillRect(nx + 4, ny + 4, nodeSize - 8, nodeSize - 8);
+
+        // Frame: mainPanel9-Slice with ornate borders matching Spellbook skill buttons
+        this.draw9Slice('mainPanel9-Slice', nx, ny, nodeSize, nodeSize);
+
+        // Subtle hover highlight
+        if (isHoverNode) {
+          this.ctx.fillStyle = 'rgba(254, 240, 138, 0.15)';
+          this.ctx.fillRect(nx + 4, ny + 4, nodeSize - 8, nodeSize - 8);
+        }
+
+        // Icon inside socket
+        if (iconTex && iconTex.complete && iconTex.naturalWidth > 0) {
+          this.ctx.save();
+          if (!isSelected || (!isAllocated && !canAllocate)) {
+            this.ctx.globalAlpha = 0.35;
+          } else if (canAllocate && !isAllocated) {
+            this.ctx.globalAlpha = 0.75;
+          }
+          this.ctx.drawImage(iconTex, nx + 12, ny + 12, 40, 40);
+          this.ctx.restore();
+        }
+
+        // D2 Allocation Indicator Badge (Bottom-Right corner: 1/1 if allocated, 0/1 if not)
+        this.ctx.save();
+        const badgeW = 22;
+        const badgeH = 15;
+        const badgeX = nx + nodeSize - badgeW - 2;
+        const badgeY = ny + nodeSize - badgeH - 2;
+
+        this.ctx.fillStyle = '#050608';
+        this.ctx.fillRect(badgeX, badgeY, badgeW, badgeH);
+        this.ctx.strokeStyle = isAllocated ? '#f59e0b' : '#334155';
+        this.ctx.lineWidth = 1;
+        this.ctx.strokeRect(badgeX, badgeY, badgeW, badgeH);
+
+        this.ctx.textAlign = 'center';
+        this.ctx.font = this.getFont(6.5);
+        this.ctx.fillStyle = isAllocated ? '#fef08a' : (canAllocate ? '#38bdf8' : '#64748b');
+        this.ctx.fillText(isAllocated ? '1/1' : '0/1', badgeX + badgeW / 2, badgeY + 11);
+        this.ctx.restore();
+
+        // [+] Allocation Indicator if ready to learn
+        if (canAllocate) {
+          this.ctx.save();
+          const plusW = 16;
+          const plusH = 16;
+          const plusX = nx + 3;
+          const plusY = ny + 3;
+          this.ctx.fillStyle = '#22c55e';
+          this.ctx.fillRect(plusX, plusY, plusW, plusH);
+          this.ctx.fillStyle = '#050608';
+          this.ctx.font = this.getFont(8);
+          this.ctx.textAlign = 'center';
+          this.ctx.fillText('+', plusX + plusW / 2, plusY + 12);
+          this.ctx.restore();
+        }
+
+        // Tooltip capture
+        if (isHoverNode) {
+          hoveredPerkTooltip = {
+            perk: p,
+            isAllocated,
+            canAllocate,
+            canRefund,
+            missingReqs,
+            pathSelected: isSelected
+          };
+        }
+      }
+    }
+
+    // 3. Floating Tooltip for Hovered Perk Slot (Polished Spellbook Card Aesthetic)
+    if (hoveredPerkTooltip && !this.resetDestinyModalOpen) {
+      const { perk, isAllocated, canAllocate, canRefund, missingReqs, pathSelected } = hoveredPerkTooltip;
+
+      const scaleFactor = Math.max(1.0, this.fontScale / 1.3);
+      const titleSize = Math.max(9, Math.round(11 * scaleFactor));
+      const subSize = Math.max(7, Math.round(8.5 * scaleFactor));
+      const statSize = Math.max(7, Math.round(9 * scaleFactor));
+      const lineH = Math.round(statSize * 1.8);
+
+      const tipW = Math.max(460, Math.round(460 * Math.min(1.3, scaleFactor)));
+      const maxTextWidth = tipW - 32;
+
+      // Wrap perk description if longer than maxTextWidth
+      this.ctx.font = `${statSize}px PressStart2P, monospace`;
+      const descWords = perk.desc.split(' ');
+      const descLines: string[] = [];
+      let curDescLine = '';
+      for (const w of descWords) {
+        const testLine = curDescLine ? `${curDescLine} ${w}` : w;
+        if (this.ctx.measureText(testLine).width > maxTextWidth) {
+          if (curDescLine) descLines.push(curDescLine);
+          curDescLine = w;
+        } else {
+          curDescLine = testLine;
+        }
+      }
+      if (curDescLine) descLines.push(curDescLine);
+
+      // Wrap action hint if needed
+      let actionHint = '';
+      if (!pathSelected) {
+        actionHint = 'REQUIRES THIS PATH TO BE SELECTED AS ACTIVE';
+      } else if (missingReqs.length > 0) {
+        actionHint = `REQUIRES: ${missingReqs.join(', ').toUpperCase()}`;
+      } else if (isAllocated) {
+        actionHint = canRefund ? 'RIGHT-CLICK TO REFUND POINT' : 'CANNOT REFUND (HIGHER TALENTS DEPEND ON THIS)';
+      } else {
+        actionHint = this.destinyPointsAvailable > 0 ? 'LEFT-CLICK TO ALLOCATE 1 DESTINY POINT' : 'NO DESTINY POINTS AVAILABLE';
+      }
+
+      this.ctx.font = `${subSize}px PressStart2P, monospace`;
+      const hintWords = actionHint.split(' ');
+      const hintLines: string[] = [];
+      let curHintLine = '';
+      for (const hw of hintWords) {
+        const testHLine = curHintLine ? `${curHintLine} ${hw}` : hw;
+        if (this.ctx.measureText(testHLine).width > maxTextWidth) {
+          if (curHintLine) hintLines.push(curHintLine);
+          curHintLine = hw;
+        } else {
+          curHintLine = testHLine;
+        }
+      }
+      if (curHintLine) hintLines.push(curHintLine);
+
+      const totalLines = 1 + descLines.length + hintLines.length; // status (1) + descLines + hintLines
+      const tipH = Math.max(140, Math.round(64 * scaleFactor) + totalLines * lineH + 28);
+
+      let tipX = this.mouseX + 18;
+      let tipY = this.mouseY + 18;
+
+      if (tipX + tipW > this.canvas.width - 16) {
+        tipX = Math.max(16, this.canvas.width - tipW - 16);
+      }
+      if (tipY + tipH > this.canvas.height - 16) {
+        tipY = Math.max(16, this.canvas.height - tipH - 16);
+      }
+      tipX = Math.max(16, tipX);
+      tipY = Math.max(16, tipY);
+
+      // Dark solid backdrop & frame
+      this.ctx.fillStyle = '#0b0c10';
+      this.ctx.fillRect(tipX + 4, tipY + 4, tipW - 8, tipH - 8);
+      this.draw9Slice('mainPanel9-Slice', tipX, tipY, tipW, tipH);
+
+      let curY = tipY + Math.round(24 * scaleFactor);
+
+      // Header: Perk Name & Tier
+      this.ctx.fillStyle = isAllocated ? '#fef08a' : (canAllocate ? '#38bdf8' : '#ffffff');
+      this.ctx.font = `${titleSize}px PressStart2P, monospace`;
+      this.ctx.fillText(perk.name.toUpperCase(), tipX + 16, curY);
+
+      curY += Math.round(18 * scaleFactor);
+
+      // Subtitle: Path Ascendancy & Tier
+      this.ctx.fillStyle = '#94a3b8';
+      this.ctx.font = `${subSize}px PressStart2P, monospace`;
+      this.ctx.fillText(`DESTINY TALENT • TIER ${perk.row + 1}`, tipX + 16, curY);
+
+      curY += Math.round(14 * scaleFactor);
+      this.drawOrnateSprite('dividerMiddle', tipX + 16, curY - 6, tipW - 32, 6);
+      curY += Math.round(6 * scaleFactor);
+
+      // Status Line
+      this.ctx.font = `${statSize}px PressStart2P, monospace`;
+      if (isAllocated) {
+        this.ctx.fillStyle = '#4ade80';
+        this.ctx.fillText('STATUS: ALLOCATED (1/1)', tipX + 16, curY + 12);
+      } else if (canAllocate) {
+        this.ctx.fillStyle = '#38bdf8';
+        this.ctx.fillText('STATUS: READY TO LEARN (0/1)', tipX + 16, curY + 12);
+      } else {
+        this.ctx.fillStyle = '#f87171';
+        this.ctx.fillText('STATUS: LOCKED (0/1)', tipX + 16, curY + 12);
+      }
+      curY += lineH;
+
+      // Perk Bonus / Description (wrapped)
+      this.ctx.fillStyle = '#fef08a';
+      for (const dl of descLines) {
+        this.ctx.fillText(dl, tipX + 16, curY + 8);
+        curY += lineH;
+      }
+
+      // Requirement / User Action Hint (wrapped)
+      this.ctx.font = `${subSize}px PressStart2P, monospace`;
+      const hintColor = !pathSelected
+        ? '#ef4444'
+        : (missingReqs.length > 0 ? '#f87171' : (isAllocated ? (canRefund ? '#fbbf24' : '#64748b') : (this.destinyPointsAvailable > 0 ? '#38bdf8' : '#ef4444')));
+      this.ctx.fillStyle = hintColor;
+      for (const hl of hintLines) {
+        this.ctx.fillText(hl, tipX + 16, curY + 8);
+        curY += lineH;
+      }
+    }
+
+    // 3. Reset Destiny Confirmation Modal
+    if (this.resetDestinyModalOpen) {
+      this.drawResetDestinyConfirmationModal();
     }
   }
 
-  private handleAscendancyMouseDown() {
-    const colCount = 4;
-    const colW = Math.floor((this.canvas.width - 40 - (colCount - 1) * 16) / colCount);
-    const startX = 20;
-    const startY = 148;
-    const cardH = 280;
-    const cardGap = 14;
+  private drawResetDestinyConfirmationModal() {
+    // Dim background overlay
+    this.ctx.fillStyle = 'rgba(5, 6, 8, 0.75)';
+    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
-    for (let c = 0; c < this.characterClasses.length; c++) {
-      const cls = this.characterClasses[c];
-      const colX = startX + c * (colW + 16);
+    const modalW = 420;
+    const modalH = 260;
+    const modalX = Math.round((this.canvas.width - modalW) / 2);
+    const modalY = Math.round((this.canvas.height - modalH) / 2);
 
-      for (let i = 0; i < cls.ascendancies.length; i++) {
-        const asc = cls.ascendancies[i];
-        const cardY = startY + 44 + i * (cardH + cardGap);
+    // Dark solid backdrop & ornate frame
+    this.ctx.fillStyle = '#0b0c10';
+    this.ctx.fillRect(modalX + 4, modalY + 4, modalW - 8, modalH - 8);
+    this.draw9Slice('mainPanel9-Slice', modalX, modalY, modalW, modalH);
 
-        if (this.mouseX >= colX && this.mouseX <= colX + colW && this.mouseY >= cardY && this.mouseY <= cardY + cardH) {
-          const idx = this.selectedAscendancyIds.indexOf(asc.id);
-          if (idx !== -1) {
-            // Deselect clicked path
-            audio.play('ui_click', 0.6);
-            this.selectedAscendancyIds.splice(idx, 1);
-            this.recalculateStats();
-            return;
-          }
+    // Header Title
+    this.ctx.textAlign = 'center';
+    this.ctx.font = this.getFont(10.0);
+    this.ctx.fillStyle = '#f87171';
+    this.ctx.fillText('RESET DESTINY TALENTS', modalX + modalW / 2, modalY + 36);
 
-          // Enforce Fragment unlock limits:
-          // 0 Fragments: 0 Paths allowed
-          // 1 Fragment: 1 Path allowed
-          // 2+ Fragments: 2 Paths allowed
-          const maxAllowedPaths = Math.min(2, this.fragmentsUnlocked);
-          if (maxAllowedPaths === 0) {
-            audio.play('ui_reject', 0.8);
-            return;
-          }
+    this.drawOrnateSprite('dividerMiddle', modalX + 24, modalY + 48, modalW - 48, 8);
 
-          audio.play('ui_click', 0.6);
-          if (this.selectedAscendancyIds.length < maxAllowedPaths) {
-            this.selectedAscendancyIds.push(asc.id);
-          } else {
-            // Replace the oldest path
-            this.selectedAscendancyIds.shift();
-            this.selectedAscendancyIds.push(asc.id);
-          }
-          this.recalculateStats();
+    // Calculation details (Same formula as Spellbook: level * 1000 gold)
+    const resetCost = this.player.level * 1000;
+    const canAfford = this.player.gold >= resetCost;
+
+    this.ctx.font = this.getFont(8.0);
+    this.ctx.fillStyle = '#cbd5e1';
+    this.ctx.fillText(`LEVEL: ${this.player.level}`, modalX + modalW / 2, modalY + 84);
+
+    this.ctx.font = this.getFont(7.5);
+    this.ctx.fillStyle = '#94a3b8';
+    this.ctx.fillText('FEE: 1,000 GOLD PER LEVEL', modalX + modalW / 2, modalY + 110);
+
+    // Cost
+    this.ctx.font = this.getFont(8.5);
+    this.ctx.fillStyle = canAfford ? '#ffd60a' : '#ef4444';
+    this.ctx.fillText(`COST: ${resetCost.toLocaleString()} GOLD`, modalX + modalW / 2, modalY + 142);
+
+    // Buttons: [CONFIRM] and [CANCEL]
+    const btnW = 140;
+    const btnH = 36;
+    const btnGap = 24;
+    const btnY = modalY + modalH - btnH - 24;
+    const confirmBtnX = modalX + Math.floor((modalW - (btnW * 2 + btnGap)) / 2);
+    const cancelBtnX = confirmBtnX + btnW + btnGap;
+
+    const isConfirmHover = this.mouseX >= confirmBtnX && this.mouseX <= confirmBtnX + btnW && this.mouseY >= btnY && this.mouseY <= btnY + btnH;
+    const isCancelHover = this.mouseX >= cancelBtnX && this.mouseX <= cancelBtnX + btnW && this.mouseY >= btnY && this.mouseY <= btnY + btnH;
+
+    // Confirm Button
+    const confirmSlice = canAfford
+      ? (isConfirmHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice')
+      : 'buttonNormal9-Slice';
+    this.draw9Slice(confirmSlice, confirmBtnX, btnY, btnW, btnH);
+    this.ctx.font = this.getFont(8.0);
+    this.ctx.fillStyle = canAfford ? (isConfirmHover ? '#4ade80' : '#ffffff') : '#64748b';
+    this.ctx.fillText('CONFIRM', confirmBtnX + btnW / 2, btnY + 23);
+
+    // Cancel Button
+    const cancelSlice = isCancelHover ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice';
+    this.draw9Slice(cancelSlice, cancelBtnX, btnY, btnW, btnH);
+    this.ctx.fillStyle = isCancelHover ? '#f87171' : '#cbd5e1';
+    this.ctx.fillText('CANCEL', cancelBtnX + btnW / 2, btnY + 23);
+
+    this.ctx.textAlign = 'left';
+  }
+
+  private handleAscendancyMouseDown(button: number = 0) {
+    // 0. If Reset Destiny Modal is open, handle modal confirmation exclusively
+    if (this.resetDestinyModalOpen) {
+      const modalW = 420;
+      const modalH = 260;
+      const modalX = Math.round((this.canvas.width - modalW) / 2);
+      const modalY = Math.round((this.canvas.height - modalH) / 2);
+
+      const btnW = 140;
+      const btnH = 36;
+      const btnGap = 24;
+      const btnY = modalY + modalH - btnH - 24;
+      const confirmBtnX = modalX + Math.floor((modalW - (btnW * 2 + btnGap)) / 2);
+      const cancelBtnX = confirmBtnX + btnW + btnGap;
+
+      // Click Confirm
+      if (this.mouseX >= confirmBtnX && this.mouseX <= confirmBtnX + btnW && this.mouseY >= btnY && this.mouseY <= btnY + btnH) {
+        const resetCost = this.player.level * 1000;
+        if (this.player.gold < resetCost) {
+          audio.play('ui_reject', 0.8);
           return;
+        }
+
+        if (this.allocatedDestinyPerks.size > 0) {
+          this.player.gold -= resetCost;
+          this.destinyPointsAvailable += this.allocatedDestinyPerks.size;
+          this.allocatedDestinyPerks.clear();
+          this.recalculateStats();
+          this.saveGame();
+          audio.play('item_unique', 0.9);
+        }
+        this.resetDestinyModalOpen = false;
+        return;
+      }
+
+      // Click Cancel
+      if (this.mouseX >= cancelBtnX && this.mouseX <= cancelBtnX + btnW && this.mouseY >= btnY && this.mouseY <= btnY + btnH) {
+        audio.play('ui_click', 0.6);
+        this.resetDestinyModalOpen = false;
+        return;
+      }
+
+      // Click outside closes modal
+      if (this.mouseX < modalX || this.mouseX > modalX + modalW || this.mouseY < modalY || this.mouseY > modalY + modalH) {
+        this.resetDestinyModalOpen = false;
+        return;
+      }
+      return;
+    }
+
+    const curHeroClass = (this.characterClasses[this.selectedClassIndex]?.id || 'warrior').toLowerCase();
+    const heroClassObj = this.characterClasses.find(c => c.id.toLowerCase() === curHeroClass) || this.characterClasses[0];
+    const ascendancies = heroClassObj.ascendancies || [];
+
+    const headerX = 20;
+    const headerY = 68;
+    const headerW = this.canvas.width - 40;
+    const resetBtnW = 110;
+    const resetBtnH = 36;
+    const resetBtnX = headerX + headerW - resetBtnW - 20;
+    const resetBtnY = headerY + 16;
+
+    // Click Reset Button -> Open Confirmation Modal
+    if (button === 0 && this.mouseX >= resetBtnX && this.mouseX <= resetBtnX + resetBtnW && this.mouseY >= resetBtnY && this.mouseY <= resetBtnY + resetBtnH) {
+      if (this.allocatedDestinyPerks.size > 0) {
+        audio.play('ui_click', 0.7);
+        this.resetDestinyModalOpen = true;
+      } else {
+        audio.play('ui_reject', 0.8);
+      }
+      return;
+    }
+
+    const colCount = 3;
+    const startX = 20;
+    const startY = 146;
+    const totalAvailW = this.canvas.width - 40;
+    const colGap = 16;
+    const colW = Math.floor((totalAvailW - (colCount - 1) * colGap) / colCount);
+    const panelH = this.canvas.height - startY - 20;
+
+    for (let i = 0; i < ascendancies.length && i < colCount; i++) {
+      const asc = ascendancies[i];
+      const colX = startX + i * (colW + colGap);
+      const topBarH = 74;
+      const topBarY = startY + 14;
+      const topBarX = colX + 14;
+      const topBarW = colW - 28;
+
+      const btnW = topBarW;
+      const btnH = 34;
+      const btnX = topBarX;
+      const btnY = topBarY + topBarH + 10;
+
+      // Click on Select Button or Header Bar toggles the path
+      const isTopBarClicked = this.mouseX >= topBarX && this.mouseX <= topBarX + topBarW && this.mouseY >= topBarY && this.mouseY <= topBarY + topBarH;
+      const isBtnClicked = this.mouseX >= btnX && this.mouseX <= btnX + btnW && this.mouseY >= btnY && this.mouseY <= btnY + btnH;
+
+      if (button === 0 && (isTopBarClicked || isBtnClicked)) {
+        const idx = this.selectedAscendancyIds.indexOf(asc.id);
+        if (idx !== -1) {
+          // Deselect clicked path
+          audio.play('ui_click', 0.6);
+          this.selectedAscendancyIds.splice(idx, 1);
+          this.recalculateStats();
+          this.saveGame();
+          return;
+        }
+
+        // Enforce Fragment unlock limits
+        const maxAllowedPaths = Math.min(2, this.fragmentsUnlocked);
+        if (maxAllowedPaths === 0) {
+          audio.play('ui_reject', 0.8);
+          return;
+        }
+
+        audio.play('ui_click', 0.6);
+        if (this.selectedAscendancyIds.length < maxAllowedPaths) {
+          this.selectedAscendancyIds.push(asc.id);
+        } else {
+          // Replace the oldest path
+          this.selectedAscendancyIds.shift();
+          this.selectedAscendancyIds.push(asc.id);
+        }
+        this.recalculateStats();
+        this.saveGame();
+        return;
+      }
+
+      // Check perk nodes clicks inside this Path
+      const isSelected = this.selectedAscendancyIds.includes(asc.id);
+      const dividerY = btnY + btnH + 12;
+      const perks = DESTINY_TREES[asc.id] || [];
+      const treeTopY = dividerY + 24;
+      const treeAvailH = panelH - (treeTopY - startY) - 24;
+
+      const treeCols = 3;
+      const treeRows = 4;
+      const nodeSize = 64;
+
+      const treePaddingX = 54;
+      const innerTreeW = colW - treePaddingX * 2;
+      const innerStartX = colX + treePaddingX;
+
+      const colStep = (innerTreeW - nodeSize) / (treeCols - 1);
+      const rowStep = (treeAvailH - nodeSize) / (treeRows - 1);
+
+      for (const p of perks) {
+        const nx = Math.round(innerStartX + p.col * colStep);
+        const ny = Math.round(treeTopY + p.row * rowStep);
+        const isHoverNode = this.mouseX >= nx && this.mouseX <= nx + nodeSize && this.mouseY >= ny && this.mouseY <= ny + nodeSize;
+
+        if (isHoverNode) {
+          if (button === 0) {
+            // Left-Click: Allocate Perk
+            if (!isSelected) {
+              audio.play('ui_reject', 0.8);
+              return;
+            }
+            if (this.allocatedDestinyPerks.has(p.id)) {
+              return;
+            }
+            if (this.destinyPointsAvailable <= 0) {
+              audio.play('ui_reject', 0.8);
+              return;
+            }
+
+            // Verify prerequisites
+            if (p.requires && p.requires.length > 0) {
+              for (const reqId of p.requires) {
+                if (!this.allocatedDestinyPerks.has(reqId)) {
+                  audio.play('ui_reject', 0.8);
+                  return;
+                }
+              }
+            }
+
+            // Allocate!
+            this.allocatedDestinyPerks.add(p.id);
+            this.destinyPointsAvailable = Math.max(0, this.destinyPointsAvailable - 1);
+            audio.play('tree_node', 0.9);
+            this.recalculateStats();
+            this.saveGame();
+            return;
+          } else if (button === 2) {
+            // Right-Click: Refund Perk
+            if (!this.allocatedDestinyPerks.has(p.id)) {
+              return;
+            }
+
+            // Check if any allocated perk depends on this one
+            let canRefund = true;
+            for (const other of perks) {
+              if (this.allocatedDestinyPerks.has(other.id) && other.requires && other.requires.includes(p.id)) {
+                canRefund = false;
+                break;
+              }
+            }
+
+            if (!canRefund) {
+              audio.play('ui_reject', 0.8);
+              return;
+            }
+
+            // Refund!
+            this.allocatedDestinyPerks.delete(p.id);
+            this.destinyPointsAvailable += 1;
+            audio.play('ui_click', 0.7);
+            this.recalculateStats();
+            this.saveGame();
+            return;
+          }
         }
       }
     }
@@ -10064,6 +10693,7 @@ export class GameEngine {
 
             // Unlock all 3 divine fragments (enables cross-class skills & ascendancies)
             this.fragmentsUnlocked = 3;
+            this.destinyPointsAvailable = Math.max(0, 15 - this.allocatedDestinyPerks.size);
 
             // Stats recalculation and full vitals restore
             this.recalculateStats();
@@ -10118,9 +10748,11 @@ export class GameEngine {
           audio.play('ui_click', 0.6);
           this.selectedClassIndex = c;
           const newClassId = this.characterClasses[c].id;
+          this.selectedAscendancyIds = [];
           this.playerEquippedSkills = this.getDefaultSkillsForClass(newClassId);
           this.skillCooldowns = [0.0, 0.0, 0.0, 0.0];
           this.recalculateStats();
+          this.saveGame();
           return true;
         }
       }
@@ -10854,12 +11486,11 @@ export class GameEngine {
     // 3. TREE CONNECTORS & NODES
     const skillNodes = this.getSkillNodePositions(treeX, treeY, treeW, treeH, activeTab);
 
-    // Draw strictly orthogonal connecting lines (North-South vertical, East-West horizontal) between buttons
-    // Using the same Map trail dotted aesthetic: #BA8E23 [5, 5] for active/unlocked routes, #4a3b2a [6, 6] for locked/pending
+    // Draw solid connecting lines and arrows (Diablo 2 style) between skill tiers
+    // Using gold #BA8E23 for active/unlocked connections and dark #2b2c33 for locked/pending
     this.ctx.save();
-    this.ctx.lineWidth = 3.0;
 
-    // 3a. Vertical lines (North-South): connect same-column nodes from tier t to tier t+1
+    // 3a. Vertical lines with directional arrow (North-South): connect same-column nodes from tier t to tier t+1
     for (let t = 1; t <= 3; t++) {
       const tierNodes = skillNodes.filter(n => n.tier === t);
       const nextTierNodes = skillNodes.filter(n => n.tier === t + 1);
@@ -10871,21 +11502,33 @@ export class GameEngine {
         const topRank = this.playerSkillLevels[topNode.skillId] || 0;
         const bottomRank = this.playerSkillLevels[bottomNode.skillId] || 0;
 
-        // Dotted line only appears when a connected skill is clicked/improved (rank > 0)
-        if (topRank <= 0 && bottomRank <= 0) continue;
+        const isConnectionActive = topRank > 0;
+        const strokeCol = isConnectionActive
+          ? (bottomRank > 0 ? '#BA8E23' : '#856417')
+          : '#2b2c33';
 
         const startX = Math.round(topNode.x + topNode.w / 2);
         const startY = topNode.y + topNode.h;
         const endX = Math.round(bottomNode.x + bottomNode.w / 2);
         const endY = bottomNode.y;
 
-        this.ctx.strokeStyle = '#BA8E23';
-        this.ctx.setLineDash([5, 5]);
+        this.ctx.lineWidth = 3.0;
+        this.ctx.strokeStyle = strokeCol;
+        this.ctx.fillStyle = strokeCol;
 
+        // Vertical line
         this.ctx.beginPath();
         this.ctx.moveTo(startX, startY);
         this.ctx.lineTo(endX, endY);
         this.ctx.stroke();
+
+        // Arrow head pointing down into target skill node
+        this.ctx.beginPath();
+        this.ctx.moveTo(endX, endY);
+        this.ctx.lineTo(endX - 5, endY - 8);
+        this.ctx.lineTo(endX + 5, endY - 8);
+        this.ctx.closePath();
+        this.ctx.fill();
       }
     }
 
@@ -10899,16 +11542,16 @@ export class GameEngine {
         const leftRank = this.playerSkillLevels[leftNode.skillId] || 0;
         const rightRank = this.playerSkillLevels[rightNode.skillId] || 0;
 
-        // Dotted line only appears when at least one skill in this tier is clicked/improved (rank > 0)
-        if (leftRank <= 0 && rightRank <= 0) continue;
+        const isHorizontalActive = leftRank > 0 || rightRank > 0;
+        const strokeCol = isHorizontalActive ? '#BA8E23' : '#2b2c33';
 
         const startX = leftNode.x + leftNode.w;
         const startY = Math.round(leftNode.y + leftNode.h / 2);
         const endX = rightNode.x;
         const endY = Math.round(rightNode.y + rightNode.h / 2);
 
-        this.ctx.strokeStyle = '#BA8E23';
-        this.ctx.setLineDash([5, 5]);
+        this.ctx.lineWidth = 2.5;
+        this.ctx.strokeStyle = strokeCol;
 
         this.ctx.beginPath();
         this.ctx.moveTo(startX, startY);
@@ -10916,7 +11559,6 @@ export class GameEngine {
         this.ctx.stroke();
       }
     }
-    this.ctx.setLineDash([]);
     this.ctx.restore();
 
     // Cross-Class exclusivity check
@@ -12521,8 +13163,23 @@ export class GameEngine {
     this.player.nextLevelXp = char.nextLevelXp;
     this.player.gold = char.gold;
     this.selectedBloodlineIndex = char.selectedBloodlineIndex || 0;
-    this.selectedAscendancyIds = [...(char.selectedAscendancyIds || [])];
+    // Only retain ascendancies belonging to this hero's active class
+    const curClassObj = this.characterClasses[this.selectedClassIndex] || this.characterClasses[0];
+    const validClassAscIds = new Set(curClassObj.ascendancies.map(a => a.id));
+    this.selectedAscendancyIds = (char.selectedAscendancyIds || []).filter(id => validClassAscIds.has(id));
     this.fragmentsUnlocked = char.fragmentsUnlocked || 0;
+    this.allocatedDestinyPerks.clear();
+    if (Array.isArray(char.allocatedDestinyPerks)) {
+      for (const p of char.allocatedDestinyPerks) {
+        this.allocatedDestinyPerks.add(p);
+      }
+    }
+    if (typeof char.destinyPointsAvailable === 'number') {
+      this.destinyPointsAvailable = char.destinyPointsAvailable;
+    } else {
+      // Fallback: 5 points per fragment unlocked
+      this.destinyPointsAvailable = Math.max(0, this.fragmentsUnlocked * 5 - this.allocatedDestinyPerks.size);
+    }
     this.player.worldTier = char.worldTier || 1;
 
     if (char.materials) this.player.materials = { ...this.player.materials, ...char.materials };
@@ -12662,6 +13319,8 @@ export class GameEngine {
     char.gold = this.player.gold;
     char.selectedBloodlineIndex = this.selectedBloodlineIndex;
     char.selectedAscendancyIds = [...this.selectedAscendancyIds];
+    char.allocatedDestinyPerks = Array.from(this.allocatedDestinyPerks);
+    char.destinyPointsAvailable = this.destinyPointsAvailable;
     char.fragmentsUnlocked = this.fragmentsUnlocked;
     char.worldTier = this.player.worldTier;
     char.currentZoneId = this.currentZone?.id || 'act1_stage1';

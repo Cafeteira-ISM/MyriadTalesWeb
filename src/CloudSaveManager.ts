@@ -17,6 +17,8 @@ export interface PlayerSaveData {
   selectedClassIndex: number;
   selectedBloodlineIndex: number;
   selectedAscendancyIds: string[];
+  allocatedDestinyPerks?: string[];
+  destinyPointsAvailable?: number;
   fragmentsUnlocked?: number;
   worldTier?: number;
   materials: {
@@ -50,6 +52,8 @@ export interface CharacterSaveData {
   gold: number;
   selectedBloodlineIndex: number;
   selectedAscendancyIds: string[];
+  allocatedDestinyPerks?: string[];
+  destinyPointsAvailable?: number;
   fragmentsUnlocked?: number;
   worldTier?: number;
   materials: {

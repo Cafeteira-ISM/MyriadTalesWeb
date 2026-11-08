@@ -6,6 +6,73 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
 
 ## 1. Backlog de Tarefas Planejadas
  
+### [TASK-88] Setas Direcionais no Spellbook, Reset com Gold e Limpeza do Topo do Path of Destiny (v0.1.113 ALPHA)
+- [x] **Setas Direcionais Diablo 2 no Spellbook:**
+  - Substituídas as antigas linhas pontilhadas pelas **mesmas setas sólidas com pontas de flecha direcionais** utilizadas no Path of Destiny.
+  - Conectam os nós de skills de um tier para o próximo verticalmente, acendendo em dourado (`#BA8E23`) quando o requisito for alocado.
+  - Linhas horizontais sólidas entre skills do mesmo tier.
+- [x] **Modal de Confirmação com Custo em Gold no Reset de Destiny:**
+  - O botão no cabeçalho do Path of Destiny foi renomeado de `RESET DESTINY POINTS` para **`RESET`**.
+  - Ao clicar em `RESET`, abre um modal idêntico ao do Spellbook: exige taxa de `1.000 gold * level do player` e exibe botões `CONFIRM` e `CANCEL`.
+  - Atalho de teclado `ESC` fecha o modal de reset do Path of Destiny antes de sair da tela.
+- [x] **Limpeza e Reposicionamento do Cabeçalho do Path of Destiny (v0.1.117 ALPHA):**
+  - Removido o trecho redundante `CLASS: [CLASSE]` e `ACTIVE PATHS (X/2): ...`.
+  - `DESTINY POINTS: X` agora fica alinhado à esquerda no início da barra superior, utilizando a mesma cor neutra padrão (`#94a3b8`) do restante dos textos da interface.
+  - `FRAGMENTS: X/3` fica perfeitamente centralizado logo abaixo do título `PATH OF DESTINY`.
+  - Corrigido o espaçamento vertical interno da linha divisória na tooltip de perks, criando o respiro adequado antes do texto `STATUS:`.
+  - Removida a linha de custo de dentro da tooltip (`COST:` e `AVAILABLE:`), mantendo o card limpo, focado nos atributos, status e instruções de ação.
+
+---
+
+### [TASK-87] Árvore de Perks Estilo Diablo 2 para o Path of Destiny & Sistema de 15 Destiny Points (v0.1.111 ALPHA)
+- [x] **Árvores de Habilidades Estilo Diablo 2 por Path:**
+  - Cada um dos 12 Caminhos de Ascendência (Vanguard, Berserker, Juggernaut, Pyromancer, Cryomancer, Stormcaller, Deadeye, Beastmaster, Trapper, Assassin, Trickster, Bloodweaver) agora possui uma árvore própria contendo 10 perks / talentos passivos distribuídos organicamente em 3 colunas e 4 tiers (total de 120 perks implementadas em `src/DestinyTreeData.ts`).
+  - Linhas e setas conectoras com cotovelos e pontas de flecha desenhadas entre os nós pré-requisitos e seus dependentes, iluminando-se em ouro quando desbloqueados.
+  - Cada nó possui socket quadrado com moldura 9-slice, aura dourada de status ativo, badge de status `1/1` ou `0/1` no canto inferior direito, e marcador `[+]` verde indicando prontidão para alocação.
+  - Custo de 1 Destiny Point por perk. Botão esquerdo do mouse aloca o ponto; botão direito devolve/reembolsa o ponto (caso nenhuma perk superior dependa dele).
+  - **Margem Interna de Respiro e Tooltip Polido:** Adicionado padding lateral de 54px nos modais dos Paths para afastar os nós das bordas esquerda e direita, garantindo centralização harmoniosa. O card de tooltip foi reformulado com o padrão estético do Spellbook (título escalonado, subtítulo com divisor ornamental, status de aprendizado, efeito e instruções de clique).
+- [x] **Progressão de 15 Destiny Points:**
+  - Total máximo de 15 Destiny Points disponíveis para o personagem investir:
+    - Chefe do Ato 1 derrotado (`act1_stage8` - *The Forsaken Keep*): +5 Destiny Points (e desbloqueia o 1º Path).
+    - Chefe do Ato 2 derrotado (`act2_stage8` - *The Sunken Citadel*): +5 Destiny Points (e desbloqueia o 2º Path).
+    - Chefe do Ato 3 derrotado (`act3_stage8` - *Caldera of the Overlord*): +5 Destiny Points.
+    - Cheat de DevTools *MAX LEVEL & COMPLETE ACTS* atualizado para conceder os 15 pontos totais.
+- [x] **Botão de Reset e Persistência:**
+  - Adicionado botão `RESET DESTINY POINTS` no topo do cabeçalho da tela de Ascendência para redistribuição imediata de todos os pontos alocados de volta para o jogador.
+  - Persistência e sincronização de `allocatedDestinyPerks` e `destinyPointsAvailable` em `CharacterSaveData`, `PlayerSaveData`, `GameEngine` e salvamentos em nuvem.
+  - Bônus de todas as perks alocadas integrados e recalculados dinamicamente em `recalculateStats()`.
+
+---
+
+### [TASK-86] Persistência Estrita e Início Neutro sem Path Selecionado (v0.1.110 ALPHA)
+- [x] **Início Neutro e Salvamento Ativo de Path:**
+  - Personagens novos ou recém-criados inicializam estritamente sem nenhum Path selecionado (`selectedAscendancyIds: []`).
+  - Ao alternar ou carregar classes/personagens, qualquer ascendência inválida ou residual é purgada, mantendo apenas aquelas que pertencem à classe ativa do herói.
+  - Selecionar ou desselecionar um Path na tela do Path of Destiny agora aciona `this.saveGame()` imediatamente, gravando a escolha tanto em nuvem/conta quanto localmente.
+  - No menu de DevTools, trocar a classe do herói também zera o Path ativo e persiste o estado salvo.
+
+---
+
+### [TASK-85] Refinamento Visual do Path of Destiny: Slots Verticais e Remoção de Hover Vermelho (v0.1.109 ALPHA)
+- [x] **Aparência Limpa e Slots Verticais Estilo Spellbook:**
+  - Removido o frame com hover avermelhado (`buttonHovered9-Slice`) do cabeçalho da classe/ascendancy ao ser ativada; agora utiliza frame sóbrio e estável (`panelFrame9-Slice`), indicando a seleção exclusivamente pela cor dourada do título e pelo botão verde `[ACTIVE PATH]`.
+  - Removido o texto desnecessário "PATH PERKS & BONUSES:".
+  - As perks deixaram de ser uma lista horizontal de barras e agora são **slots quadrados ordenados verticalmente** (estilo árvore de habilidades do Spellbook), interligados por linha pontilhada decorativa.
+  - Cada slot de passiva exibe o ícone da especialização, número romano do Tier (I, II, III...) e conta com tooltip flutuante detalhado ao passar o cursor do mouse.
+
+---
+
+### [TASK-84] Redesign do Path of Destiny: Exclusividade de Classe e Perks em Lista (v0.1.108 ALPHA)
+- [x] **Exclusividade de Classe & Layout Limpo de 3 Colunas:**
+  - O painel Path of Destiny agora filtra e exibe estritamente os 3 caminhos de ascensão pertencentes à classe do personagem atual.
+  - Títulos limpos e diretos (ex: `JUGGERNAUT`, `BERSERKER`, `VANGUARD`), sem subtítulos desnecessários.
+  - O cabeçalho de cada coluna contém o ícone da especialização, o nome e a tag de elemento primário.
+  - Logo abaixo do topo do card, fica o botão de seleção do Path (`[ACTIVE PATH]`, `SELECT PATH`, ou `LOCKED (REQUIRES FRAGMENT)`).
+  - Embaixo do botão de seleção, fica a lista de Perks e bônus do Path formatada em linhas individuais organizadas (estilo Spellbook).
+  - Hitbox de clique sincronizado para alternar os caminhos da classe respeitando a trava de Fragmentos Divinos.
+
+---
+
 ### [TASK-83] Ajuste Fixo dos Modais e Botão Reset da Passive Tree (v0.1.107 ALPHA)
 - [x] **Dimensões Fixas de UI e Escala Exclusiva nos Textos:**
   - O modal de `PASSIVE POINTS` / Ajuda voltou a ter dimensões fixas (440x56px), assim como o botão `RESET POINTS` (190x40px).
