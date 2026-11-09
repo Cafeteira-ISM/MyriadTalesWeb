@@ -2896,20 +2896,20 @@ export class GameEngine {
   }
 
   private openContextMenuAt(x: number, y: number) {
-    // 1. Check Equipped Slots (Equipment panel centered around x: 1550)
-    const eqCenterX = 1550;
+    // 1. Check Equipped Slots (Equipment panel: left-aligned with inventory slots at eqLeftX = 1448)
+    const eqLeftX = 1448; // rightPanelX (1420) + 28
     const eqSlots: { slot: keyof GameEngine['equipment']; x: number; y: number }[] = [
-      { slot: 'helm', x: eqCenterX, y: 155 },
-      { slot: 'amulet', x: eqCenterX + 60, y: 155 },
-      { slot: 'weapon', x: eqCenterX - 60, y: 213 },
-      { slot: 'chest', x: eqCenterX, y: 213 },
-      { slot: 'shield', x: eqCenterX + 60, y: 213 },
-      { slot: 'gloves', x: eqCenterX - 60, y: 271 },
-      { slot: 'belt', x: eqCenterX, y: 271 },
-      { slot: 'ring1', x: eqCenterX + 60, y: 271 },
-      { slot: 'legs', x: eqCenterX, y: 329 },
-      { slot: 'ring2', x: eqCenterX + 60, y: 329 },
-      { slot: 'boots', x: eqCenterX, y: 387 }
+      { slot: 'helm', x: eqLeftX + 60, y: 155 },
+      { slot: 'amulet', x: eqLeftX + 120, y: 155 },
+      { slot: 'weapon', x: eqLeftX, y: 213 },
+      { slot: 'chest', x: eqLeftX + 60, y: 213 },
+      { slot: 'shield', x: eqLeftX + 120, y: 213 },
+      { slot: 'gloves', x: eqLeftX, y: 271 },
+      { slot: 'belt', x: eqLeftX + 60, y: 271 },
+      { slot: 'ring1', x: eqLeftX + 120, y: 271 },
+      { slot: 'legs', x: eqLeftX + 60, y: 329 },
+      { slot: 'ring2', x: eqLeftX + 120, y: 329 },
+      { slot: 'boots', x: eqLeftX + 60, y: 387 }
     ];
 
     for (const eq of eqSlots) {
@@ -3129,20 +3129,20 @@ export class GameEngine {
       }
     }
 
-    // Check Equipped slots drag start (centered around eqCenterX = 1550)
-    const eqCenterX = 1550;
+    // Check Equipped slots drag start (left-aligned with inventory slots at eqLeftX = 1448)
+    const eqLeftX = 1448; // rightPanelX (1420) + 28
     const eqSlots: { slot: keyof GameEngine['equipment']; x: number; y: number }[] = [
-      { slot: 'helm', x: eqCenterX, y: 155 },
-      { slot: 'amulet', x: eqCenterX + 60, y: 155 },
-      { slot: 'weapon', x: eqCenterX - 60, y: 213 },
-      { slot: 'chest', x: eqCenterX, y: 213 },
-      { slot: 'shield', x: eqCenterX + 60, y: 213 },
-      { slot: 'gloves', x: eqCenterX - 60, y: 271 },
-      { slot: 'belt', x: eqCenterX, y: 271 },
-      { slot: 'ring1', x: eqCenterX + 60, y: 271 },
-      { slot: 'legs', x: eqCenterX, y: 329 },
-      { slot: 'ring2', x: eqCenterX + 60, y: 329 },
-      { slot: 'boots', x: eqCenterX, y: 387 }
+      { slot: 'helm', x: eqLeftX + 60, y: 155 },
+      { slot: 'amulet', x: eqLeftX + 120, y: 155 },
+      { slot: 'weapon', x: eqLeftX, y: 213 },
+      { slot: 'chest', x: eqLeftX + 60, y: 213 },
+      { slot: 'shield', x: eqLeftX + 120, y: 213 },
+      { slot: 'gloves', x: eqLeftX, y: 271 },
+      { slot: 'belt', x: eqLeftX + 60, y: 271 },
+      { slot: 'ring1', x: eqLeftX + 120, y: 271 },
+      { slot: 'legs', x: eqLeftX + 60, y: 329 },
+      { slot: 'ring2', x: eqLeftX + 120, y: 329 },
+      { slot: 'boots', x: eqLeftX + 60, y: 387 }
     ];
 
     for (const eq of eqSlots) {
@@ -3172,16 +3172,25 @@ export class GameEngine {
       return;
     }
 
-    // Sort Bag Button & Materials Button (Bottom-Right aligned)
-    const sortW = 108;
-    const sortH = 34;
-    const sortX = rightPanelX + rightPanelW - sortW - 28; // 1420 + 475 - 108 - 28 = 1759
-    const sortY = invPanelY + invPanelH - 53;             // 480 + 485 - 53 = 912
+    // Bottom Controls Coordinates (rightPanelX = 1420, rightPanelW = 475, invPanelY = 480, invPanelH = 485)
+    // Layout swapped: [TRASH] ... [SORT BAG] [MATERIALS] [GOLD]
+    const bottomRowY = invPanelY + invPanelH - 53; // 912
 
+    // Gold Display (Far Right)
+    const goldPanelW = 120;
+    const goldPanelX = rightPanelX + rightPanelW - goldPanelW - 28; // 1420 + 475 - 120 - 28 = 1747
+
+    // Materials Button (Center Right)
     const matW = 108;
     const matH = 34;
-    const matX = sortX - matW - 12;                       // 1759 - 108 - 12 = 1639
-    const matY = sortY;
+    const matX = goldPanelX - matW - 12; // 1747 - 108 - 12 = 1627
+    const matY = bottomRowY;
+
+    // Sort Bag Button (Left of Materials Button)
+    const sortW = 108;
+    const sortH = 34;
+    const sortX = matX - sortW - 12; // 1627 - 108 - 12 = 1507
+    const sortY = bottomRowY;
 
     // Click on MATERIALS button
     if (this.mouseX >= matX && this.mouseX <= matX + matW && this.mouseY >= matY && this.mouseY <= matY + matH) {
@@ -3344,20 +3353,20 @@ export class GameEngine {
       }
     }
 
-    // Check target Equipped Slots drop (centered around eqCenterX = 1550)
-    const eqCenterX = 1550;
+    // Check target Equipped Slots drop (left-aligned with inventory slots at eqLeftX = 1448)
+    const eqLeftX = 1448; // rightPanelX (1420) + 28
     const eqSlots: { slot: keyof GameEngine['equipment']; x: number; y: number }[] = [
-      { slot: 'helm', x: eqCenterX, y: 155 },
-      { slot: 'amulet', x: eqCenterX + 60, y: 155 },
-      { slot: 'weapon', x: eqCenterX - 60, y: 213 },
-      { slot: 'chest', x: eqCenterX, y: 213 },
-      { slot: 'shield', x: eqCenterX + 60, y: 213 },
-      { slot: 'gloves', x: eqCenterX - 60, y: 271 },
-      { slot: 'belt', x: eqCenterX, y: 271 },
-      { slot: 'ring1', x: eqCenterX + 60, y: 271 },
-      { slot: 'legs', x: eqCenterX, y: 329 },
-      { slot: 'ring2', x: eqCenterX + 60, y: 329 },
-      { slot: 'boots', x: eqCenterX, y: 387 }
+      { slot: 'helm', x: eqLeftX + 60, y: 155 },
+      { slot: 'amulet', x: eqLeftX + 120, y: 155 },
+      { slot: 'weapon', x: eqLeftX, y: 213 },
+      { slot: 'chest', x: eqLeftX + 60, y: 213 },
+      { slot: 'shield', x: eqLeftX + 120, y: 213 },
+      { slot: 'gloves', x: eqLeftX, y: 271 },
+      { slot: 'belt', x: eqLeftX + 60, y: 271 },
+      { slot: 'ring1', x: eqLeftX + 120, y: 271 },
+      { slot: 'legs', x: eqLeftX + 60, y: 329 },
+      { slot: 'ring2', x: eqLeftX + 120, y: 329 },
+      { slot: 'boots', x: eqLeftX + 60, y: 387 }
     ];
 
     for (const eq of eqSlots) {
@@ -7725,11 +7734,10 @@ export class GameEngine {
     const eqPanelH = 390;
     this.draw9Slice('mainPanel9-Slice', rightPanelX, eqPanelY, rightPanelW, eqPanelH);
 
-    // Equipment Header & Ornate design
-    this.drawOrnateSprite('ornateDesign8', rightPanelX + 165, eqPanelY + 8, 140, 18);
+    // Equipment Header
     this.ctx.fillStyle = '#fca5a5';
     this.ctx.font = this.getFont(10);
-    this.ctx.fillText('EQUIPMENT', rightPanelX + 175, eqPanelY + 40);
+    this.ctx.fillText('EQUIPMENT', rightPanelX + 175, eqPanelY + 36);
 
     // Close [X] Button (Top Right of Equipment Panel)
     const closeBtnX = rightPanelX + rightPanelW - 40;
@@ -7742,20 +7750,20 @@ export class GameEngine {
 
     this.drawOrnateSprite('dividerMiddle', rightPanelX + 20, eqPanelY + 48, rightPanelW - 40, 14);
 
-    // 3. Equipped slots (Paperdoll: 11 slots shifted left and down)
-    const eqCenterX = rightPanelX + 130; // 1550 (shifted left from 1633)
+    // 3. Equipped slots (Paperdoll: 11 slots aligned to left wall at eqLeftX = rightPanelX + 28 = 1448)
+    const eqLeftX = rightPanelX + 28; // Aligned with Inventory slots (1448)
     const eqSlots: { slot: keyof GameEngine['equipment']; label: string; x: number; y: number }[] = [
-      { slot: 'helm', label: 'HELM', x: eqCenterX, y: 155 },
-      { slot: 'amulet', label: 'AMULET', x: eqCenterX + 60, y: 155 },
-      { slot: 'weapon', label: 'WEAPON', x: eqCenterX - 60, y: 213 },
-      { slot: 'chest', label: 'CHEST', x: eqCenterX, y: 213 },
-      { slot: 'shield', label: 'SHIELD', x: eqCenterX + 60, y: 213 },
-      { slot: 'gloves', label: 'GLOVES', x: eqCenterX - 60, y: 271 },
-      { slot: 'belt', label: 'BELT', x: eqCenterX, y: 271 },
-      { slot: 'ring1', label: 'RING 1', x: eqCenterX + 60, y: 271 },
-      { slot: 'legs', label: 'LEGS', x: eqCenterX, y: 329 },
-      { slot: 'ring2', label: 'RING 2', x: eqCenterX + 60, y: 329 },
-      { slot: 'boots', label: 'BOOTS', x: eqCenterX, y: 387 }
+      { slot: 'helm', label: 'HELM', x: eqLeftX + 60, y: 155 },
+      { slot: 'amulet', label: 'AMULET', x: eqLeftX + 120, y: 155 },
+      { slot: 'weapon', label: 'WEAPON', x: eqLeftX, y: 213 },
+      { slot: 'chest', label: 'CHEST', x: eqLeftX + 60, y: 213 },
+      { slot: 'shield', label: 'SHIELD', x: eqLeftX + 120, y: 213 },
+      { slot: 'gloves', label: 'GLOVES', x: eqLeftX, y: 271 },
+      { slot: 'belt', label: 'BELT', x: eqLeftX + 60, y: 271 },
+      { slot: 'ring1', label: 'RING 1', x: eqLeftX + 120, y: 271 },
+      { slot: 'legs', label: 'LEGS', x: eqLeftX + 60, y: 329 },
+      { slot: 'ring2', label: 'RING 2', x: eqLeftX + 120, y: 329 },
+      { slot: 'boots', label: 'BOOTS', x: eqLeftX + 60, y: 387 }
     ];
 
     let hovered: EquipmentItem | null = null;
@@ -7813,11 +7821,10 @@ export class GameEngine {
     const invPanelH = 485;
     this.draw9Slice('mainPanel9-Slice', rightPanelX, invPanelY, rightPanelW, invPanelH);
 
-    // Satchel Header & Ornate design
-    this.drawOrnateSprite('ornateDesign8', rightPanelX + 165, invPanelY + 8, 140, 18);
+    // Satchel Header
     this.ctx.fillStyle = '#fca5a5';
     this.ctx.font = this.getFont(10);
-    this.ctx.fillText('INVENTORY', rightPanelX + 175, invPanelY + 40);
+    this.ctx.fillText('INVENTORY', rightPanelX + 175, invPanelY + 36);
 
     this.drawOrnateSprite('dividerMiddle', rightPanelX + 20, invPanelY + 48, rightPanelW - 40, 14);
 
@@ -7836,23 +7843,6 @@ export class GameEngine {
     this.ctx.font = this.getFont(8);
     this.ctx.textAlign = 'center';
     this.ctx.fillText('BAG', bagTabX + subTabW / 2, subTabY + 19);
-    this.ctx.textAlign = 'start';
-
-    // Gold Display inside Inventory Modal (Aligned at top-right of Inventory Panel)
-    const goldPanelX = rightPanelX + rightPanelW - 148;
-    const goldPanelY = subTabY;
-    const goldPanelW = 120;
-    const goldPanelH = 30;
-    this.draw9Slice('panelFrame9-Slice', goldPanelX, goldPanelY, goldPanelW, goldPanelH);
-
-    const goldCoinTex = this.textures.get('icon_gold');
-    if (goldCoinTex && goldCoinTex.complete && goldCoinTex.naturalWidth > 0) {
-      this.ctx.drawImage(goldCoinTex, goldPanelX + 8, goldPanelY + 7, 16, 16);
-    }
-    this.ctx.fillStyle = '#ffd60a';
-    this.ctx.font = this.getFont(7);
-    this.ctx.textAlign = 'right';
-    this.ctx.fillText(`${this.player.gold.toLocaleString()}`, goldPanelX + goldPanelW - 10, goldPanelY + 19);
     this.ctx.textAlign = 'start';
 
     // Grid Coordinates (Repositioned down and left for harmonic spacing)
@@ -7959,25 +7949,31 @@ export class GameEngine {
         this.ctx.restore();
       }
 
-      // Sort Bag Button (Encostado bem à direita e embaixo do painel)
-      const sortW = 108;
-      const sortH = 34;
-      const sortX = rightPanelX + rightPanelW - sortW - 28;
-      const sortY = invPanelY + invPanelH - 53;
-      const isHoverSort = this.mouseX >= sortX && this.mouseX <= sortX + sortW && this.mouseY >= sortY && this.mouseY <= sortY + sortH;
-      this.draw9Slice(isHoverSort ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', sortX, sortY, sortW, sortH);
+      // Bottom Controls Layout: [TRASH] ... [SORT BAG] [MATERIALS] [GOLD]
+      const bottomRowY = invPanelY + invPanelH - 53;
 
-      this.ctx.fillStyle = isHoverSort ? '#fef08a' : '#e2e8f0';
+      // 1. Gold Display (Far Right)
+      const goldPanelW = 120;
+      const goldPanelH = 34;
+      const goldPanelX = rightPanelX + rightPanelW - goldPanelW - 28; // 1747
+      const goldPanelY = bottomRowY;
+      this.draw9Slice('panelFrame9-Slice', goldPanelX, goldPanelY, goldPanelW, goldPanelH);
+
+      const goldCoinTex = this.textures.get('icon_gold');
+      if (goldCoinTex && goldCoinTex.complete && goldCoinTex.naturalWidth > 0) {
+        this.ctx.drawImage(goldCoinTex, goldPanelX + 8, goldPanelY + 9, 16, 16);
+      }
+      this.ctx.fillStyle = '#ffd60a';
       this.ctx.font = this.getFont(7);
-      this.ctx.textAlign = 'center';
-      this.ctx.fillText('SORT BAG', sortX + sortW / 2, sortY + 21);
+      this.ctx.textAlign = 'right';
+      this.ctx.fillText(`${this.player.gold.toLocaleString()}`, goldPanelX + goldPanelW - 10, goldPanelY + 21);
       this.ctx.textAlign = 'start';
 
-      // Materials Button (Posicionado logo à esquerda do botão SORT BAG)
+      // 2. Materials Button (Center Right, to the left of Gold)
       const matW = 108;
       const matH = 34;
-      const matX = sortX - matW - 12;
-      const matY = sortY;
+      const matX = goldPanelX - matW - 12; // 1627
+      const matY = bottomRowY;
       const isHoverMat = this.mouseX >= matX && this.mouseX <= matX + matW && this.mouseY >= matY && this.mouseY <= matY + matH;
       this.draw9Slice(isHoverMat ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', matX, matY, matW, matH);
 
@@ -7985,6 +7981,20 @@ export class GameEngine {
       this.ctx.font = this.getFont(7);
       this.ctx.textAlign = 'center';
       this.ctx.fillText('MATERIALS', matX + matW / 2, matY + 21);
+      this.ctx.textAlign = 'start';
+
+      // 3. Sort Bag Button (To the left of Materials Button)
+      const sortW = 108;
+      const sortH = 34;
+      const sortX = matX - sortW - 12; // 1507
+      const sortY = bottomRowY;
+      const isHoverSort = this.mouseX >= sortX && this.mouseX <= sortX + sortW && this.mouseY >= sortY && this.mouseY <= sortY + sortH;
+      this.draw9Slice(isHoverSort ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', sortX, sortY, sortW, sortH);
+
+      this.ctx.fillStyle = isHoverSort ? '#fef08a' : '#e2e8f0';
+      this.ctx.font = this.getFont(7);
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText('SORT BAG', sortX + sortW / 2, sortY + 21);
       this.ctx.textAlign = 'start';
     } else {
       // --- TAB 2: MATERIALS (Crafting Alloys & Arcane Essences) ---
@@ -8042,14 +8052,31 @@ export class GameEngine {
         this.ctx.fillText('CRAFTING MATERIAL', tipX + 14, tipY + 40);
       }
 
-      // Materials Tab: Botão de voltar para BAG (ou MATERIALS ativo) no rodapé
-      const sortW = 108;
-      const sortX = rightPanelX + rightPanelW - sortW - 28;
-      const sortY = invPanelY + invPanelH - 53;
+      // Materials Tab: Layout no rodapé: [SORT BAG / voltar] [MATERIALS] [GOLD]
+      const bottomRowY = invPanelY + invPanelH - 53;
+
+      // 1. Gold Display (Far Right)
+      const goldPanelW = 120;
+      const goldPanelH = 34;
+      const goldPanelX = rightPanelX + rightPanelW - goldPanelW - 28;
+      const goldPanelY = bottomRowY;
+      this.draw9Slice('panelFrame9-Slice', goldPanelX, goldPanelY, goldPanelW, goldPanelH);
+
+      const goldCoinTex = this.textures.get('icon_gold');
+      if (goldCoinTex && goldCoinTex.complete && goldCoinTex.naturalWidth > 0) {
+        this.ctx.drawImage(goldCoinTex, goldPanelX + 8, goldPanelY + 9, 16, 16);
+      }
+      this.ctx.fillStyle = '#ffd60a';
+      this.ctx.font = this.getFont(7);
+      this.ctx.textAlign = 'right';
+      this.ctx.fillText(`${this.player.gold.toLocaleString()}`, goldPanelX + goldPanelW - 10, goldPanelY + 21);
+      this.ctx.textAlign = 'start';
+
+      // 2. Materials Button (Active Tab)
       const matW = 108;
       const matH = 34;
-      const matX = sortX - matW - 12;
-      const matY = sortY;
+      const matX = goldPanelX - matW - 12;
+      const matY = bottomRowY;
 
       this.draw9Slice('buttonHovered9-Slice', matX, matY, matW, matH);
       this.ctx.fillStyle = '#fef08a';

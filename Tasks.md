@@ -6,6 +6,41 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
 
 ## 1. Backlog de Tarefas Planejadas
  
+### [TASK-108] Inversão de Lugares: Gold e Botão Sort Bag no Rodapé do Inventário (v0.1.137 ALPHA)
+- [x] **Troca de Posição entre o Gold e o Sort Bag:**
+  - O painel de exibição de **Gold** foi movido para o canto inferior direito (`rightPanelX + rightPanelW - goldPanelW - 28 = 1747`).
+  - O botão **MATERIALS** permanece no meio (`goldPanelX - matW - 12 = 1627`).
+  - O botão **SORT BAG** foi reposicionado à esquerda do botão `MATERIALS` (`matX - sortW - 12 = 1507`).
+  - Nova ordem no rodapé da direita para a esquerda: `[GOLD]` -> `[MATERIALS]` -> `[SORT BAG]` ... `[TRASH]`.
+  - Sincronizados os cliques de interação para as novas coordenadas em `handleInventoryMouseDown` e na renderização de ambas as abas (`BAG` e `MATERIALS`).
+
+---
+
+### [TASK-107] Alinhamento à Esquerda dos Slots do EQUIPMENT com o INVENTORY (v0.1.136 ALPHA)
+- [x] **Alinhamento dos Slots de Equipamento com a Grade do Inventário:**
+  - Deslocado todo o conjunto de slots da paperdoll de equipamentos para a esquerda até encostar na parede do modal, usando `eqLeftX = rightPanelX + 28 = 1448`.
+  - A primeira coluna de equipamentos (`WEAPON` e `GLOVES`, em `x = 1448`) agora fica perfeitamente alinhada na vertical com a primeira coluna de slots do `INVENTORY`.
+  - Sincronizados todos os handlers de interação: clique para arrastar (`handleInventoryMouseDown`), soltura de drag & drop (`handleInventoryMouseUp`) e menu de contexto com botão direito (`openContextMenuAt`).
+
+---
+
+### [TASK-106] Reposicionamento do Gold para a Parte Inferior do Inventário (v0.1.135 ALPHA)
+- [x] **Deslocamento do Painel de Gold para o Rodapé:**
+  - Removido o card de Gold do canto superior direito do painel de inventário (abaixo da linha do título).
+  - Posicionado o card de Gold na barra inferior, diretamente à esquerda do botão `MATERIALS` (`goldPanelX = matX - goldPanelW - 12`), alinhado verticalmente com os botões inferiores (`y: invPanelY + invPanelH - 53`, altura 34px).
+  - Mantido ícone de moeda e exibição do valor com formatação e tipografia proporcional.
+  - Sincronizada a exibição tanto na aba `BAG` quanto na aba `MATERIALS`.
+
+---
+
+### [TASK-105] Remoção dos Bordados Atrás dos Títulos INVENTORY e EQUIPMENT (v0.1.134 ALPHA)
+- [x] **Remoção dos Adornos Atrás dos Títulos:**
+  - Removido o bordado floral ornamental (`ornateDesign8`) renderizado atrás do título `EQUIPMENT` no topo do painel de equipamentos.
+  - Removido o bordado floral ornamental (`ornateDesign8`) renderizado atrás do título `INVENTORY` no topo do painel do inventário.
+  - Centralização vertical dos títulos ajustada suavemente (`y + 36px`) para conferir visual limpo, moderno e direto.
+
+---
+
 ### [TASK-104] Expansão da Capacidade do Inventário para 28 Slots (7x4 Colunas) (v0.1.133 ALPHA)
 - [x] **Expansão Horizontal da Grade de Itens da Bag:**
   - Adicionadas 2 novas colunas horizontais, preenchendo o espaço lateral direito do painel de inventário.
