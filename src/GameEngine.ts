@@ -2095,7 +2095,7 @@ export class GameEngine {
       const res = await fetch('/textures/ui/ornate/slices.json');
       this.uiSlices = await res.json();
       this.ornateSheet = new Image();
-      this.ornateSheet.src = '/textures/ui/ornate/DarkRedUISheet.png';
+      this.ornateSheet.src = `/textures/ui/ornate/DarkRedUISheet.png?v=${Date.now()}`;
       await new Promise<void>((resolve) => {
         if (!this.ornateSheet) return resolve();
         if (this.ornateSheet.complete) return resolve();
@@ -6724,21 +6724,31 @@ export class GameEngine {
     this.drawOrnateSprite('ornateDesign2', 26, 20, 36, 18);
     this.drawOrnateSprite('ornateDesign4', this.canvas.width - 62, 20, 36, 18);
 
-    // Level & Title Banner + Gold Counter next to map name
+    // Map Name & Zone Details (Clean horizontal layout, vertically centered with 4px lift)
+    // Lifted by 4px (y: 32) for optical balance with tab buttons
+    const barCenterY = 32;
+    let curInfoX = 70;
+
+    // 1. Area Name (Red highlight)
     this.ctx.font = this.getFont(10);
     const mapNameText = this.currentZone.name.toUpperCase();
     this.ctx.fillStyle = '#f87171';
-    this.ctx.fillText(mapNameText, 70, 32);
+    this.ctx.textBaseline = 'middle';
+    this.ctx.fillText(mapNameText, curInfoX, barCenterY);
+    curInfoX += this.ctx.measureText(mapNameText).width + 24;
 
-    const mapNameW = this.ctx.measureText(mapNameText).width;
-    const goldX = 70 + mapNameW + 16;
-    this.ctx.font = this.getFont(9);
-    this.ctx.fillStyle = '#ffd60a';
-    this.ctx.fillText(`•   GOLD: ${this.player.gold}`, goldX, 32);
-
+    // 2. World Tier
+    this.ctx.font = this.getFont(8);
     this.ctx.fillStyle = '#94a3b8';
-    this.ctx.font = this.getFont(7);
-    this.ctx.fillText(`LVL ${this.player.level} • WT ${this.player.worldTier} • ${this.currentZone.isTown ? 'SAFE ZONE' : `AREA LVL ${this.currentZone.levelReq}`}`, 70, 48);
+    const wtText = `WT: ${this.player.worldTier}`;
+    this.ctx.fillText(wtText, curInfoX, barCenterY);
+    curInfoX += this.ctx.measureText(wtText).width + 24;
+
+    // 3. Item Level / Area Level (or SAFE ZONE if town)
+    const ilvlText = this.currentZone.isTown ? 'SAFE ZONE' : `iLvl: ${this.currentZone.levelReq || 1}`;
+    this.ctx.fillStyle = this.currentZone.isTown ? '#4ade80' : '#e2e8f0';
+    this.ctx.fillText(ilvlText, curInfoX, barCenterY);
+    this.ctx.textBaseline = 'alphabetic'; // Reset to default
 
     // Top Navigation Tabs (COMBAT, MAP) - Centered dynamically based on canvas.width
     const midX = Math.floor(this.canvas.width / 2);
@@ -6803,26 +6813,28 @@ export class GameEngine {
     if (this.activeView === 'game') {
       const vPanelX = 16;
       const vPanelY = 68;
-      const vPanelW = 340;
-      const vPanelH = 112;
+      const vPanelW = 420;
+      const vPanelH = 116;
       this.draw9Slice('mainPanel9-Slice', vPanelX, vPanelY, vPanelW, vPanelH);
 
-      // HP Bar (Centered nicely inside panel)
+      // HP Bar (Generous width and height to comfortably enclose scaled font)
       const barX = vPanelX + 16;
       const barW = vPanelW - 32;
-      const barH = 14;
+      const barH = 22;
+      const barSpacing = 30;
 
-      // HP Track
-      this.draw3SliceHorizontal('roundedBarFrame', barX, vPanelY + 12, barW, barH);
+      // 1. HP Track (Preenchimentos desenhados PRIMEIRO com raios arredondados para acompanhar a curvatura da moldura)
+      const hpY = vPanelY + 14;
+      const innerRadius = Math.round(barH / 2); // Raio perfeitamente arredondado
       const hpPct = Math.max(0, Math.min(1, this.player.hp / this.player.maxHp));
       if (hpPct > 0) {
-        const fillW = Math.max(4, (barW - 6) * hpPct);
+        const fillW = Math.max(8, (barW - 4) * hpPct);
         this.ctx.fillStyle = '#dc2626';
         this.ctx.beginPath();
         if (typeof this.ctx.roundRect === 'function') {
-          this.ctx.roundRect(barX + 3, vPanelY + 14, fillW, barH - 4, 3);
+          this.ctx.roundRect(barX + 2, hpY + 1, fillW, barH - 2, innerRadius);
         } else {
-          this.ctx.rect(barX + 3, vPanelY + 14, fillW, barH - 4);
+          this.ctx.rect(barX + 2, hpY + 1, fillW, barH - 2);
         }
         this.ctx.fill();
       }
@@ -6831,44 +6843,47 @@ export class GameEngine {
       if (this.player.maxEnergyShield > 0 && !this.player.hasEldritchBattery) {
         const esPct = Math.max(0, Math.min(1, this.player.energyShield / this.player.maxEnergyShield));
         if (esPct > 0) {
-          const esW = Math.max(4, (barW - 6) * esPct);
+          const esW = Math.max(8, (barW - 4) * esPct);
           this.ctx.save();
           this.ctx.fillStyle = 'rgba(56, 189, 248, 0.65)';
           this.ctx.beginPath();
           if (typeof this.ctx.roundRect === 'function') {
-            this.ctx.roundRect(barX + 3, vPanelY + 14, esW, barH - 4, 3);
+            this.ctx.roundRect(barX + 2, hpY + 1, esW, barH - 2, innerRadius);
           } else {
-            this.ctx.rect(barX + 3, vPanelY + 14, esW, barH - 4);
+            this.ctx.rect(barX + 2, hpY + 1, esW, barH - 2);
           }
           this.ctx.fill();
 
           // Lighter highlight top strip
           this.ctx.fillStyle = 'rgba(186, 230, 253, 0.9)';
-          this.ctx.fillRect(barX + 3, vPanelY + 14, esW, 2);
+          this.ctx.fillRect(barX + 6, hpY + 3, Math.max(0, esW - 12), 2);
           this.ctx.restore();
         }
       }
+
+      // Moldura desenhada POR CIMA do preenchimento colorido
+      this.draw3SliceHorizontal('roundedBarFrame', barX, hpY, barW, barH);
 
       this.ctx.fillStyle = '#ffffff';
       this.ctx.font = this.getFont(8);
       this.ctx.textAlign = 'center';
       if (this.player.maxEnergyShield > 0 && !this.player.hasEldritchBattery) {
-        this.ctx.fillText(`${Math.round(this.player.hp)} / ${this.player.maxHp} HP  |  ${Math.round(this.player.energyShield)} / ${Math.round(this.player.maxEnergyShield)} ES`, barX + barW / 2, vPanelY + 23);
+        this.ctx.fillText(`${Math.round(this.player.hp)} / ${this.player.maxHp} HP  |  ${Math.round(this.player.energyShield)} / ${Math.round(this.player.maxEnergyShield)} ES`, barX + barW / 2, hpY + 16);
       } else {
-        this.ctx.fillText(`${Math.round(this.player.hp)} / ${this.player.maxHp} HP`, barX + barW / 2, vPanelY + 23);
+        this.ctx.fillText(`${Math.round(this.player.hp)} / ${this.player.maxHp} HP`, barX + barW / 2, hpY + 16);
       }
 
-      // Mana Bar
-      this.draw3SliceHorizontal('roundedBarFrame', barX, vPanelY + 34, barW, barH);
+      // 2. Mana Bar (Preenchimentos PRIMEIRO com raios arredondados)
+      const manaY = hpY + barSpacing;
       const manaPct = Math.max(0, Math.min(1, this.player.mana / this.player.maxMana));
       if (manaPct > 0) {
-        const fillW = Math.max(4, (barW - 6) * manaPct);
+        const fillW = Math.max(8, (barW - 4) * manaPct);
         this.ctx.fillStyle = '#2563eb';
         this.ctx.beginPath();
         if (typeof this.ctx.roundRect === 'function') {
-          this.ctx.roundRect(barX + 3, vPanelY + 36, fillW, barH - 4, 3);
+          this.ctx.roundRect(barX + 2, manaY + 1, fillW, barH - 2, innerRadius);
         } else {
-          this.ctx.rect(barX + 3, vPanelY + 36, fillW, barH - 4);
+          this.ctx.rect(barX + 2, manaY + 1, fillW, barH - 2);
         }
         this.ctx.fill();
       }
@@ -6877,73 +6892,59 @@ export class GameEngine {
       if (this.player.maxEnergyShield > 0 && this.player.hasEldritchBattery) {
         const esPct = Math.max(0, Math.min(1, this.player.energyShield / this.player.maxEnergyShield));
         if (esPct > 0) {
-          const esW = Math.max(4, (barW - 6) * esPct);
+          const esW = Math.max(8, (barW - 4) * esPct);
           this.ctx.save();
           this.ctx.fillStyle = 'rgba(56, 189, 248, 0.65)';
           this.ctx.beginPath();
           if (typeof this.ctx.roundRect === 'function') {
-            this.ctx.roundRect(barX + 3, vPanelY + 36, esW, barH - 4, 3);
+            this.ctx.roundRect(barX + 2, manaY + 1, esW, barH - 2, innerRadius);
           } else {
-            this.ctx.rect(barX + 3, vPanelY + 36, esW, barH - 4);
+            this.ctx.rect(barX + 2, manaY + 1, esW, barH - 2);
           }
           this.ctx.fill();
 
           // Lighter highlight top strip
           this.ctx.fillStyle = 'rgba(186, 230, 253, 0.9)';
-          this.ctx.fillRect(barX + 3, vPanelY + 36, esW, 2);
+          this.ctx.fillRect(barX + 6, manaY + 3, Math.max(0, esW - 12), 2);
           this.ctx.restore();
         }
       }
+
+      // Moldura de Mana POR CIMA
+      this.draw3SliceHorizontal('roundedBarFrame', barX, manaY, barW, barH);
 
       this.ctx.fillStyle = '#ffffff';
       this.ctx.font = this.getFont(8);
       if (this.player.hasBloodMagic) {
         this.ctx.fillStyle = '#ef4444';
-        this.ctx.fillText('0 MP', barX + barW / 2, vPanelY + 45);
+        this.ctx.fillText('0 MP', barX + barW / 2, manaY + 16);
       } else if (this.player.maxEnergyShield > 0 && this.player.hasEldritchBattery) {
-        this.ctx.fillText(`${Math.round(this.player.mana)} / ${this.player.maxMana} MP  |  ${Math.round(this.player.energyShield)} / ${Math.round(this.player.maxEnergyShield)} ES`, barX + barW / 2, vPanelY + 45);
+        this.ctx.fillText(`${Math.round(this.player.mana)} / ${this.player.maxMana} MP  |  ${Math.round(this.player.energyShield)} / ${Math.round(this.player.maxEnergyShield)} ES`, barX + barW / 2, manaY + 16);
       } else {
-        this.ctx.fillText(`${Math.round(this.player.mana)} / ${this.player.maxMana} MP`, barX + barW / 2, vPanelY + 45);
+        this.ctx.fillText(`${Math.round(this.player.mana)} / ${this.player.maxMana} MP`, barX + barW / 2, manaY + 16);
       }
 
-      // XP Bar
-      this.draw3SliceHorizontal('roundedBarFrame', barX, vPanelY + 56, barW, barH);
+      // 3. XP Bar (Preenchimento PRIMEIRO com raios arredondados)
+      const xpY = manaY + barSpacing;
       const xpPct = Math.max(0, Math.min(1, this.player.currentXp / this.player.nextLevelXp));
       if (xpPct > 0) {
-        const fillW = Math.max(4, (barW - 6) * xpPct);
+        const fillW = Math.max(8, (barW - 4) * xpPct);
         this.ctx.fillStyle = '#d97706';
         this.ctx.beginPath();
         if (typeof this.ctx.roundRect === 'function') {
-          this.ctx.roundRect(barX + 3, vPanelY + 58, fillW, barH - 4, 3);
+          this.ctx.roundRect(barX + 2, xpY + 1, fillW, barH - 2, innerRadius);
         } else {
-          this.ctx.rect(barX + 3, vPanelY + 58, fillW, barH - 4);
+          this.ctx.rect(barX + 2, xpY + 1, fillW, barH - 2);
         }
         this.ctx.fill();
       }
 
+      // Moldura de XP POR CIMA
+      this.draw3SliceHorizontal('roundedBarFrame', barX, xpY, barW, barH);
+
       this.ctx.fillStyle = '#fef08a';
       this.ctx.font = this.getFont(8);
-      this.ctx.fillText(`LVL ${this.player.level} • XP ${Math.round(this.player.currentXp)} / ${Math.round(this.player.nextLevelXp)} (${Math.floor(xpPct * 100)}%)`, barX + barW / 2, vPanelY + 67);
-
-      // Class and Ascendancy indicator below XP bar (Centered with generous 8px font)
-      const curClass = this.characterClasses[this.selectedClassIndex] || this.characterClasses[0];
-      const activeAscNames = this.selectedAscendancyIds
-        .map(id => {
-          for (const cls of this.characterClasses) {
-            const found = cls.ascendancies.find(a => a.id === id);
-            if (found) return found.name.toUpperCase();
-          }
-          return null;
-        })
-        .filter(Boolean)
-        .join(' / ');
-
-      this.ctx.fillStyle = '#fca5a5';
-      this.ctx.font = this.getFont(8);
-      const classDisplayText = activeAscNames
-        ? `${curClass.name.toUpperCase()} • ${activeAscNames}`
-        : curClass.name.toUpperCase();
-      this.ctx.fillText(classDisplayText, vPanelX + vPanelW / 2, vPanelY + 94);
+      this.ctx.fillText(`LVL ${this.player.level}   XP ${Math.round(this.player.currentXp)} / ${Math.round(this.player.nextLevelXp)} (${Math.floor(xpPct * 100)}%)`, barX + barW / 2, xpY + 16);
       this.ctx.textAlign = 'left';
 
       // Negative Status Debuffs (Player Debuff Bar - Horizontal Row of Sockets)
@@ -7827,6 +7828,23 @@ export class GameEngine {
       this.ctx.textAlign = 'start';
     }
 
+    // Gold Display inside Inventory Modal (Aligned at top-right of Inventory Panel)
+    const goldPanelX = rightPanelX + rightPanelW - 148;
+    const goldPanelY = subTabY;
+    const goldPanelW = 120;
+    const goldPanelH = 30;
+    this.draw9Slice('panelFrame9-Slice', goldPanelX, goldPanelY, goldPanelW, goldPanelH);
+
+    const goldCoinTex = this.textures.get('icon_gold');
+    if (goldCoinTex && goldCoinTex.complete && goldCoinTex.naturalWidth > 0) {
+      this.ctx.drawImage(goldCoinTex, goldPanelX + 8, goldPanelY + 7, 16, 16);
+    }
+    this.ctx.fillStyle = '#ffd60a';
+    this.ctx.font = this.getFont(7);
+    this.ctx.textAlign = 'right';
+    this.ctx.fillText(`${this.player.gold.toLocaleString()}`, goldPanelX + goldPanelW - 10, goldPanelY + 19);
+    this.ctx.textAlign = 'start';
+
     // Grid Coordinates (Repositioned down and left for harmonic spacing)
     const slotSize = 48;
     const gap = 12;
@@ -7972,7 +7990,7 @@ export class GameEngine {
 
         // Amount Badge right next to the material slot (shifted right by 16px)
         this.ctx.fillStyle = '#fef08a';
-        this.ctx.font = this.getFont(10);
+        this.ctx.font = this.getFont(7);
         this.ctx.fillText(`x${mat.count}`, gridStartX + 64, ry + 29);
 
         // Hover detection on the material slot / item entry
@@ -8919,7 +8937,7 @@ export class GameEngine {
       const slotY = innerY + 105;
       const slotSize = 120;
       const isSlotHover = this.mouseX >= slotX && this.mouseX <= slotX + slotSize && this.mouseY >= slotY && this.mouseY <= slotY + slotSize;
-      const slotFrame = (this.forgeRefineItem && isSlotHover) ? 'buttonHovered9-Slice' : 'panelFrame9-Slice';
+      const slotFrame = 'panelFrame9-Slice';
       this.draw9Slice(slotFrame, slotX, slotY, slotSize, slotSize);
 
       if (!this.forgeRefineItem) {
@@ -9002,22 +9020,31 @@ export class GameEngine {
         this.ctx.fillStyle = '#60a5fa';
         this.ctx.font = this.getFont(7);
         const cumPct = ((currentLvl + (req.isMaxLevel ? 0 : 1)) * 1.5).toFixed(1);
-        this.ctx.fillText(`• Stat Scaling: +${cumPct}% Cumulative Base Attributes (+1.5% next level)`, rightX + 24, py);
+        this.ctx.fillText(`Stat Scaling: +${cumPct}% Cumulative Base Attributes`, rightX + 24, py);
+        py += 16;
+        this.ctx.fillText(`(+1.5% next level)`, rightX + 24, py);
 
         py += 24;
         const rateColor = req.successRate >= 90 ? '#4ade80' : (req.successRate >= 50 ? '#facc15' : (req.successRate >= 20 ? '#fb923c' : '#ef4444'));
         this.ctx.fillStyle = rateColor;
         this.ctx.font = this.getFont(8);
-        this.ctx.fillText(`• Success Rate: ${req.successRate.toFixed(1)}%`, rightX + 24, py);
+        this.ctx.fillText(`Success Rate: ${req.successRate.toFixed(1)}%`, rightX + 24, py);
 
         py += 24;
         this.ctx.fillStyle = req.targetLevel >= 5 ? '#ef4444' : '#94a3b8';
         this.ctx.font = this.getFont(7);
-        this.ctx.fillText(`• Penalty on Failure: ${req.penaltyDesc}`, rightX + 24, py);
+        if (req.penaltyDesc.includes('(-1 Level on fail)')) {
+          const parts = req.penaltyDesc.split('(-1 Level on fail)');
+          this.ctx.fillText(`Penalty on Failure: ${parts[0].trim()}`, rightX + 24, py);
+          py += 16;
+          this.ctx.fillText(`(-1 Level on fail)`, rightX + 24, py);
+        } else {
+          this.ctx.fillText(`Penalty on Failure: ${req.penaltyDesc}`, rightX + 24, py);
+        }
 
-        py += 14;
+        py += 20;
         this.drawOrnateSprite('dividerMiddle', rightX + 20, py, rightW - 40, 8);
-        py += 22;
+        py += 30; // Mais respiro antes da seção inferior para não encostar na linha divisória
 
         this.ctx.fillStyle = '#fef08a';
         this.ctx.font = this.getFont(8);
@@ -9056,7 +9083,7 @@ export class GameEngine {
         const canAffordGold = this.player.gold >= req.goldCost;
         this.ctx.fillStyle = canAffordGold ? '#ffd60a' : '#ef4444';
         this.ctx.font = this.getFont(8);
-        this.ctx.fillText(`• Gold Fee: ${req.goldCost} Gold (Your Gold: ${this.player.gold} Gold)`, rightX + 24, py);
+        this.ctx.fillText(`Gold Fee: ${req.goldCost} Gold`, rightX + 24, py);
 
         if (item.isRefineLocked) {
           py += 26;
@@ -9113,13 +9140,12 @@ export class GameEngine {
 
       this.drawOrnateSprite('dividerMiddle', innerX + 20, innerY + 76, innerW - 40, 10);
 
-      // Left: Dismantle Slot (120x120) - SOBER when empty (no hover glow)
+      // Left: Dismantle Slot (120x120) - Always sober bordered slot (panelFrame9-Slice), no red hover glow
       const slotX = innerX + 80;
       const slotY = innerY + 105;
       const slotSize = 120;
       const isSlotHover = this.mouseX >= slotX && this.mouseX <= slotX + slotSize && this.mouseY >= slotY && this.mouseY <= slotY + slotSize;
-      const slotFrame = (this.forgeSalvageItem && isSlotHover) ? 'buttonHovered9-Slice' : 'panelFrame9-Slice';
-      this.draw9Slice(slotFrame, slotX, slotY, slotSize, slotSize);
+      this.draw9Slice('panelFrame9-Slice', slotX, slotY, slotSize, slotSize);
 
       if (!this.forgeSalvageItem) {
         this.ctx.fillStyle = '#64748b';
@@ -9209,10 +9235,10 @@ export class GameEngine {
 
         py += 24;
         const yieldParts: string[] = [];
-        if (sYield.ironScraps > 0) yieldParts.push(`• Iron Scraps: ~${sYield.ironScraps}`);
-        if (sYield.arcaneDust > 0) yieldParts.push(`• Arcane Dust: ~${sYield.arcaneDust}`);
-        if (sYield.forgedIngot > 0) yieldParts.push(`• Forged Ingot: ~${sYield.forgedIngot}`);
-        if (sYield.voidCore > 0) yieldParts.push(`• Void Core: ~${sYield.voidCore}`);
+        if (sYield.ironScraps > 0) yieldParts.push(`Iron Scraps: ~${sYield.ironScraps}`);
+        if (sYield.arcaneDust > 0) yieldParts.push(`Arcane Dust: ~${sYield.arcaneDust}`);
+        if (sYield.forgedIngot > 0) yieldParts.push(`Forged Ingot: ~${sYield.forgedIngot}`);
+        if (sYield.voidCore > 0) yieldParts.push(`Void Core: ~${sYield.voidCore}`);
 
         this.ctx.fillStyle = '#e2e8f0';
         this.ctx.font = this.getFont(7);
@@ -9220,22 +9246,24 @@ export class GameEngine {
 
         py += 24;
         this.drawOrnateSprite('dividerMiddle', rightX + 20, py, rightW - 40, 8);
-        py += 24;
+        py += 32; // Mais respiro antes do texto para não encostar na linha divisória
 
         const canAffordFee = this.player.gold >= sYield.goldFee;
         this.ctx.fillStyle = canAffordFee ? '#ffd60a' : '#ef4444';
         this.ctx.font = this.getFont(8);
-        this.ctx.fillText(`• Blacksmith Service Fee: ${sYield.goldFee} Gold (Your Gold: ${this.player.gold} Gold)`, rightX + 24, py);
+        this.ctx.fillText(`Blacksmith Service Fee: ${sYield.goldFee} Gold`, rightX + 24, py);
 
-        py += 26;
+        py += 28;
         if (item.isLocked) {
           this.ctx.fillStyle = '#ef4444';
           this.ctx.font = this.getFont(8);
           this.ctx.fillText('LOCKED: ITEM IS FAVORITED! UNLOCK BEFORE DISMANTLING.', rightX + 24, py);
         } else {
-          this.ctx.fillStyle = '#4ade80';
+          this.ctx.fillStyle = '#ffffff';
           this.ctx.font = this.getFont(7);
-          this.ctx.fillText('READY: Item will be destroyed and alloys deposited into materials vault.', rightX + 24, py);
+          this.ctx.fillText('READY: Item will be destroyed and alloys deposited', rightX + 24, py);
+          py += 18;
+          this.ctx.fillText('into materials vault.', rightX + 24, py);
         }
       }
 
@@ -9290,7 +9318,7 @@ export class GameEngine {
       const slot1X = innerX + 32;
       const slot1Y = innerY + 115;
       const isS1Hover = this.mouseX >= slot1X && this.mouseX <= slot1X + sSize && this.mouseY >= slot1Y && this.mouseY <= slot1Y + sSize;
-      const s1Frame = (this.forgeTaintTargetItem && isS1Hover) ? 'buttonHovered9-Slice' : 'panelFrame9-Slice';
+      const s1Frame = 'panelFrame9-Slice';
       this.draw9Slice(s1Frame, slot1X, slot1Y, sSize, sSize);
 
       this.ctx.fillStyle = '#fef08a';
@@ -9350,7 +9378,7 @@ export class GameEngine {
       const slot2X = innerX + 32;
       const slot2Y = innerY + 300;
       const isS2Hover = this.mouseX >= slot2X && this.mouseX <= slot2X + sSize && this.mouseY >= slot2Y && this.mouseY <= slot2Y + sSize;
-      const s2Frame = (this.forgeTaintSacrificeItem && isS2Hover) ? 'buttonHovered9-Slice' : 'panelFrame9-Slice';
+      const s2Frame = 'panelFrame9-Slice';
       this.draw9Slice(s2Frame, slot2X, slot2Y, sSize, sSize);
 
       if (!this.forgeTaintSacrificeItem) {
@@ -9418,22 +9446,22 @@ export class GameEngine {
 
       this.ctx.fillStyle = '#4ade80';
       this.ctx.font = this.getFont(7);
-      this.ctx.fillText('• 10.0% - ELDRITCH AWAKENING (MAX +10, +35% ALL STATS, BURST)', rightX + 20, py);
+      this.ctx.fillText('10.0% - ELDRITCH AWAKENING (MAX +10, +35% ALL STATS, BURST)', rightX + 20, py);
 
       py += 32;
       this.ctx.fillStyle = '#facc15';
       this.ctx.font = this.getFont(7);
-      this.ctx.fillText('• 25.0% - TWISTED MUTATION (MAX +10, +15% COSMIC DMG, LOCKED)', rightX + 20, py);
+      this.ctx.fillText('25.0% - TWISTED MUTATION (MAX +10, +15% COSMIC DMG, LOCKED)', rightX + 20, py);
 
       py += 32;
       this.ctx.fillStyle = '#fb923c';
       this.ctx.font = this.getFont(7);
-      this.ctx.fillText('• 30.0% - CORRUPTED STASIS (RESETS REFINEMENT TO +0)', rightX + 20, py);
+      this.ctx.fillText('30.0% - CORRUPTED STASIS (RESETS REFINEMENT TO +0)', rightX + 20, py);
 
       py += 32;
       this.ctx.fillStyle = '#ef4444';
       this.ctx.font = this.getFont(7);
-      this.ctx.fillText('• 35.0% - COSMIC SURGE (RESETS REFINEMENT TO +0 & REROLLS 1 AFFIX)', rightX + 20, py);
+      this.ctx.fillText('35.0% - COSMIC SURGE (RESETS REFINEMENT TO +0 & REROLLS 1 AFFIX)', rightX + 20, py);
 
       py += 24;
       this.drawOrnateSprite('dividerMiddle', rightX + 16, py, rightW - 32, 8);
@@ -9443,13 +9471,13 @@ export class GameEngine {
       const canAffordRitual = this.player.gold >= fee;
       this.ctx.fillStyle = canAffordRitual ? '#ffd60a' : '#ef4444';
       this.ctx.font = this.getFont(7);
-      this.ctx.fillText(`• Ritual Service Fee: ${fee} Gold (Your Gold: ${this.player.gold} Gold)`, rightX + 20, py);
+      this.ctx.fillText(`Ritual Service Fee: ${fee} Gold`, rightX + 20, py);
 
       py += 28;
       this.ctx.fillStyle = '#94a3b8';
       this.ctx.font = this.getFont(7);
-      this.ctx.fillText('• Sacrificial unique relic will be consumed permanently', rightX + 20, py);
-      this.ctx.fillText('  upon ritual execution.', rightX + 20, py + 18);
+      this.ctx.fillText('Sacrificial unique relic will be consumed permanently', rightX + 20, py);
+      this.ctx.fillText('upon ritual execution.', rightX + 20, py + 18);
 
       // Action Button: RITUAL (Moved all the way down to bottom right of inner modal)
       const btnW = 260;

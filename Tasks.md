@@ -6,6 +6,120 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
 
 ## 1. Backlog de Tarefas Planejadas
  
+### [TASK-101] Remoção Completa das Bolinhas (Bullets) no Ferreiro (Refine, Salvage, Taint) (v0.1.130 ALPHA)
+- [x] **Eliminação Total de Bolinhas (`•`) nas Três Abas da Forja:**
+  - **Aba Salvage:** Removidas as bolinhas antes dos nomes dos materiais (`Iron Scraps`, `Arcane Dust`, etc.) e antes de `Blacksmith Service Fee:`.
+  - **Aba Refine:** Removidas as bolinhas antes de `Stat Scaling:`, `Success Rate:`, `Penalty on Failure:` e `Gold Fee:`.
+  - **Aba Taint:** Removidas as bolinhas antes das 4 probabilidades percentuais do ritual, antes de `Ritual Service Fee:` e do aviso de consumo da relíquia de sacrifício. Também purgado o trecho redundante `(Your Gold: X Gold)`.
+  - Layout de texto 100% limpo, sem nenhum caractere de bullet point.
+
+---
+
+### [TASK-100] Quebras de Linha e Diagramação da Aba Refine do Ferreiro (v0.1.129 ALPHA)
+- [x] **Ajuste de Quebras de Linha e Espaçamentos no Refine:**
+  - Quebrada a linha do texto azul de **Stat Scaling** logo após `Attributes`, exibindo `(+1.5% next level)` na linha de baixo.
+  - Quebrada a linha do aviso de **Penalty on Failure** antes de `(-1 Level on fail)` para nunca mais estourar a borda da janela.
+  - Espaçamento vertical abaixo da linha divisória ampliado para 30px, descendo as 3 linhas inferiores (`REQUIRED INSUMOS`, lista de materiais e `• Gold Fee:`) com respiro perfeito.
+  - Removido o trecho redundante `(Your Gold: X Gold)` do `Gold Fee:`.
+
+---
+
+### [TASK-99] Respiro Vertical no Salvage e Remoção de Hover Vermelho nos Slots do Ferreiro (v0.1.128 ALPHA)
+- [x] **Afastamento da Linha Divisória no Salvage:**
+  - Espaçamento vertical entre o divisor ornamental e a linha `• Blacksmith Service Fee:` aumentado de 24px para 32px, eliminando qualquer colisão com a linha.
+  - Espaçamento para o bloco de texto `READY:` ampliado para 28px, garantindo respiro e diagramação balanceada.
+- [x] **Slots Sempre Bordados e Sem Hover Vermelho:**
+  - Removido o efeito de botão vermelho pressionado/hover (`buttonHovered9-Slice`) de todos os slots de forja (Refine, Salvage, Taint Target e Taint Sacrifice).
+  - Todos os slots mantêm a moldura bordada nobre original (`panelFrame9-Slice`), limpa e elegante mesmo com o mouse por cima.
+
+---
+
+### [TASK-98] Limpeza e Quebra de Linha na Aba Salvage do Blacksmith (v0.1.127 ALPHA)
+- [x] **Remoção de Redundância e Quebra de Linha:**
+  - Removido o trecho `(Your Gold: X Gold)` da linha `• Blacksmith Service Fee: X Gold`, mantendo a exibição direta da taxa de serviço.
+  - O texto de status pronto para desmanche foi convertido para **cor branca** (`#ffffff`).
+  - Adicionada quebra de linha elegante antes de `into materials vault.`:
+    - Linha 1: `READY: Item will be destroyed and alloys deposited`
+    - Linha 2: `into materials vault.`
+  - Previne qualquer estouro lateral na janela do ferreiro, com respiro visual equilibrado.
+
+---
+
+### [TASK-97] Padronização e Redução da Fonte de Materials e Gold no Inventário (v0.1.126 ALPHA)
+- [x] **Harmonização do Tamanho de Fonte no Inventário:**
+  - Quantidade de materiais na aba `MATERIALS` ajustada de `getFont(10)` para `getFont(7)`.
+  - Exibição de Gold no topo do painel de Inventário ajustada de `getFont(8)` para `getFont(7)`.
+  - Ambos utilizam rigorosamente o sistema dinâmico `getFont()` respeitando o slider de `Font Scale` das configurações com encaixe perfeito dentro dos slots e molduras.
+
+---
+
+### [TASK-96] Ajuste Fino de Elevação Óptica dos Textos da Barra Superior (v0.1.125 ALPHA)
+- [x] **Elevação de 4px na Barra Superior:**
+  - Posição vertical dos 3 textos (`Nome da Área`, `WT: X`, `iLvl: X` / `SAFE ZONE`) subida em 4px (de `y: 36px` para `y: 32px`).
+  - Alinhamento óptico perfeito com o centro dos botões de navegação (`COMBAT` / `MAP`) e os ornamentos das pontas.
+
+---
+
+### [TASK-95] Layout Horizontal Alinhado da Barra Superior (Nome, WT e iLvl) (v0.1.124 ALPHA)
+- [x] **Alinhamento Centralizado na Esquerda da Barra Superior:**
+  - O nome da área (`OAKHAVEN TOWN` etc.) agora fica perfeitamente centralizado verticalmente na barra superior à esquerda (`y: 36px` / `textBaseline: middle`).
+  - Seguindo horizontalmente para a direita em linha contínua:
+    - Exibe `WT: X` com espaçamento e cor neutra elegante.
+    - Exibe `iLvl: X` (ou `SAFE ZONE` em verde quando em cidade).
+  - Elimina a antiga quebra de duas linhas espremidas, criando uma visualização limpa, espaçosa e moderna.
+
+---
+
+### [TASK-94] Curvatura Arredondada nas Pontas das Barras de Vitais (v0.1.123 ALPHA)
+- [x] **Barras Arredondadas (Pill Shape) por Trás da Moldura:**
+  - O desenho das barras de HP, ES, MP e XP agora utiliza `roundRect` com raio dinâmico `innerRadius = barH / 2` (11px).
+  - O preenchimento nas extremidades esquerda e direita passa a ter o mesmo formato arredondado da moldura chanfrada (`roundedBarFrame`), preenchendo 100% da cavidade sem cortar reto e sem deixar frestas vazias na ponta.
+
+---
+
+### [TASK-93] Recorte e Transparência do Miolo da Moldura das Barras (v0.1.122 ALPHA)
+- [x] **Miolo Transparente em `roundedBarFrame`:**
+  - Extraído e processado o spritesheet `public/textures/ui/ornate/DarkRedUISheet.png`.
+  - Removido o preenchimento preto sólido interno que existia dentro da moldura, tornando todo o miolo 100% transparente.
+  - A moldura agora atua como uma janela vazada real: as barras coloridas de HP, ES, MP e XP desenhadas por trás aparecem perfeitamente através da abertura, enquanto os chanfros e relevos vermelhos cobrem as bordas com acabamento pixel-perfect.
+
+---
+
+### [TASK-92] Camadas Z-Index das Barras de Vitais (Moldura por Cima dos Preenchimentos) (v0.1.121 ALPHA)
+- [x] **Ordem Estrita de Renderização das Barras:**
+  - O preenchimento colorido (vermelho de HP, azul ciano de ES, azul royal de MP e âmbar de XP) agora é desenhado **primeiro**.
+  - A moldura 3-slice (`roundedBarFrame`) é desenhada **por cima** das cores, contornando e encaixando os preenchimentos com perfeição sem vazamento.
+  - O texto com os valores numéricos é renderizado na camada superior final para máxima nitidez e legibilidade.
+
+---
+
+### [TASK-91] Expansão e Enquadramento das Barras de HP/MP/XP para Font Scale (v0.1.120 ALPHA)
+- [x] **Barras e Modal Alinhados ao Font Scale:**
+  - Largura do modal expandida de 340px para 420px, e altura para 116px, oferecendo folga lateral e vertical generosa.
+  - Altura de cada barra aumentada de 14px para 22px (`roundedBarFrame`), permitindo que as fontes escaladas caibam 100% dentro do corpo das barras sem transbordar bordas.
+  - Espaçamento vertical e alinhamento do texto perfeitamente centralizados dentro de cada trilho (HP, MP e XP).
+
+---
+
+### [TASK-90] Limpeza do Card de Vitais HP/MP na Cena do Jogo (v0.1.119 ALPHA)
+- [x] **Remoção de Classe, Path e Bolinhas:**
+  - Removida a linha inferior que exibia a classe e as ascendências (`WARRIOR • BERSERKER / JUGGERNAUT`).
+  - Removida a bolinha divisória (`•`) da linha de XP, exibindo agora `LVL 50   XP 770 / 1704636 (0%)`.
+  - Altura do painel de vitais reduzida de 112px para 88px, tornando o HUD mais compacto, leve e sem poluição visual.
+
+---
+
+### [TASK-89] Limpeza da Barra Superior e Migração de Gold para o Inventário (v0.1.118 ALPHA)
+- [x] **Limpeza Estrita da Barra Superior:**
+  - Removido o contador de Gold e a bolinha amarela da barra superior da cena.
+  - Removido o level do player (`LVL X`) da barra superior (evitando redundância com o modal de vitais HP/MP).
+  - Removidas todas as bolinhas separadoras (`•`) da barra superior, utilizando espaçamento limpo e elegante entre o World Tier e o status da zona (`WT 1   SAFE ZONE` ou `WT 1   AREA LVL X`).
+- [x] **Amostragem de Gold dentro do Modal de Inventário:**
+  - Criado slot/box dedicado para exibição do Gold do jogador no painel de Inventário (`INVENTORY`), alinhado no topo à direita na mesma linha das abas `BAG` e `MATERIALS`.
+  - Exibe o ícone de moeda dourada e a quantia formatada (`player.gold.toLocaleString()`) em dourado com moldura 9-slice.
+
+---
+
 ### [TASK-88] Setas Direcionais no Spellbook, Reset com Gold e Limpeza do Topo do Path of Destiny (v0.1.113 ALPHA)
 - [x] **Setas Direcionais Diablo 2 no Spellbook:**
   - Substituídas as antigas linhas pontilhadas pelas **mesmas setas sólidas com pontas de flecha direcionais** utilizadas no Path of Destiny.
