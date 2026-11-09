@@ -630,6 +630,9 @@ export class GameEngine {
 
   // Subsystems
   public passiveTree: PassiveTree = new PassiveTree();
+  public static readonly INVENTORY_SLOT_COUNT = 28;
+  public static readonly INVENTORY_COLS = 7;
+  public static readonly INVENTORY_ROWS = 4;
   public inventory: (EquipmentItem | null)[] = [];
   public equipment: {
     helm: EquipmentItem | null;
@@ -923,8 +926,8 @@ export class GameEngine {
       e.rotation = 0;
     });
 
-    // Inventory 20 slots (5x4 grid)
-    for (let i = 0; i < 20; i++) this.inventory.push(null);
+    // Inventory 28 slots (7x4 grid)
+    for (let i = 0; i < GameEngine.INVENTORY_SLOT_COUNT; i++) this.inventory.push(null);
 
     // Setup network packet listener for Multiplayer sync
     const p2p = MultiplayerP2PManager.getInstance();
@@ -1110,7 +1113,7 @@ export class GameEngine {
       this.equipment = { ...this.equipment, ...save.equipment };
     }
     if (Array.isArray(save.inventory)) {
-      for (let i = 0; i < 20; i++) {
+      for (let i = 0; i < GameEngine.INVENTORY_SLOT_COUNT; i++) {
         this.inventory[i] = save.inventory[i] || null;
       }
     }
@@ -2924,7 +2927,7 @@ export class GameEngine {
               {
                 label: 'Unequip',
                 action: () => {
-                  const emptyIdx = this.inventory.slice(0, 20).findIndex(s => s === null);
+                  const emptyIdx = this.inventory.slice(0, GameEngine.INVENTORY_SLOT_COUNT).findIndex(s => s === null);
                   if (emptyIdx !== -1) {
                     this.inventory[emptyIdx] = this.equipment[eq.slot];
                     this.equipment[eq.slot] = null;
@@ -2947,17 +2950,17 @@ export class GameEngine {
       }
     }
 
-    // 2. Check Inventory Grid (5x4 = 20 slots at Satchel panel)
+    // 2. Check Inventory Grid (7x4 = 28 slots at Satchel panel)
     if (this.satchelTab !== 'bag') return;
 
     const gridStartX = 1448;
-    const gridStartY = 600;
+    const gridStartY = 660;
     const slotSize = 48;
     const gap = 12;
 
-    for (let i = 0; i < 20; i++) {
-      const col = i % 5;
-      const row = Math.floor(i / 5);
+    for (let i = 0; i < GameEngine.INVENTORY_SLOT_COUNT; i++) {
+      const col = i % GameEngine.INVENTORY_COLS;
+      const row = Math.floor(i / GameEngine.INVENTORY_COLS);
       const sx = gridStartX + col * (slotSize + gap);
       const sy = gridStartY + row * (slotSize + gap);
 
@@ -3107,7 +3110,7 @@ export class GameEngine {
           const buyBtnY = cy + cardH - buyBtnH - 12;
 
           if (this.mouseX >= buyBtnX && this.mouseX <= buyBtnX + buyBtnW && this.mouseY >= buyBtnY && this.mouseY <= buyBtnY + buyBtnH) {
-            const emptyIdx = this.inventory.slice(0, 20).findIndex(s => s === null);
+            const emptyIdx = this.inventory.slice(0, GameEngine.INVENTORY_SLOT_COUNT).findIndex(s => s === null);
             if (emptyIdx === -1) {
               audio.play('ui_reject', 0.8);
               return;
@@ -3152,31 +3155,53 @@ export class GameEngine {
       }
     }
 
-    // Satchel Sub-Tabs: BAG and MATERIALS (rightPanelX = 1420, invPanelY = 480)
-    const subTabY = 480 + 68;
+    // Coordinates of Bottom Row Controls (rightPanelX = 1420, rightPanelW = 475, invPanelY = 480, invPanelH = 485)
+    const rightPanelX = 1420;
+    const rightPanelW = 475;
+    const invPanelY = 480;
+    const invPanelH = 485;
+
+    // Sub-Tab BAG (Top-Left): 1420 + 28 = 1448
+    const subTabY = invPanelY + 68;
     const subTabW = 100;
     const subTabH = 30;
-    const subTabGap = 8;
-    const subTabStartX = 1420 + 28;
-    for (let t = 0; t < 2; t++) {
-      const tx = subTabStartX + t * (subTabW + subTabGap);
-      if (this.mouseX >= tx && this.mouseX <= tx + subTabW && this.mouseY >= subTabY && this.mouseY <= subTabY + subTabH) {
-        audio.play('ui_click', 0.6);
-        this.satchelTab = t === 0 ? 'bag' : 'materials';
-        return;
-      }
+    const bagTabX = rightPanelX + 28;
+    if (this.mouseX >= bagTabX && this.mouseX <= bagTabX + subTabW && this.mouseY >= subTabY && this.mouseY <= subTabY + subTabH) {
+      audio.play('ui_click', 0.6);
+      this.satchelTab = 'bag';
+      return;
     }
+
+    // Sort Bag Button & Materials Button (Bottom-Right aligned)
+    const sortW = 108;
+    const sortH = 34;
+    const sortX = rightPanelX + rightPanelW - sortW - 28; // 1420 + 475 - 108 - 28 = 1759
+    const sortY = invPanelY + invPanelH - 53;             // 480 + 485 - 53 = 912
+
+    const matW = 108;
+    const matH = 34;
+    const matX = sortX - matW - 12;                       // 1759 - 108 - 12 = 1639
+    const matY = sortY;
+
+    // Click on MATERIALS button
+    if (this.mouseX >= matX && this.mouseX <= matX + matW && this.mouseY >= matY && this.mouseY <= matY + matH) {
+      audio.play('ui_click', 0.6);
+      this.satchelTab = 'materials';
+      return;
+    }
+
+    // Trash / Confirm Button (Bottom-Left aligned)
+    const trashX = rightPanelX + 28;
+    const trashY = invPanelY + invPanelH - 58;
+    const trashSize = 44;
 
     if (this.satchelTab === 'bag') {
       const gridStartX = 1448;
-      const gridStartY = 600;
+      const gridStartY = 660;
       const slotSize = 48;
       const gap = 12;
 
-      // Trash / Confirm Button (Aligned with column 1 at 1448, y: 856, size: 44)
-      const trashX = gridStartX;
-      const trashY = gridStartY + 4 * (slotSize + gap) + 16;
-      const trashSize = 44;
+      // Trash / Confirm Button click
       if (this.mouseX >= trashX && this.mouseX <= trashX + trashSize && this.mouseY >= trashY && this.mouseY <= trashY + trashSize) {
         if (!this.isDiscardMode) {
           // Enter Discard Mode
@@ -3207,9 +3232,9 @@ export class GameEngine {
       }
 
       // Check Inventory Grid slots
-      for (let i = 0; i < 20; i++) {
-        const col = i % 5;
-        const row = Math.floor(i / 5);
+      for (let i = 0; i < GameEngine.INVENTORY_SLOT_COUNT; i++) {
+        const col = i % GameEngine.INVENTORY_COLS;
+        const row = Math.floor(i / GameEngine.INVENTORY_COLS);
         const sx = gridStartX + col * (slotSize + gap);
         const sy = gridStartY + row * (slotSize + gap);
 
@@ -3241,22 +3266,18 @@ export class GameEngine {
         }
       }
 
-      // Sort Bag Button (aligned right under column 5: 1448 + 288 - 108 = 1628, y: 861 to 895)
-      const sortX = 1448 + 288 - 108;
-      const sortY = 600 + 4 * (slotSize + gap) + 16 + 5;
-      const sortW = 108;
-      const sortH = 34;
+      // Sort Bag Button click (Bottom-Right: 1759, y: 912)
       if (this.mouseX >= sortX && this.mouseX <= sortX + sortW && this.mouseY >= sortY && this.mouseY <= sortY + sortH) {
         audio.play('ui_click', 0.6);
         // If in discard mode, exit discard mode before sorting
         this.isDiscardMode = false;
         this.markedForDiscard.clear();
-        const existing = this.inventory.slice(0, 20).filter((item): item is EquipmentItem => item !== null);
+        const existing = this.inventory.slice(0, GameEngine.INVENTORY_SLOT_COUNT).filter((item): item is EquipmentItem => item !== null);
         existing.sort((a, b) => {
           const order: Record<string, number> = { 'Unique': 0, 'Rare': 1, 'Magic': 2, 'Normal': 3 };
           return (order[a.rarity] ?? 99) - (order[b.rarity] ?? 99);
         });
-        for (let i = 0; i < 20; i++) {
+        for (let i = 0; i < GameEngine.INVENTORY_SLOT_COUNT; i++) {
           this.inventory[i] = existing[i] || null;
         }
       }
@@ -3268,9 +3289,9 @@ export class GameEngine {
     const dragged = this.draggedItem;
     this.draggedItem = null;
 
-    // Check Trash Slot drop (x: 1448, y: 856, size: 44 - Satchel panel)
-    const trashX = 1448;
-    const trashY = 600 + 4 * (48 + 12) + 16;
+    // Check Trash Slot drop (x: rightPanelX + 28 = 1448, y: invPanelY + invPanelH - 58 = 907, size: 44 - Satchel panel)
+    const trashX = 1420 + 28;
+    const trashY = 480 + 485 - 58;
     const trashSize = 44;
     if (this.satchelTab === 'bag' && this.mouseX >= trashX && this.mouseX <= trashX + trashSize && this.mouseY >= trashY && this.mouseY <= trashY + trashSize) {
       if (dragged.item.isLocked) {
@@ -3355,15 +3376,15 @@ export class GameEngine {
       }
     }
 
-    // Check target Inventory Grid drop (Satchel panel at 1448, 600)
+    // Check target Inventory Grid drop (Satchel panel at 1448, 660)
     if (this.satchelTab === 'bag') {
       const gridStartX = 1448;
-      const gridStartY = 600;
+      const gridStartY = 660;
       const slotSize = 48;
       const gap = 12;
-      for (let i = 0; i < 20; i++) {
-        const col = i % 5;
-        const row = Math.floor(i / 5);
+      for (let i = 0; i < GameEngine.INVENTORY_SLOT_COUNT; i++) {
+        const col = i % GameEngine.INVENTORY_COLS;
+        const row = Math.floor(i / GameEngine.INVENTORY_COLS);
         const sx = gridStartX + col * (slotSize + gap);
         const sy = gridStartY + row * (slotSize + gap);
 
@@ -3852,8 +3873,8 @@ export class GameEngine {
           this.player.gold += Math.round(baseGold * tierGoldMult);
           this.addExperience(Math.round(baseExp * tierExpMult));
 
-          // Drop gear in inventory (strictly slots 0..19)
-          const emptySlot = this.inventory.slice(0, 20).findIndex(slot => slot === null);
+          // Drop gear in inventory (strictly slots 0..INVENTORY_SLOT_COUNT-1)
+          const emptySlot = this.inventory.slice(0, GameEngine.INVENTORY_SLOT_COUNT).findIndex(slot => slot === null);
           if (emptySlot !== -1) {
             let shouldDrop = false;
             let dropRarity: 'Normal' | 'Magic' | 'Rare' | 'Unique' | undefined = undefined;
@@ -4646,7 +4667,7 @@ export class GameEngine {
         });
       }
 
-      const emptySlot = this.inventory.slice(0, 20).findIndex(slot => slot === null);
+      const emptySlot = this.inventory.slice(0, GameEngine.INVENTORY_SLOT_COUNT).findIndex(slot => slot === null);
       if (emptySlot !== -1 && (m.isMiniBoss || Math.random() < 0.4)) {
         const dropRarity = m.isBoss ? 'Unique' : (m.isMiniBoss ? 'Rare' : undefined);
         const zoneLvl = Math.max(1, this.currentZone.levelReq || 1);
@@ -7800,33 +7821,22 @@ export class GameEngine {
 
     this.drawOrnateSprite('dividerMiddle', rightPanelX + 20, invPanelY + 48, rightPanelW - 40, 14);
 
-    // Satchel Sub-Tabs: BAG and MATERIALS (Sober, elegant 9-slice tabs)
+    // Satchel Sub-Tab: BAG (Top Left of Inventory panel)
     const subTabY = invPanelY + 68;
     const subTabW = 100;
     const subTabH = 30;
-    const subTabGap = 8;
-    const subTabStartX = rightPanelX + 28;
+    const bagTabX = rightPanelX + 28;
 
-    const subTabs: { id: 'bag' | 'materials'; label: string }[] = [
-      { id: 'bag', label: 'BAG' },
-      { id: 'materials', label: 'MATERIALS' }
-    ];
+    const isBagActive = this.satchelTab === 'bag';
+    const isBagHover = this.mouseX >= bagTabX && this.mouseX <= bagTabX + subTabW && this.mouseY >= subTabY && this.mouseY <= subTabY + subTabH;
+    const bagFrame = (isBagActive || isBagHover) ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice';
+    this.draw9Slice(bagFrame, bagTabX, subTabY, subTabW, subTabH);
 
-    for (let t = 0; t < subTabs.length; t++) {
-      const tab = subTabs[t];
-      const tx = subTabStartX + t * (subTabW + subTabGap);
-      const isActive = this.satchelTab === tab.id;
-      const isHover = this.mouseX >= tx && this.mouseX <= tx + subTabW && this.mouseY >= subTabY && this.mouseY <= subTabY + subTabH;
-
-      const frame = (isActive || isHover) ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice';
-      this.draw9Slice(frame, tx, subTabY, subTabW, subTabH);
-
-      this.ctx.fillStyle = isActive ? '#fef08a' : (isHover ? '#ffffff' : '#94a3b8');
-      this.ctx.font = this.getFont(8);
-      this.ctx.textAlign = 'center';
-      this.ctx.fillText(tab.label, tx + subTabW / 2, subTabY + 19);
-      this.ctx.textAlign = 'start';
-    }
+    this.ctx.fillStyle = isBagActive ? '#fef08a' : (isBagHover ? '#ffffff' : '#94a3b8');
+    this.ctx.font = this.getFont(8);
+    this.ctx.textAlign = 'center';
+    this.ctx.fillText('BAG', bagTabX + subTabW / 2, subTabY + 19);
+    this.ctx.textAlign = 'start';
 
     // Gold Display inside Inventory Modal (Aligned at top-right of Inventory Panel)
     const goldPanelX = rightPanelX + rightPanelW - 148;
@@ -7848,15 +7858,14 @@ export class GameEngine {
     // Grid Coordinates (Repositioned down and left for harmonic spacing)
     const slotSize = 48;
     const gap = 12;
-    const gridTotalW = 5 * slotSize + 4 * gap; // 288px
     const gridStartX = rightPanelX + 28; // Shifted left to align with tabs (1448)
-    const gridStartY = invPanelY + 120;  // Shifted down (600)
+    const gridStartY = invPanelY + 180;  // Shifted down close to bottom buttons (660)
 
     if (this.satchelTab === 'bag') {
-      // --- TAB 1: BAG (20 Slots Grid, Trash and Sort) ---
-      for (let i = 0; i < 20; i++) {
-        const col = i % 5;
-        const row = Math.floor(i / 5);
+      // --- TAB 1: BAG (28 Slots Grid, Trash and Sort) ---
+      for (let i = 0; i < GameEngine.INVENTORY_SLOT_COUNT; i++) {
+        const col = i % GameEngine.INVENTORY_COLS;
+        const row = Math.floor(i / GameEngine.INVENTORY_COLS);
         const sx = gridStartX + col * (slotSize + gap);
         const sy = gridStartY + row * (slotSize + gap);
 
@@ -7905,9 +7914,9 @@ export class GameEngine {
         }
       }
 
-      // Trash / Confirm Discard Button (Aligned with column 1)
-      const trashX = gridStartX;
-      const trashY = gridStartY + 4 * (slotSize + gap) + 16;
+      // Trash / Confirm Discard Button (Encostado bem embaixo e à esquerda do painel)
+      const trashX = rightPanelX + 28;
+      const trashY = invPanelY + invPanelH - 58; // Encostado na base inferior
       const trashSize = 44;
       const isHoverTrash = this.mouseX >= trashX && this.mouseX <= trashX + trashSize && this.mouseY >= trashY && this.mouseY <= trashY + trashSize;
       const trashBtnFrame = (this.isDiscardMode || isHoverTrash) ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice';
@@ -7950,11 +7959,11 @@ export class GameEngine {
         this.ctx.restore();
       }
 
-      // Sort Bag Button (Right-aligned under column 5)
+      // Sort Bag Button (Encostado bem à direita e embaixo do painel)
       const sortW = 108;
       const sortH = 34;
-      const sortX = gridStartX + gridTotalW - sortW;
-      const sortY = trashY + 5;
+      const sortX = rightPanelX + rightPanelW - sortW - 28;
+      const sortY = invPanelY + invPanelH - 53;
       const isHoverSort = this.mouseX >= sortX && this.mouseX <= sortX + sortW && this.mouseY >= sortY && this.mouseY <= sortY + sortH;
       this.draw9Slice(isHoverSort ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', sortX, sortY, sortW, sortH);
 
@@ -7962,6 +7971,20 @@ export class GameEngine {
       this.ctx.font = this.getFont(7);
       this.ctx.textAlign = 'center';
       this.ctx.fillText('SORT BAG', sortX + sortW / 2, sortY + 21);
+      this.ctx.textAlign = 'start';
+
+      // Materials Button (Posicionado logo à esquerda do botão SORT BAG)
+      const matW = 108;
+      const matH = 34;
+      const matX = sortX - matW - 12;
+      const matY = sortY;
+      const isHoverMat = this.mouseX >= matX && this.mouseX <= matX + matW && this.mouseY >= matY && this.mouseY <= matY + matH;
+      this.draw9Slice(isHoverMat ? 'buttonHovered9-Slice' : 'buttonNormal9-Slice', matX, matY, matW, matH);
+
+      this.ctx.fillStyle = isHoverMat ? '#ffffff' : '#94a3b8';
+      this.ctx.font = this.getFont(7);
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText('MATERIALS', matX + matW / 2, matY + 21);
       this.ctx.textAlign = 'start';
     } else {
       // --- TAB 2: MATERIALS (Crafting Alloys & Arcane Essences) ---
@@ -8018,6 +8041,22 @@ export class GameEngine {
         this.ctx.font = this.getFont(7);
         this.ctx.fillText('CRAFTING MATERIAL', tipX + 14, tipY + 40);
       }
+
+      // Materials Tab: Botão de voltar para BAG (ou MATERIALS ativo) no rodapé
+      const sortW = 108;
+      const sortX = rightPanelX + rightPanelW - sortW - 28;
+      const sortY = invPanelY + invPanelH - 53;
+      const matW = 108;
+      const matH = 34;
+      const matX = sortX - matW - 12;
+      const matY = sortY;
+
+      this.draw9Slice('buttonHovered9-Slice', matX, matY, matW, matH);
+      this.ctx.fillStyle = '#fef08a';
+      this.ctx.font = this.getFont(7);
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText('MATERIALS', matX + matW / 2, matY + 21);
+      this.ctx.textAlign = 'start';
     }
 
     // 6b. CENTER NPC INTERACTION MODAL (When talking to a Town NPC)
@@ -8061,7 +8100,16 @@ export class GameEngine {
         if (leftX < 16) leftX = 16;
 
         const rightX = leftX + cardW + gap;
-        const topY = this.mouseY + 18;
+        let topY = this.mouseY + 18;
+        // Check estimated tooltip height so dual cards stay aligned and flip together if near bottom
+        const hasImplicit = !!(hovered.implicit && hovered.implicit.value);
+        const lineCount = (hasImplicit ? 1 : 0) + (hovered.prefixes?.length || 0) + (hovered.suffixes?.length || 0) + (hovered.isTainted && hovered.taintedPower ? 1 : 0);
+        const estH = Math.max(90, Math.round(52 * scaleFactor) + lineCount * Math.round(Math.max(7, Math.round(9 * scaleFactor)) * 1.8) + 20);
+        if (topY + estH > this.canvas.height - 16) {
+          if (this.mouseY - estH - 18 >= 16) {
+            topY = this.mouseY - estH - 18;
+          }
+        }
 
         // Draw Hovered Bag Item on the Left
         this.drawItemTooltip(hovered, leftX, topY, false);
@@ -8395,7 +8443,7 @@ export class GameEngine {
   }
 
   public returnItemToSatchel(item: EquipmentItem): boolean {
-    const emptySlot = this.inventory.slice(0, 20).findIndex(s => s === null);
+    const emptySlot = this.inventory.slice(0, GameEngine.INVENTORY_SLOT_COUNT).findIndex(s => s === null);
     if (emptySlot !== -1) {
       this.inventory[emptySlot] = item;
       return true;
@@ -8656,7 +8704,7 @@ export class GameEngine {
     let totalFee = 0;
     let count = 0;
 
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < GameEngine.INVENTORY_SLOT_COUNT; i++) {
       const item = this.inventory[i];
       if (item && item.rarity === targetRarity && !item.isLocked && item.slot !== 'potion') {
         const sYield = ItemGenerator.calculateSalvageYield(item);
@@ -8679,7 +8727,7 @@ export class GameEngine {
 
     this.player.gold -= totalFee;
 
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < GameEngine.INVENTORY_SLOT_COUNT; i++) {
       const item = this.inventory[i];
       if (item && item.rarity === targetRarity && !item.isLocked && item.slot !== 'potion') {
         const sYield = ItemGenerator.calculateSalvageYield(item);
@@ -9530,15 +9578,20 @@ export class GameEngine {
     const headerH = Math.round((isComparison ? 66 : 52) * scaleFactor);
     const tooltipH = Math.max(90, headerH + lineCount * lineH + 20);
 
-    // Screen bounds clamping
+    // Screen bounds clamping: ensure tooltip doesn't overlap mouse when clamped up from bottom edge
     let x = rawX;
     let y = rawY;
 
+    // If positioning below cursor would overflow the bottom, place above or clamp safely
+    if (y + tooltipH > this.canvas.height - 16) {
+      if (rawY - tooltipH - 12 >= 16) {
+        y = rawY - tooltipH - 12;
+      } else {
+        y = Math.max(16, this.canvas.height - tooltipH - 16);
+      }
+    }
     if (x + tooltipW > this.canvas.width - 16) {
       x = Math.max(16, this.canvas.width - tooltipW - 16);
-    }
-    if (y + tooltipH > this.canvas.height - 16) {
-      y = Math.max(16, this.canvas.height - tooltipH - 16);
     }
     x = Math.max(16, x);
     y = Math.max(16, y);
@@ -13166,7 +13219,7 @@ export class GameEngine {
       allocatedPassiveNodes: [],
       passivePointsAvailable: 0,
       equipment: {},
-      inventory: Array(20).fill(null),
+      inventory: Array(GameEngine.INVENTORY_SLOT_COUNT).fill(null),
       unlockedWaypoints: ['act1_stage1'],
       clearedWaypoints: [],
       createdAt: Date.now(),
@@ -13253,7 +13306,7 @@ export class GameEngine {
     if (char.equipment) {
       this.equipment = { ...this.equipment, ...char.equipment };
     }
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < GameEngine.INVENTORY_SLOT_COUNT; i++) {
       this.inventory[i] = (char.inventory && char.inventory[i]) || null;
     }
 

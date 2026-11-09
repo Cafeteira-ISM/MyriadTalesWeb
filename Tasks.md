@@ -6,6 +6,35 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
 
 ## 1. Backlog de Tarefas Planejadas
  
+### [TASK-104] Expansão da Capacidade do Inventário para 28 Slots (7x4 Colunas) (v0.1.133 ALPHA)
+- [x] **Expansão Horizontal da Grade de Itens da Bag:**
+  - Adicionadas 2 novas colunas horizontais, preenchendo o espaço lateral direito do painel de inventário.
+  - A grade agora é composta por 7 colunas e 4 linhas (`GameEngine.INVENTORY_COLS = 7`, `GameEngine.INVENTORY_ROWS = 4`), totalizando 28 slots (`GameEngine.INVENTORY_SLOT_COUNT = 28`).
+  - Largura total da grade perfeitamente harmonizada no painel: `7 * 48px + 6 * 12px = 408px` (ocupando de forma centralizada e elegante os 475px do painel).
+- [x] **Sincronização de Todos os Subsistemas do Inventário:**
+  - Sincronizados todos os loops e métodos: inicialização de slots vazios, carregamento de saves locais e nuvem (`loadAccount`, `loadCharacterData`), salvamento de personagens, ordenação (`sort bag`), descarte (`trash`), salvamento em lote no ferreiro (`batch salvage`), drop de monstros e baús, menu de contexto com botão direito e manipulação de drag & drop.
+
+---
+
+### [TASK-103] Reposicionamento da Grade de Slots do Inventário e Correção de Tooltips (v0.1.132 ALPHA)
+- [x] **Abaixamento da Grade de Slots do Inventário (Bag):**
+  - Grid de 20 slots movido para baixo (`gridStartY` ajustado de `invPanelY + 120` para `invPanelY + 180`, ou `660`), aproximando a grade dos botões inferiores (`TRASH`, `MATERIALS` e `SORT BAG`).
+  - Sincronizados todos os handlers de interação: clique esquerdo/descarte (`handleInventoryMouseDown`), clique direito de menu de contexto (`handleContextMenu`) e soltura de drag & drop (`handleInventoryMouseUp`) para usar `gridStartY = 660`.
+- [x] **Renderização Inteligente da Tooltip contra Overflow:**
+  - Corrigido o cálculo de posicionamento vertical da tooltip: quando os slots inferiores forem inspecionados ou o cursor estiver próximo à base da tela, a tooltip inverte suavemente para cima do cursor (`topY = rawY - tooltipH - 12`) em vez de ser esmagada contra o rodapé ou cobrir o slot hovered.
+  - Sincronizada a verificação nas janelas de comparação com Shift (`drawItemTooltip` duplo) para manter ambos os cards alinhados sem ultrapassar os limites da tela.
+
+---
+
+### [TASK-102] Reorganização do Rodapé do Inventário (Sort Bag, Trash e Botão Materials) (v0.1.131 ALPHA)
+- [x] **Reposicionamento dos Botões no Inventário:**
+  - **Sort Bag:** Encostado perfeitamente no canto inferior direito do painel de inventário (`rightPanelX + rightPanelW - sortW - 28`, `invPanelY + invPanelH - 53`).
+  - **Botão Excluir Item (Trash):** Descido para ficar encostado no canto inferior esquerdo do painel (`trashY = invPanelY + invPanelH - 58`), perfeitamente alinhado com a base.
+  - **Botão MATERIALS:** Removido do topo e posicionado no rodapé, logo à esquerda do botão `SORT BAG` (`sortX - matW - 12`).
+  - Atualizados os hitboxes e triggers de clique e drag & drop para as novas coordenadas nos dois estados.
+
+---
+
 ### [TASK-101] Remoção Completa das Bolinhas (Bullets) no Ferreiro (Refine, Salvage, Taint) (v0.1.130 ALPHA)
 - [x] **Eliminação Total de Bolinhas (`•`) nas Três Abas da Forja:**
   - **Aba Salvage:** Removidas as bolinhas antes dos nomes dos materiais (`Iron Scraps`, `Arcane Dust`, etc.) e antes de `Blacksmith Service Fee:`.
