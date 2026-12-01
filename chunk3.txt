@@ -1,0 +1,404 @@
+local function launchProjectile(startWorldX, startWorldY, targetWorldX, targetWorldY, weaponType, onHitSkeleton)
+    local proj = Instance.new("ImageLabel")
+    proj.Size = UDim2.new(0, 32, 0, 32)
+    proj.AnchorPoint = Vector2.new(0.5, 0.5)
+    proj.Position = UDim2.new(0, startWorldX, 0, startWorldY)
+    proj.BackgroundTransparency = 1
+    proj.ResampleMode = Enum.ResamplerMode.Pixelated
+    proj.ZIndex = 4000
+    proj.Parent = worldContainer
+
+    local deltaX = targetWorldX - startWorldX
+    local deltaY = targetWorldY - startWorldY
+    local distAim = math.sqrt(deltaX * deltaX + deltaY * deltaY)
+    if distAim < 5 then distAim = 5 end
+
+    local dirX = deltaX / distAim
+    local dirY = deltaY / distAim
+    local angle = math.deg(math.atan2(dirY, dirX))
+
+    if weaponType == "wooden_bow" then
+        proj.Image = Assets.Projectiles.arrow_wood
+        proj.Rotation = angle - 26.5
+    else
+        proj.Image = Assets.Projectiles.magic_orb
+        proj.Rotation = angle
+    end
+
+    local function spawnImpactEffect(hitX, hitY)
+        if weaponType == "arcane_staff" then
+            local fx = Instance.new("ImageLabel")
+            fx.Size = UDim2.new(0, 36, 0, 36)
+            fx.AnchorPoint = Vector2.new(0.5, 0.5)
+            fx.Position = UDim2.new(0, hitX, 0, hitY)
+            fx.BackgroundTransparency = 1
+            fx.Image = Assets.Projectiles.magic_impact
+            fx.ResampleMode = Enum.ResamplerMode.Pixelated
+            fx.ZIndex = 4005
+            fx.Parent = worldContainer
+
+            local burstTween = TweenService:Create(fx, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+                Size = UDim2.new(0, 56, 0, 56),
+                ImageTransparency = 1
+            })
+            burstTween:Play()
+            burstTween.Completed:Connect(function() fx:Destroy() end)
+        end
+    end
+
+    -- Balística / Física contínua com detecção de colisão no trajeto
+    local currentX = startWorldX
+    local currentY = startWorldY
+    local speed = 680 -- pixels por segundo
+    local maxRange = math.max(distAim, 650) -- viaja no mínimo até onde mirou ou até o alcance máximo
+    local traveled = 0
+    local isTerminated = false
+
+    local conn
+    conn = RunService.RenderStepped:Connect(function(dt)
+        if isTerminated then
+            conn:Disconnect()
+            return
+        end
+
+        local stepDist = speed * dt
+        currentX = currentX + dirX * stepDist
+        currentY = currentY + dirY * stepDist
+        traveled = traveled + stepDist
+        proj.Position = UDim2.new(0, currentX, 0, currentY)
+
+        -- Checagem de colisão contínua com a caixa de acerto do Esqueleto
+        if skeletonData.isAlive then
+            local skelScreenX, skelScreenY = gridToScreen(skeletonData.gx, skeletonData.gy)
+            local skelCenterY = skelScreenY - 36 -- centro do tronco do monstro
+            local distToSkel = math.sqrt((currentX - skelScreenX)^2 + (currentY - skelCenterY)^2)
+            
+            -- Raio de colisão de 34 pixels cobre o corpo inteiro da sprite 2D
+            if distToSkel <= 34 then
+                isTerminated = true
+                conn:Disconnect()
+                proj:Destroy()
+                spawnImpactEffect(currentX, currentY)
+                if onHitSkeleton then onHitSkeleton() end
+                return
+            end
+        end
+
+        -- Se atingiu o alcance máximo ou o destino final sem colidir
+        if traveled >= maxRange then
+            isTerminated = true
+            conn:Disconnect()
+            proj:Destroy()
+            spawnImpactEffect(currentX, currentY)
+        end
+    end)
+end
+
+-- AÇÃO DE ATAQUE BÁSICO (VINCULADO AO BOTÃO DIREITO DO MOUSE)
+local function performBasicAttack(targetWorldX, targetWorldY)
+    if playerState.attackCooldown > 0 then return end
+    local eqKey = _G.equippedWeaponKey or "iron_sword"
+    if eqKey == "none" then return end
+
+    playerState.attackCooldown = 0.45
+
+    -- Calcula se vira para esquerda ou direita olhando para o alvo mirado
+    local pScreenX, pScreenY = gridToScreen(playerState.gx, playerState.gy)
+    if targetWorldX < pScreenX and not playerState.facingLeft then
+        playerState.facingLeft = true
+        updateSpriteOrientation(true)
+    elseif targetWorldX > pScreenX and playerState.facingLeft then
+        playerState.facingLeft = false
+        updateSpriteOrientation(false)
+    end
+
+    -- Animação rápida de ataque no player
+    local swingTween = TweenService:Create(playerWeapon, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+        Position = UDim2.new(0.5, playerState.facingLeft and -8 or 8, 0.5, -4)
+    })
+    local returnTween = TweenService:Create(playerWeapon, TweenInfo.new(0.18), {
+        Position = UDim2.new(0.5, 0, 0.5, 0)
+    })
+    swingTween:Play()
+    swingTween.Completed:Connect(function() returnTween:Play() end)
+
+    local function applyDamageToSkeleton()
+        if not skeletonData.isAlive then return end
+        local isCrit = math.random(1, 100) <= 25
+        local dmg = math.random(18, 34) * (isCrit and 2 or 1)
+        skeletonData.hp = math.max(0, skeletonData.hp - dmg)
+
+        local skelScreenX, skelScreenY = gridToScreen(skeletonData.gx, skeletonData.gy)
+        spawnDamageNumber(skelScreenX, skelScreenY, dmg, isCrit)
+
+        local hpPct = skeletonData.hp / skeletonData.maxHp
+        TweenService:Create(hpBarFill, TweenInfo.new(0.2), { Size = UDim2.new(hpPct, 0, 1, 0) }):Play()
+
+        skelSprite.ImageColor3 = Color3.fromRGB(255, 60, 60)
+        task.delay(0.12, function()
+            if skeletonData.isAlive then
+                skelSprite.ImageColor3 = Color3.fromRGB(255, 255, 255)
+            end
+        end)
+
+        if skeletonData.hp <= 0 then
+            skeletonData.isAlive = false
+            hpBarBg.Visible = false
+            TweenService:Create(skelSprite, TweenInfo.new(0.4), { ImageTransparency = 1, Position = UDim2.new(0.5, 0, 0.5, 16) }):Play()
+            TweenService:Create(skelContactShadow, TweenInfo.new(0.4), { ImageTransparency = 1 }):Play()
+            TweenService:Create(skelSunShadow, TweenInfo.new(0.4), { ImageTransparency = 1 }):Play()
+            task.delay(0.5, function()
+                skelContainer.Visible = false
+                task.delay(4, function()
+                    skeletonData.hp = skeletonData.maxHp
+                    skeletonData.isAlive = true
+                    hpBarFill.Size = UDim2.new(1, 0, 1, 0)
+                    hpBarBg.Visible = true
+                    skelSprite.ImageTransparency = 0
+                    skelSprite.Position = UDim2.new(0.5, 0, 0.5, 0)
+                    skelSprite.ImageColor3 = Color3.fromRGB(255, 255, 255)
+                    skelContactShadow.ImageTransparency = 0.35
+                    skelSunShadow.ImageTransparency = 0.58
+                    skelContainer.Visible = true
+                end)
+            end)
+        end
+    end
+
+    local distToSkel = math.sqrt((playerState.gx - skeletonData.gx)^2 + (playerState.gy - skeletonData.gy)^2)
+
+    if eqKey == "wooden_bow" or eqKey == "arcane_staff" then
+        -- Ataque balístico com física: o projétil viaja na reta do mouse e colide com quem estiver na trajetória
+        launchProjectile(pScreenX, pScreenY - 40, targetWorldX, targetWorldY, eqKey, function()
+            applyDamageToSkeleton()
+        end)
+    else
+        -- Espada: atinge o esqueleto se estiver no raio corpo a corpo (1.8 tiles)
+        if skeletonData.isAlive and distToSkel <= 1.8 then
+            applyDamageToSkeleton()
+        end
+    end
+end
+
+-- SEPARAÇÃO TOTAL DOS CONTROLES:
+-- BOTÃO ESQUERDO (MouseButton1) = EXCLUSIVO PARA ANDAR (Point & Click)
+-- BOTÃO DIREITO (MouseButton2) = EXCLUSIVO PARA ATAQUE BÁSICO
+local isHoldingWalk = false
+local isHoldingAttack = false
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        isHoldingWalk = true
+    elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+        isHoldingAttack = true
+        local localMouseX = mouse.X - worldContainer.AbsolutePosition.X
+        local localMouseY = mouse.Y - worldContainer.AbsolutePosition.Y
+        performBasicAttack(localMouseX, localMouseY)
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        isHoldingWalk = false
+    elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+        isHoldingAttack = false
+    end
+end)
+
+local function canMoveTo(nextGx, nextGy)
+    local checkGx = math.round(nextGx)
+    local checkGy = math.round(nextGy)
+    if isBlocked(checkGx, checkGy) then return false end
+    if skeletonData.isAlive and checkGx == skeletonData.gx and checkGy == skeletonData.gy then
+        return false
+    end
+    local fracX = nextGx - checkGx
+    local fracY = nextGy - checkGy
+    if math.abs(fracX) > 0.35 and isBlocked(checkGx + math.sign(fracX), checkGy) then return false end
+    if math.abs(fracY) > 0.35 and isBlocked(checkGx, checkGy + math.sign(fracY)) then return false end
+    return true
+end
+
+-- Loop Principal
+RunService.RenderStepped:Connect(function(dt)
+    if _G.isAnyModalOpen then
+        playerState.isMoving = false
+        cursorTile.Visible = false
+        return
+    end
+
+    if playerState.attackCooldown > 0 then
+        playerState.attackCooldown = math.max(0, playerState.attackCooldown - dt)
+    end
+
+    local localMouseX = mouse.X - worldContainer.AbsolutePosition.X
+    local localMouseY = mouse.Y - worldContainer.AbsolutePosition.Y
+    local hoverGx, hoverGy = worldToGrid(localMouseX, localMouseY)
+
+    if hoverGx >= GRID_MIN and hoverGx <= GRID_MAX and hoverGy >= GRID_MIN and hoverGy <= GRID_MAX then
+        local tileScreenX, tileScreenY = gridToScreen(hoverGx, hoverGy)
+        cursorTile.Position = UDim2.new(0, tileScreenX - HALF_W, 0, tileScreenY - HALF_H)
+        cursorTile.Visible = true
+
+        local isMobTile = skeletonData.isAlive and (hoverGx == skeletonData.gx and hoverGy == skeletonData.gy)
+        if isMobTile then
+            cursorTile.ImageColor3 = Color3.fromRGB(255, 45, 45)
+        elseif isBlocked(hoverGx, hoverGy) then
+            cursorTile.ImageColor3 = Color3.fromRGB(220, 80, 80)
+        else
+            cursorTile.ImageColor3 = Color3.fromRGB(255, 255, 255)
+        end
+
+        -- CLIQUE ESQUERDO: ANDAR
+        if isHoldingWalk and not isBlocked(hoverGx, hoverGy) then
+            playerState.targetGx = hoverGx
+            playerState.targetGy = hoverGy
+        end
+
+        -- CLIQUE DIREITO CONTÍNUO: ATACAR
+        if isHoldingAttack and playerState.attackCooldown <= 0 then
+            performBasicAttack(localMouseX, localMouseY)
+        end
+    else
+        cursorTile.Visible = false
+    end
+
+    -- Processa Movimento
+    local dX = 0
+    local dY = 0
+    local isKeyboardMoving = false
+    if UserInputService:IsKeyDown(Enum.KeyCode.W) or UserInputService:IsKeyDown(Enum.KeyCode.Up) then
+        dX = dX - 1
+        dY = dY - 1
+        isKeyboardMoving = true
+    end
+    if UserInputService:IsKeyDown(Enum.KeyCode.S) or UserInputService:IsKeyDown(Enum.KeyCode.Down) then
+        dX = dX + 1
+        dY = dY + 1
+        isKeyboardMoving = true
+    end
+    if UserInputService:IsKeyDown(Enum.KeyCode.A) or UserInputService:IsKeyDown(Enum.KeyCode.Left) then
+        dX = dX - 1
+        dY = dY + 1
+        isKeyboardMoving = true
+    end
+    if UserInputService:IsKeyDown(Enum.KeyCode.D) or UserInputService:IsKeyDown(Enum.KeyCode.Right) then
+        dX = dX + 1
+        dY = dY - 1
+        isKeyboardMoving = true
+    end
+
+    if isKeyboardMoving then
+        playerState.targetGx = playerState.gx
+        playerState.targetGy = playerState.gy
+        local len = math.sqrt(dX * dX + dY * dY)
+        if len > 0 then
+            local stepX = (dX / len) * playerState.speed * dt
+            local stepY = (dY / len) * playerState.speed * dt
+            if canMoveTo(playerState.gx + stepX, playerState.gy) then playerState.gx = playerState.gx + stepX end
+            if canMoveTo(playerState.gx, playerState.gy + stepY) then playerState.gy = playerState.gy + stepY end
+            playerState.isMoving = true
+            playerState.animTimer = playerState.animTimer + dt * 11
+        end
+    else
+        local diffX = playerState.targetGx - playerState.gx
+        local diffY = playerState.targetGy - playerState.gy
+        local dist = math.sqrt(diffX * diffX + diffY * diffY)
+
+        if dist > 0.08 then
+            local moveDist = math.min(playerState.speed * dt, dist)
+            local dirX = diffX / dist
+            local dirY = diffY / dist
+            local nextGx = playerState.gx + dirX * moveDist
+            local nextGy = playerState.gy + dirY * moveDist
+            if canMoveTo(nextGx, nextGy) then
+                playerState.gx = nextGx
+                playerState.gy = nextGy
+                playerState.isMoving = true
+                playerState.animTimer = playerState.animTimer + dt * 11
+                dX = dirX
+                dY = dirY
+            else
+                playerState.isMoving = false
+                playerState.animTimer = 0
+            end
+        else
+            playerState.isMoving = false
+            playerState.animTimer = 0
+        end
+    end
+
+    -- Flip
+    local screenDeltaX = (dX - dY)
+    if screenDeltaX < -0.01 and not playerState.facingLeft then
+        playerState.facingLeft = true
+        updateSpriteOrientation(true)
+    elseif screenDeltaX > 0.01 and playerState.facingLeft then
+        playerState.facingLeft = false
+        updateSpriteOrientation(false)
+    end
+
+    -- Wobble
+    local bobY = 0
+    local wobbleRotation = 0
+    if playerState.isMoving then
+        bobY = math.abs(math.sin(playerState.animTimer)) * -4
+        wobbleRotation = math.sin(playerState.animTimer) * 3.5
+    end
+
+    -- Atualização Dinâmica da Luz / Sol Falso
+    if SunSettings.AutoCycle then
+        SunSettings.TimeOfDay = (SunSettings.TimeOfDay + dt * SunSettings.CycleSpeed) % 24
+        -- A cada 24 horas, o sol dá uma volta completa de 360 graus
+        -- Meio dia (12h) = sol a pino (sombra curta e centralizada)
+        -- Nascer (6h) / Pôr do sol (18h) = sombras longas
+        local sunProgress = (SunSettings.TimeOfDay / 24) * math.pi * 2
+        SunSettings.Angle = math.deg(sunProgress) - 90
+        
+        -- Altura do sol: de dia o sol tá alto, sombra encolhe; de manhã/tarde estica
+        local sunHeight = math.sin(sunProgress) -- positivo de dia, negativo à noite
+        if sunHeight > 0.05 then
+            SunSettings.Length = math.clamp(0.25 + (1 - sunHeight) * 0.55, 0.15, 0.85)
+            skelSunShadow.ImageTransparency = math.clamp(0.45 + (1 - sunHeight) * 0.35, 0.4, 0.95)
+            for _, sl in ipairs(shadowFlip:GetChildren()) do
+                if sl:IsA("ImageLabel") then sl.ImageTransparency = skelSunShadow.ImageTransparency end
+            end
+        else
+            -- Noite: luz do luar suave
+            SunSettings.Length = 0.35
+            skelSunShadow.ImageTransparency = 0.85
+            for _, sl in ipairs(shadowFlip:GetChildren()) do
+                if sl:IsA("ImageLabel") then sl.ImageTransparency = 0.85 end
+            end
+        end
+    end
+
+    local currentAngle = SunSettings.Angle
+    local currentLength = SunSettings.Length
+
+    -- O pivô da sombra gira pelo ShadowPivot exatamente no ponto do pé
+    shadowPivot.Rotation = currentAngle + (playerState.facingLeft and -wobbleRotation*0.5 or wobbleRotation*0.5)
+    shadowFlip.Size = UDim2.new(0, 128, 0, 128 * currentLength)
+
+    skelShadowPivot.Rotation = currentAngle
+    skelSunShadow.Size = UDim2.new(0, 128, 0, 128 * currentLength)
+
+    flipContainer.Position = UDim2.new(0.5, 0, 0.5, bobY)
+    flipContainer.Rotation = playerState.facingLeft and -wobbleRotation or wobbleRotation
+
+    -- Atualiza Posições de Renderização e Y-Sorting
+    local pScreenX, pScreenY = gridToScreen(playerState.gx, playerState.gy)
+    playerContainer.Position = UDim2.new(0, pScreenX, 0, pScreenY)
+    playerContainer.ZIndex = math.floor(pScreenY + 1000)
+
+    local skelScreenX, skelScreenY = gridToScreen(skeletonData.gx, skeletonData.gy)
+    skelContainer.Position = UDim2.new(0, skelScreenX, 0, skelScreenY)
+    skelContainer.ZIndex = math.floor(skelScreenY + 1000)
+
+    -- Câmera
+    local screenWidth = worldCanvas.AbsoluteSize.X
+    local screenHeight = worldCanvas.AbsoluteSize.Y
+    worldContainer.Position = UDim2.new(0, math.floor(screenWidth / 2 - pScreenX), 0, math.floor(screenHeight / 2 - pScreenY))
+end)

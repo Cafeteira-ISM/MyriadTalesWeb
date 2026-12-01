@@ -1,0 +1,23 @@
+    shadowPivot.Rotation = currentAngle + (playerState.facingLeft and -wobbleRotation*0.5 or wobbleRotation*0.5)
+    shadowFlip.Size = UDim2.new(0, 128, 0, 128 * currentLength)
+
+    skelShadowPivot.Rotation = currentAngle
+    skelSunShadow.Size = UDim2.new(0, 128, 0, 128 * currentLength)
+
+    flipContainer.Position = UDim2.new(0.5, 0, 0.5, bobY)
+    flipContainer.Rotation = playerState.facingLeft and -wobbleRotation or wobbleRotation
+
+    -- Atualiza Posições de Renderização e Y-Sorting
+    local pScreenX, pScreenY = gridToScreen(playerState.gx, playerState.gy)
+    playerContainer.Position = UDim2.new(0, pScreenX, 0, pScreenY)
+    playerContainer.ZIndex = math.floor(pScreenY + 1000)
+
+    local skelScreenX, skelScreenY = gridToScreen(skeletonData.gx, skeletonData.gy)
+    skelContainer.Position = UDim2.new(0, skelScreenX, 0, skelScreenY)
+    skelContainer.ZIndex = math.floor(skelScreenY + 1000)
+
+    -- Câmera
+    local screenWidth = worldCanvas.AbsoluteSize.X
+    local screenHeight = worldCanvas.AbsoluteSize.Y
+    worldContainer.Position = UDim2.new(0, math.floor(screenWidth / 2 - pScreenX), 0, math.floor(screenHeight / 2 - pScreenY))
+end)

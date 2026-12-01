@@ -1,0 +1,11 @@
+import fs from 'fs';
+const data = JSON.parse(fs.readFileSync('c:/Users/igorm/OneDrive/Documents/GitHub/MyriadTalesWeb/public/data/towns/town_act1.json', 'utf8'));
+console.log('Width:', data.width, 'Height:', data.height);
+console.log('Floors rows:', data.floors.length, 'cols in row 0:', data.floors[0].length);
+console.log('Props rows:', data.props.length);
+let tileSet = new Set();
+data.floors.forEach(r => r.forEach(t => tileSet.add(t)));
+console.log('Unique tiles in json:', Array.from(tileSet));
+let propSet = new Set();
+data.props.forEach(r => r.forEach(p => { if (p) propSet.add(p); }));
+console.log('Unique props in json:', Array.from(propSet));

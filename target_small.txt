@@ -1,0 +1,13 @@
+local function gridToScreen(gx, gy)
+    local sx = (gx - gy) * HALF_W
+    local sy = (gx + gy) * HALF_H
+    return sx, sy
+end
+
+local function worldToGrid(wx, wy)
+    local normX = wx / HALF_W
+    local normY = wy / HALF_H
+    local gx = math.round((normY + normX) / 2)
+    local gy = math.round((normY - normX) / 2)
+    return gx, gy
+end

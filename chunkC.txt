@@ -1,0 +1,151 @@
+-- CUT_C
+playerShadowGroup.ZIndex = 0
+playerShadowGroup.Parent = playerContainer
+
+local playerContactShadow = Instance.new("ImageLabel")
+playerContactShadow.Name = "ContactShadow"
+playerContactShadow.Size = UDim2.new(0, 56, 0, 26)
+playerContactShadow.Position = UDim2.new(0.5, 0, 0.88, 0)
+playerContactShadow.AnchorPoint = Vector2.new(0.5, 0.5)
+playerContactShadow.BackgroundTransparency = 1
+playerContactShadow.Image = Assets.Shadows.iso_contact_shadow
+playerContactShadow.ImageColor3 = Color3.fromRGB(0, 0, 0)
+playerContactShadow.ImageTransparency = 0.35
+playerContactShadow.ZIndex = 0
+playerContactShadow.Parent = playerShadowGroup
+
+-- Holder do Pivô da Sombra do Jogador: fixado na sola dos pés (0.5, 0.88)
+local shadowPivot = Instance.new("Frame")
+shadowPivot.Name = "ShadowPivot"
+shadowPivot.Size = UDim2.new(0, 0, 0, 0)
+shadowPivot.Position = UDim2.new(0.5, 0, 0.88, 0)
+shadowPivot.AnchorPoint = Vector2.new(0.5, 0.5)
+shadowPivot.BackgroundTransparency = 1
+shadowPivot.ZIndex = 0
+shadowPivot.Parent = playerShadowGroup
+
+-- Frame de camadas Paperdoll da sombra: ancorado pelo pé (0.5, 0.88) no ShadowPivot
+local shadowFlip = Instance.new("Frame")
+shadowFlip.Name = "ShadowFlip"
+shadowFlip.Size = UDim2.new(0, 128, 0, 128 * SunSettings.Length)
+shadowFlip.Position = UDim2.new(0, 0, 0, 0)
+shadowFlip.AnchorPoint = Vector2.new(0.5, 0.88)
+shadowFlip.BackgroundTransparency = 1
+shadowFlip.ZIndex = 0
+shadowFlip.Parent = shadowPivot
+
+local function setupShadowLayer(name, zIndex, defaultImage)
+    local img = Instance.new("ImageLabel")
+    img.Name = name
+    img.Size = UDim2.new(1, 0, 1, 0)
+    img.Position = UDim2.new(0.5, 0, 0.5, 0)
+    img.AnchorPoint = Vector2.new(0.5, 0.5)
+    img.BackgroundTransparency = 1
+    img.Image = defaultImage
+    img.ResampleMode = Enum.ResamplerMode.Pixelated
+    img.ImageColor3 = Color3.fromRGB(2, 4, 8)
+    img.ImageTransparency = 0.58
+    img.ZIndex = zIndex
+    img.Parent = shadowFlip
+
+    local grad = Instance.new("UIGradient")
+    grad.Rotation = 90
+    grad.Transparency = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 0.75),
+        NumberSequenceKeypoint.new(0.4, 0.3),
+        NumberSequenceKeypoint.new(1, 0)
+    })
+    grad.Parent = img
+    return img
+end
+
+local shadowWeapon = setupShadowLayer("ShadowWeapon", 0, Assets.Hero9thDawn.sword)
+local shadowBottom = setupShadowLayer("ShadowBottom", 0, Assets.Hero9thDawn.body_bottom)
+local shadowTop = setupShadowLayer("ShadowTop", 0, Assets.Hero9thDawn.body_top)
+
+local flipContainer = Instance.new("Frame")
+flipContainer.Name = "FlipContainer"
+flipContainer.Size = UDim2.new(1, 0, 1, 0)
+flipContainer.Position = UDim2.new(0.5, 0, 0.5, 0)
+flipContainer.AnchorPoint = Vector2.new(0.5, 0.5)
+flipContainer.BackgroundTransparency = 1
+flipContainer.ZIndex = 2
+flipContainer.Parent = playerContainer
+
+local function setupSpriteLayer(name, zIndex, defaultImage)
+    local img = Instance.new("ImageLabel")
+    img.Name = name
+    img.Size = UDim2.new(1, 0, 1, 0)
+    img.Position = UDim2.new(0.5, 0, 0.5, 0)
+    img.AnchorPoint = Vector2.new(0.5, 0.5)
+    img.BackgroundTransparency = 1
+    img.Image = defaultImage
+    img.ResampleMode = Enum.ResamplerMode.Pixelated
+    img.ZIndex = zIndex
+    img.Parent = flipContainer
+    return img
+end
+
+local playerWeapon = setupSpriteLayer("PlayerWeapon", 2, Assets.Hero9thDawn.sword)
+local playerBottom = setupSpriteLayer("PlayerBottom", 3, Assets.Hero9thDawn.body_bottom)
+local playerTop = setupSpriteLayer("PlayerTop", 4, Assets.Hero9thDawn.body_top)
+
+local function updateSpriteOrientation(facingLeft)
+    local offset = facingLeft and Vector2.new(64, 0) or Vector2.new(0, 0)
+    local rectSize = facingLeft and Vector2.new(-64, 64) or Vector2.new(64, 64)
+
+    playerWeapon.ImageRectOffset = offset
+    playerWeapon.ImageRectSize = rectSize
+    shadowWeapon.ImageRectOffset = offset
+    shadowWeapon.ImageRectSize = rectSize
+
+    playerBottom.ImageRectOffset = offset
+    playerBottom.ImageRectSize = rectSize
+    shadowBottom.ImageRectOffset = offset
+    shadowBottom.ImageRectSize = rectSize
+
+    playerTop.ImageRectOffset = offset
+    playerTop.ImageRectSize = rectSize
+    shadowTop.ImageRectOffset = offset
+    shadowTop.ImageRectSize = rectSize
+end
+
+_G.updateSpriteOrientation = updateSpriteOrientation
+_G.playerFacingLeft = function() return playerState.facingLeft end
+updateSpriteOrientation(false)
+
+-- 3. SISTEMA DE DANO FLUTUANTE
+local function spawnDamageNumber(worldX, worldY, amount, isCrit)
+    local dmgLabel = Instance.new("TextLabel")
+    dmgLabel.Name = "DmgText"
+    dmgLabel.Size = UDim2.new(0, 100, 0, 30)
+    dmgLabel.Position = UDim2.new(0, worldX - 50, 0, worldY - 80)
+    dmgLabel.BackgroundTransparency = 1
+    dmgLabel.Text = (isCrit and "CRIT! " or "") .. tostring(amount)
+    dmgLabel.TextColor3 = isCrit and Color3.fromRGB(255, 60, 40) or Color3.fromRGB(255, 230, 90)
+    dmgLabel.Font = Enum.Font.GothamBlack
+    dmgLabel.TextSize = isCrit and 16 or 13
+    dmgLabel.ZIndex = 5000
+    dmgLabel.Parent = worldContainer
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = Color3.fromRGB(0, 0, 0)
+    stroke.Thickness = 1.5
+    stroke.Parent = dmgLabel
+
+    local targetPos = UDim2.new(0, worldX - 50 + math.random(-15, 15), 0, worldY - 130)
+    local tweenPos = TweenService:Create(dmgLabel, TweenInfo.new(0.65, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Position = targetPos })
+    local tweenFade = TweenService:Create(dmgLabel, TweenInfo.new(0.65), { TextTransparency = 1 })
+    local tweenStrokeFade = TweenService:Create(stroke, TweenInfo.new(0.65), { Transparency = 1 })
+
+    tweenPos:Play()
+    tweenFade:Play()
+    tweenStrokeFade:Play()
+
+    tweenPos.Completed:Connect(function()
+        dmgLabel:Destroy()
+    end)
+end
+
+-- 4. DISPARO DE PROJÉTEIS COM FÍSICA E COLISÃO EM TEMPO REAL (Flecha & Orbe Mágico)
+local function launchProjectile(startWorldX, startWorldY, targetWorldX, targetWorldY, weaponType, onHitSkeleton)

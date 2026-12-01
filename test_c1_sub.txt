@@ -1,0 +1,54 @@
+end
+
+-- 4. DISPARO DE PROJÉTEIS COM FÍSICA E COLISÃO EM TEMPO REAL (Flecha & Orbe Mágico)
+local function launchProjectile(startWorldX, startWorldY, targetWorldX, targetWorldY, weaponType, onHitSkeleton)
+    local proj = Instance.new("ImageLabel")
+    proj.Size = UDim2.new(0, 32, 0, 32)
+    proj.AnchorPoint = Vector2.new(0.5, 0.5)
+    proj.Position = UDim2.new(0, startWorldX, 0, startWorldY)
+    proj.BackgroundTransparency = 1
+    proj.ResampleMode = Enum.ResamplerMode.Pixelated
+    proj.ZIndex = 4000
+    proj.Parent = worldContainer
+
+    local deltaX = targetWorldX - startWorldX
+    local deltaY = targetWorldY - startWorldY
+    local distAim = math.sqrt(deltaX * deltaX + deltaY * deltaY)
+    if distAim < 5 then distAim = 5 end
+
+    local dirX = deltaX / distAim
+    local dirY = deltaY / distAim
+    local angle = math.deg(math.atan2(dirY, dirX))
+
+    if weaponType == "wooden_bow" then
+        proj.Image = Assets.Projectiles.arrow_wood
+        proj.Rotation = angle - 26.5
+    else
+        proj.Image = Assets.Projectiles.magic_orb
+        proj.Rotation = angle
+    end
+
+    local function spawnImpactEffect(hitX, hitY)
+        if weaponType == "arcane_staff" then
+            local fx = Instance.new("ImageLabel")
+            fx.Size = UDim2.new(0, 36, 0, 36)
+            fx.AnchorPoint = Vector2.new(0.5, 0.5)
+            fx.Position = UDim2.new(0, hitX, 0, hitY)
+            fx.BackgroundTransparency = 1
+            fx.Image = Assets.Projectiles.magic_impact
+            fx.ResampleMode = Enum.ResamplerMode.Pixelated
+            fx.ZIndex = 4005
+            fx.Parent = worldContainer
+
+            local burstTween = TweenService:Create(fx, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+                Size = UDim2.new(0, 56, 0, 56),
+                ImageTransparency = 1
+            })
+            burstTween:Play()
+            burstTween.Completed:Connect(function() fx:Destroy() end)
+        end
+    end
+
+    -- Balística / Física contínua com detecção de colisão no trajeto
+    local currentX = startWorldX
+    local currentY = startWorldY

@@ -1,0 +1,5 @@
+    -- Câmera
+    local screenWidth = worldCanvas.AbsoluteSize.X
+    local screenHeight = worldCanvas.AbsoluteSize.Y
+    worldContainer.Position = UDim2.new(0, math.floor(screenWidth / 2 - pScreenX), 0, math.floor(screenHeight / 2 - pScreenY))
+end)

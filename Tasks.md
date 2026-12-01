@@ -6,7 +6,30 @@ Este arquivo serve como o roadmap ativo de desenvolvimento do projeto, contendo 
 
 ## 1. Backlog de Tarefas Planejadas
  
-### [TASK-108] Inversão de Lugares: Gold e Botão Sort Bag no Rodapé do Inventário (v0.1.137 ALPHA)
+### [TASK-109] Expansão Arquitetural: HUD de Combate, Telas Core e Portais (v0.1.138 ALPHA)
+- [x] **Fase 1: HUD Principal de Gameplay (Dark Pixel & Molduras de HP/MP) — *Concluída*:**
+  - Implementado painel inferior central ancorado na base da tela (`AnchorPoint = (0.5, 1)`).
+  - Integrada a moldura Dark Pixel personalizada para as barras de HP (Vermelha) e MP (Azul).
+  - Orbe de XP centralizado com preenchimento tipo vaso e animação fluida de líquido mágica.
+  - Hotbar de Ação Rápida de 1 a 5 (habilidades ativas e poções) utilizando os slots modulares `Assets.UI.Slot`.
+  - Indicadores numéricos, atalhos de teclado (1 a 5) com animação de pulso e recarga/cooldown visual por varredura.
+  - Botões de spawn de poções de Vida e Mana integrados ao DevTools (gaveta esquerda).
+- [ ] **Fase 2: Ajuste Fino do Drag & Drop (Centralização no Cursor):**
+  - Corrigir a ancoragem (`AnchorPoint = (0.5, 0.5)`) e o cálculo de posição do ícone flutuante (`ItemDragIcon`) durante o estado de arrasto (`activeDragItem`), garantindo que o centro exato do item fique sob o mouse.
+  - Esvaziar os slots de poção iniciais da Hotbar no `HudController`.
+- [ ] **Fase 3: Criação de Tilesets & Testes de Mapas Procedurais:**
+  - Criação de novos tiles de masmorra isométrica.
+  - Algoritmo gerador de masmorras procedurais em grade isométrica (salas, corredores e paredes).
+- [ ] **Fase 4: Sistema de Portais e Transição de Mapas:**
+  - Sprite do Portal místico e mecânica de teleporte espacial entre cidade e masmorras.
+- [ ] **Fase 5: Sistema de Combate Real & Inteligência Artificial dos Monstros:**
+  - Estados de IA (patrulha, perseguição, desvio de obstáculos e alcance de ataque).
+  - Monstros causando dano real ao jogador e acionando redução das barras de vida.
+- [ ] **Fase 6: Janela de Status do Personagem & Realocação do DevTools:**
+  - Realocar o DevTools para fora da gaveta esquerda.
+  - Janela completa de Atributos do Herói (Força, Destreza, Inteligência, Vitalidade, DPS e Defesas).
+
+---
 - [x] **Troca de Posição entre o Gold e o Sort Bag:**
   - O painel de exibição de **Gold** foi movido para o canto inferior direito (`rightPanelX + rightPanelW - goldPanelW - 28 = 1747`).
   - O botão **MATERIALS** permanece no meio (`goldPanelX - matW - 12 = 1627`).

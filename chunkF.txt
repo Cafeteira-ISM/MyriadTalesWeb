@@ -1,0 +1,104 @@
+-- CUT_F
+            playerState.isMoving = true
+            playerState.animTimer = playerState.animTimer + dt * 11
+        end
+    else
+        local diffX = playerState.targetGx - playerState.gx
+        local diffY = playerState.targetGy - playerState.gy
+        local dist = math.sqrt(diffX * diffX + diffY * diffY)
+
+        if dist > 0.08 then
+            local moveDist = math.min(playerState.speed * dt, dist)
+            local dirX = diffX / dist
+            local dirY = diffY / dist
+            local nextGx = playerState.gx + dirX * moveDist
+            local nextGy = playerState.gy + dirY * moveDist
+            if canMoveTo(nextGx, nextGy) then
+                playerState.gx = nextGx
+                playerState.gy = nextGy
+                playerState.isMoving = true
+                playerState.animTimer = playerState.animTimer + dt * 11
+                dX = dirX
+                dY = dirY
+            else
+                playerState.isMoving = false
+                playerState.animTimer = 0
+            end
+        else
+            playerState.isMoving = false
+            playerState.animTimer = 0
+        end
+    end
+
+    -- Flip
+    local screenDeltaX = (dX - dY)
+    if screenDeltaX < -0.01 and not playerState.facingLeft then
+        playerState.facingLeft = true
+        updateSpriteOrientation(true)
+    elseif screenDeltaX > 0.01 and playerState.facingLeft then
+        playerState.facingLeft = false
+        updateSpriteOrientation(false)
+    end
+
+    -- Wobble
+    local bobY = 0
+    local wobbleRotation = 0
+    if playerState.isMoving then
+        bobY = math.abs(math.sin(playerState.animTimer)) * -4
+        wobbleRotation = math.sin(playerState.animTimer) * 3.5
+    end
+
+    -- Atualização Dinâmica da Luz / Sol Falso
+    if SunSettings.AutoCycle then
+        SunSettings.TimeOfDay = (SunSettings.TimeOfDay + dt * SunSettings.CycleSpeed) % 24
+        -- A cada 24 horas, o sol dá uma volta completa de 360 graus
+        -- Meio dia (12h) = sol a pino (sombra curta e centralizada)
+        -- Nascer (6h) / Pôr do sol (18h) = sombras longas
+        local sunProgress = (SunSettings.TimeOfDay / 24) * math.pi * 2
+        SunSettings.Angle = math.deg(sunProgress) - 90
+        
+        -- Altura do sol: de dia o sol tá alto, sombra encolhe; de manhã/tarde estica
+        local sunHeight = math.sin(sunProgress) -- positivo de dia, negativo à noite
+        if sunHeight > 0.05 then
+            SunSettings.Length = math.clamp(0.25 + (1 - sunHeight) * 0.55, 0.15, 0.85)
+            skelSunShadow.ImageTransparency = math.clamp(0.45 + (1 - sunHeight) * 0.35, 0.4, 0.95)
+            for _, sl in ipairs(shadowFlip:GetChildren()) do
+                if sl:IsA("ImageLabel") then sl.ImageTransparency = skelSunShadow.ImageTransparency end
+            end
+        else
+            -- Noite: luz do luar suave
+            SunSettings.Length = 0.35
+            skelSunShadow.ImageTransparency = 0.85
+            for _, sl in ipairs(shadowFlip:GetChildren()) do
+                if sl:IsA("ImageLabel") then sl.ImageTransparency = 0.85 end
+            end
+        end
+    end
+
+    local currentAngle = SunSettings.Angle
+    local currentLength = SunSettings.Length
+
+    -- O pivô da sombra gira pelo ShadowPivot exatamente no ponto do pé
+    shadowPivot.Rotation = currentAngle + (playerState.facingLeft and -wobbleRotation*0.5 or wobbleRotation*0.5)
+    shadowFlip.Size = UDim2.new(0, 128, 0, 128 * currentLength)
+
+    skelShadowPivot.Rotation = currentAngle
+    skelSunShadow.Size = UDim2.new(0, 128, 0, 128 * currentLength)
+
+    flipContainer.Position = UDim2.new(0.5, 0, 0.5, bobY)
+    flipContainer.Rotation = playerState.facingLeft and -wobbleRotation or wobbleRotation
+
+    -- Atualiza Posições de Renderização e Y-Sorting
+    local pScreenX, pScreenY = gridToScreen(playerState.gx, playerState.gy)
+    playerContainer.Position = UDim2.new(0, pScreenX, 0, pScreenY)
+    playerContainer.ZIndex = math.floor(pScreenY + 1000)
+
+    local skelScreenX, skelScreenY = gridToScreen(skeletonData.gx, skeletonData.gy)
+    skelContainer.Position = UDim2.new(0, skelScreenX, 0, skelScreenY)
+    skelContainer.ZIndex = math.floor(skelScreenY + 1000)
+
+    -- Câmera
+    local screenWidth = worldCanvas.AbsoluteSize.X
+    local screenHeight = worldCanvas.AbsoluteSize.Y
+    worldContainer.Position = UDim2.new(0, math.floor(screenWidth / 2 - pScreenX), 0, math.floor(screenHeight / 2 - pScreenY))
+end)

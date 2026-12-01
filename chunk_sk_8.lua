@@ -1,0 +1,16 @@
+local rs = game:GetService("ReplicatedStorage")
+local modules = rs.Source.Modules
+local holder = modules:FindFirstChild("SkillDatabase_chunks")
+if not holder then
+  holder = Instance.new("Folder")
+  holder.Name = "SkillDatabase_chunks"
+  holder.Parent = modules
+end
+local val = holder:FindFirstChild("chunk_8")
+if not val then
+  val = Instance.new("StringValue")
+  val.Name = "chunk_8"
+  val.Parent = holder
+end
+val.Value = [==[IlNIQURPVyBDTE9ORSIsIFsic2hvcnROYW1lIl0gPSAiQ0xPTiIsIFsiY2xhc3NOYW1lIl0gPSAicm9ndWUiLCBbImRhbWFnZVR5cGUiXSA9ICJDSEFPUyIsIFsidHlwZUNvbG9yIl0gPSAiI2MwODRmYyIsIFsidGFyZ2V0U2hhcGUiXSA9ICJzdW1tb25fbWluaW9uIiwgWyJtYW5hQ29zdCJdID0gNDUsIFsiY29vbGRvd24iXSA9IDI1LCBbImNhc3RQb2ludCJdID0gMC4yLCBbIm11bHRpcGxpZXIiXSA9IDc1LCBbInJhbmdlIl0gPSA2NCwgWyJyYWRpdXMiXSA9IDMyLCBbImR1cmF0aW9uIl0gPSAxMCwgWyJzdGF0dXNFZmZlY3QiXSA9ICJNSVJST1IgU0hBRE9XIENMT05FICgxMC4wUykiLCBbInJlbmRlckFib3ZlUGxheWVyIl0gPSBmYWxzZSwgWyJpc1JvZ3VlQ2xvbmUiXSA9IHRydWUsIFsic3ByaXRlU2hlZXRQYXRoIl0gPSAiL3RleHR1cmVzL2hlcm8vcm9ndWVfSWRsZS5wbmciLCBbImZyYW1lQ291bnQiXSA9IDYsIFsiZnBzIl0gPSAxMCwgWyJkZXNjTGluZXMiXSA9IHsgIk1hbmlmZXN0cyBhbiBldGhlcmVhbCBzaGFkb3cgZHVwbGljYXRlIiwgIm1pbWlja2luZyByb2d1ZSBzdHJpa2VzIGZvciA3NS4wJSBjaGFvcyIsICJkYW1hZ2UgZm9yIDEwLjAwIHNlY29uZHMuIiB9LCBbImZsYXZvckxpbmVzIl0gPSB7ICJcIlR3byBzaGFkb3dzIGZhbGwgdXBvbiB0aGUgbW9vbmxpZ2h0LCIsICJ5ZXQgb25seSBvbmUgY2FzdHMgYSBzaWxob3VldHRlLlwiIiB9IH0sCiAgICB9LAogIH0sCn0KCnJldHVybiBTa2lsbERhdGFiYXNlCg==]==]
+print("Saved chunk 8 for SkillDatabase")

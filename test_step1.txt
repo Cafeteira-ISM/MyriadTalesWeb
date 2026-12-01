@@ -1,0 +1,11 @@
+-- CUT_STEP_1
+local blockedCells = {}
+local function setBlocked(gx, gy, blocked)
+    blockedCells[gx .. "_" .. gy] = blocked
+end
+local function isBlocked(gx, gy)
+    if gx < GRID_MIN or gx > GRID_MAX or gy < GRID_MIN or gy > GRID_MAX then
+        return true
+    end
+    return blockedCells[gx .. "_" .. gy] == true
+end

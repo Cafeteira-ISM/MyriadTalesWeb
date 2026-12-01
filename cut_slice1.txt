@@ -1,0 +1,44 @@
+-- CUT_STEP_2
+
+local function gridToScreen(gx, gy)
+    local sx = (gx - gy) * HALF_W
+    local sy = (gx + gy) * HALF_H
+    return sx, sy
+end
+
+local function worldToGrid(wx, wy)
+    local normX = wx / HALF_W
+    local normY = wy / HALF_H
+    local gx = math.round((normY + normX) / 2)
+    local gy = math.round((normY - normX) / 2)
+    return gx, gy
+end
+
+-- Gera malha de chão
+floorsLayer:ClearAllChildren()
+for gy = GRID_MIN, GRID_MAX do
+    for gx = GRID_MIN, GRID_MAX do
+        local sx, sy = gridToScreen(gx, gy)
+        local tile = Instance.new("ImageLabel")
+        tile.Name = "Tile_" .. gx .. "_" .. gy
+        tile.Size = UDim2.new(0, TILE_WIDTH, 0, TILE_HEIGHT)
+        tile.Position = UDim2.new(0, sx - HALF_W, 0, sy - HALF_H)
+        tile.BackgroundTransparency = 1
+        tile.Image = Assets.Floors.iso_wire_128x64
+        tile.ResampleMode = Enum.ResamplerMode.Pixelated
+        tile.ZIndex = 1
+        tile.Parent = floorsLayer
+    end
+end
+
+-- Limpa entidades anteriores
+entitiesLayer:ClearAllChildren()
+
+-- Pilares de Pedra
+local obstacles = {
+    { gx = 3, gy = 1 },
+    { gx = -3, gy = 2 },
+    { gx = 1, gy = -4 },
+    { gx = -2, gy = -3 },
+    { gx = 4, gy = -2 }
+}

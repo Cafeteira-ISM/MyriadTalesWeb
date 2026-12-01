@@ -1,0 +1,105 @@
+
+-- Loop Principal
+RunService.RenderStepped:Connect(function(dt)
+    if _G.isAnyModalOpen then
+        playerState.isMoving = false
+        cursorTile.Visible = false
+        return
+    end
+
+    if playerState.attackCooldown > 0 then
+        playerState.attackCooldown = math.max(0, playerState.attackCooldown - dt)
+    end
+
+    local localMouseX = mouse.X - worldContainer.AbsolutePosition.X
+    local localMouseY = mouse.Y - worldContainer.AbsolutePosition.Y
+    local hoverGx, hoverGy = worldToGrid(localMouseX, localMouseY)
+
+    if hoverGx >= GRID_MIN and hoverGx <= GRID_MAX and hoverGy >= GRID_MIN and hoverGy <= GRID_MAX then
+        local tileScreenX, tileScreenY = gridToScreen(hoverGx, hoverGy)
+        cursorTile.Position = UDim2.new(0, tileScreenX - HALF_W, 0, tileScreenY - HALF_H)
+        cursorTile.Visible = true
+
+        local isMobTile = skeletonData.isAlive and (hoverGx == skeletonData.gx and hoverGy == skeletonData.gy)
+        if isMobTile then
+            cursorTile.ImageColor3 = Color3.fromRGB(255, 45, 45)
+        elseif isBlocked(hoverGx, hoverGy) then
+            cursorTile.ImageColor3 = Color3.fromRGB(220, 80, 80)
+        else
+            cursorTile.ImageColor3 = Color3.fromRGB(255, 255, 255)
+        end
+
+        -- CLIQUE ESQUERDO: ANDAR
+        if isHoldingWalk and not isBlocked(hoverGx, hoverGy) then
+            playerState.targetGx = hoverGx
+            playerState.targetGy = hoverGy
+        end
+
+        -- CLIQUE DIREITO CONTÍNUO: ATACAR
+        if isHoldingAttack and playerState.attackCooldown <= 0 then
+            performBasicAttack(localMouseX, localMouseY)
+        end
+    else
+        cursorTile.Visible = false
+    end
+
+    -- Processa Movimento
+    local dX = 0
+    local dY = 0
+    local isKeyboardMoving = false
+    if UserInputService:IsKeyDown(Enum.KeyCode.W) or UserInputService:IsKeyDown(Enum.KeyCode.Up) then
+        dX = dX - 1
+        dY = dY - 1
+        isKeyboardMoving = true
+    end
+    if UserInputService:IsKeyDown(Enum.KeyCode.S) or UserInputService:IsKeyDown(Enum.KeyCode.Down) then
+        dX = dX + 1
+        dY = dY + 1
+        isKeyboardMoving = true
+    end
+    if UserInputService:IsKeyDown(Enum.KeyCode.A) or UserInputService:IsKeyDown(Enum.KeyCode.Left) then
+        dX = dX - 1
+        dY = dY + 1
+        isKeyboardMoving = true
+    end
+    if UserInputService:IsKeyDown(Enum.KeyCode.D) or UserInputService:IsKeyDown(Enum.KeyCode.Right) then
+        dX = dX + 1
+        dY = dY - 1
+        isKeyboardMoving = true
+    end
+
+    if isKeyboardMoving then
+        playerState.targetGx = playerState.gx
+        playerState.targetGy = playerState.gy
+        local len = math.sqrt(dX * dX + dY * dY)
+        if len > 0 then
+            local stepX = (dX / len) * playerState.speed * dt
+            local stepY = (dY / len) * playerState.speed * dt
+            if canMoveTo(playerState.gx + stepX, playerState.gy) then playerState.gx = playerState.gx + stepX end
+            if canMoveTo(playerState.gx, playerState.gy + stepY) then playerState.gy = playerState.gy + stepY end
+            playerState.isMoving = true
+            playerState.animTimer = playerState.animTimer + dt * 11
+        end
+    else
+        local diffX = playerState.targetGx - playerState.gx
+        local diffY = playerState.targetGy - playerState.gy
+        local dist = math.sqrt(diffX * diffX + diffY * diffY)
+
+        if dist > 0.08 then
+            local moveDist = math.min(playerState.speed * dt, dist)
+            local dirX = diffX / dist
+            local dirY = diffY / dist
+            local nextGx = playerState.gx + dirX * moveDist
+            local nextGy = playerState.gy + dirY * moveDist
+            if canMoveTo(nextGx, nextGy) then
+                playerState.gx = nextGx
+                playerState.gy = nextGy
+                playerState.isMoving = true
+                playerState.animTimer = playerState.animTimer + dt * 11
+                dX = dirX
+                dY = dirY
+            else
+                playerState.isMoving = false
+                playerState.animTimer = 0
+            end
+        else

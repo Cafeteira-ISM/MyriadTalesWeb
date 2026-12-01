@@ -1,0 +1,151 @@
+-- CUT_B
+_G.SunSettings = SunSettings
+
+-- Sombra do Esqueleto (Sol Falso Isométrico com Pivô no Pé)
+local skelShadowGroup = Instance.new("Frame")
+skelShadowGroup.Name = "ShadowGroup"
+skelShadowGroup.Size = UDim2.new(1, 0, 1, 0)
+skelShadowGroup.Position = UDim2.new(0.5, 0, 0.5, 0)
+skelShadowGroup.AnchorPoint = Vector2.new(0.5, 0.5)
+skelShadowGroup.BackgroundTransparency = 1
+skelShadowGroup.ZIndex = 0
+skelShadowGroup.Parent = skelContainer
+
+local skelContactShadow = Instance.new("ImageLabel")
+skelContactShadow.Name = "ContactShadow"
+skelContactShadow.Size = UDim2.new(0, 56, 0, 26)
+skelContactShadow.Position = UDim2.new(0.5, 0, 0.88, 0)
+skelContactShadow.AnchorPoint = Vector2.new(0.5, 0.5)
+skelContactShadow.BackgroundTransparency = 1
+skelContactShadow.Image = Assets.Shadows.iso_contact_shadow
+skelContactShadow.ImageColor3 = Color3.fromRGB(0, 0, 0)
+skelContactShadow.ImageTransparency = 0.35
+skelContactShadow.ZIndex = 0
+skelContactShadow.Parent = skelShadowGroup
+
+-- Holder do Pivô da Sombra Projetada: posicionado exatamente na sola dos pés (0.5, 0.88)
+local skelShadowPivot = Instance.new("Frame")
+skelShadowPivot.Name = "ShadowPivot"
+skelShadowPivot.Size = UDim2.new(0, 0, 0, 0)
+skelShadowPivot.Position = UDim2.new(0.5, 0, 0.88, 0)
+skelShadowPivot.AnchorPoint = Vector2.new(0.5, 0.5)
+skelShadowPivot.BackgroundTransparency = 1
+skelShadowPivot.ZIndex = 0
+skelShadowPivot.Parent = skelShadowGroup
+
+-- Sombra Projetada do Esqueleto: o pé da sprite (Y=0.88) está ancorado no centro do ShadowPivot
+local skelSunShadow = Instance.new("ImageLabel")
+skelSunShadow.Name = "SunShadow"
+skelSunShadow.Size = UDim2.new(0, 128, 0, 128 * SunSettings.Length)
+skelSunShadow.Position = UDim2.new(0, 0, 0, 0)
+skelSunShadow.AnchorPoint = Vector2.new(0.5, 0.88)
+skelSunShadow.BackgroundTransparency = 1
+skelSunShadow.Image = Assets.Monsters.skeleton_warrior
+skelSunShadow.ResampleMode = Enum.ResamplerMode.Pixelated
+skelSunShadow.ImageRectOffset = Vector2.new(64, 0)
+skelSunShadow.ImageRectSize = Vector2.new(-64, 64)
+skelSunShadow.ImageColor3 = Color3.fromRGB(2, 4, 8)
+skelSunShadow.ImageTransparency = 0.58
+skelSunShadow.ZIndex = 0
+skelSunShadow.Parent = skelShadowPivot
+
+local skelShadowGrad = Instance.new("UIGradient")
+skelShadowGrad.Rotation = 90
+skelShadowGrad.Transparency = NumberSequence.new({
+    NumberSequenceKeypoint.new(0, 0.75),
+    NumberSequenceKeypoint.new(0.4, 0.3),
+    NumberSequenceKeypoint.new(1, 0)
+})
+skelShadowGrad.Parent = skelSunShadow
+
+local skelSprite = Instance.new("ImageLabel")
+skelSprite.Name = "Sprite"
+skelSprite.Size = UDim2.new(1, 0, 1, 0)
+skelSprite.Position = UDim2.new(0.5, 0, 0.5, 0)
+skelSprite.AnchorPoint = Vector2.new(0.5, 0.5)
+skelSprite.BackgroundTransparency = 1
+skelSprite.Image = Assets.Monsters.skeleton_warrior
+skelSprite.ResampleMode = Enum.ResamplerMode.Pixelated
+skelSprite.ImageRectOffset = Vector2.new(64, 0)
+skelSprite.ImageRectSize = Vector2.new(-64, 64)
+skelSprite.ZIndex = 2
+skelSprite.Parent = skelContainer
+
+-- Barra de Vida Flutuante
+local hpBarBg = Instance.new("Frame")
+hpBarBg.Name = "HpBarBg"
+hpBarBg.Size = UDim2.new(0, 50, 0, 6)
+hpBarBg.Position = UDim2.new(0.5, -25, 0, 10)
+hpBarBg.BackgroundColor3 = Color3.fromRGB(20, 20, 24)
+hpBarBg.BorderSizePixel = 0
+hpBarBg.ZIndex = 5
+local hpCorner = Instance.new("UICorner")
+hpCorner.CornerRadius = UDim.new(0, 2)
+hpCorner.Parent = hpBarBg
+hpBarBg.Parent = skelContainer
+
+local hpBarFill = Instance.new("Frame")
+hpBarFill.Name = "Fill"
+hpBarFill.Size = UDim2.new(1, 0, 1, 0)
+hpBarFill.BackgroundColor3 = Color3.fromRGB(220, 40, 40)
+hpBarFill.BorderSizePixel = 0
+hpBarFill.ZIndex = 6
+local fillCorner = Instance.new("UICorner")
+fillCorner.CornerRadius = UDim.new(0, 2)
+fillCorner.Parent = hpBarFill
+hpBarFill.Parent = hpBarBg
+
+local nameTag = Instance.new("TextLabel")
+nameTag.Name = "NameTag"
+nameTag.Size = UDim2.new(1, 0, 0, 12)
+nameTag.Position = UDim2.new(0, 0, 0, -14)
+nameTag.BackgroundTransparency = 1
+nameTag.Text = skeletonData.name
+nameTag.TextColor3 = Color3.fromRGB(255, 205, 55)
+nameTag.Font = Enum.Font.GothamBold
+nameTag.TextSize = 9
+nameTag.ZIndex = 6
+nameTag.Parent = hpBarBg
+
+-- Cursor Highlight
+local cursorTile = floorsLayer:FindFirstChild("CursorHighlight")
+if not cursorTile then
+    cursorTile = Instance.new("ImageLabel")
+    cursorTile.Name = "CursorHighlight"
+    cursorTile.Size = UDim2.new(0, TILE_WIDTH, 0, TILE_HEIGHT)
+    cursorTile.BackgroundTransparency = 1
+    cursorTile.Image = Assets.Floors.iso_cursor_128x64
+    cursorTile.ResampleMode = Enum.ResamplerMode.Pixelated
+    cursorTile.ZIndex = 2
+    cursorTile.Visible = false
+    cursorTile.Parent = floorsLayer
+end
+
+-- Estado do Jogador
+local playerState = {
+    gx = 0,
+    gy = 0,
+    targetGx = 0,
+    targetGy = 0,
+    speed = 3.2,
+    facingLeft = false,
+    isMoving = false,
+    animTimer = 0,
+    attackCooldown = 0,
+}
+
+-- Paperdoll Container
+local playerContainer = Instance.new("Frame")
+playerContainer.Name = "PlayerContainer"
+playerContainer.Size = UDim2.new(0, 128, 0, 128)
+playerContainer.BackgroundTransparency = 1
+playerContainer.AnchorPoint = Vector2.new(0.5, 0.88)
+playerContainer.Parent = entitiesLayer
+
+-- Sombra do Jogador (Sol Falso IsomÃ©trico)
+local playerShadowGroup = Instance.new("Frame")
+playerShadowGroup.Name = "ShadowGroup"
+playerShadowGroup.Size = UDim2.new(1, 0, 1, 0)
+playerShadowGroup.Position = UDim2.new(0.5, 0, 0.5, 0)
+playerShadowGroup.AnchorPoint = Vector2.new(0.5, 0.5)
+playerShadowGroup.BackgroundTransparency = 1

@@ -1,0 +1,151 @@
+-- CUT_E
+                task.delay(4, function()
+                    skeletonData.hp = skeletonData.maxHp
+                    skeletonData.isAlive = true
+                    hpBarFill.Size = UDim2.new(1, 0, 1, 0)
+                    hpBarBg.Visible = true
+                    skelSprite.ImageTransparency = 0
+                    skelSprite.Position = UDim2.new(0.5, 0, 0.5, 0)
+                    skelSprite.ImageColor3 = Color3.fromRGB(255, 255, 255)
+                    skelContactShadow.ImageTransparency = 0.35
+                    skelSunShadow.ImageTransparency = 0.58
+                    skelContainer.Visible = true
+                end)
+            end)
+        end
+    end
+
+    local distToSkel = math.sqrt((playerState.gx - skeletonData.gx)^2 + (playerState.gy - skeletonData.gy)^2)
+
+    if eqKey == "wooden_bow" or eqKey == "arcane_staff" then
+        -- Ataque balístico com física: o projétil viaja na reta do mouse e colide com quem estiver na trajetória
+        launchProjectile(pScreenX, pScreenY - 40, targetWorldX, targetWorldY, eqKey, function()
+            applyDamageToSkeleton()
+        end)
+    else
+        -- Espada: atinge o esqueleto se estiver no raio corpo a corpo (1.8 tiles)
+        if skeletonData.isAlive and distToSkel <= 1.8 then
+            applyDamageToSkeleton()
+        end
+    end
+end
+
+-- SEPARAÇÃO TOTAL DOS CONTROLES:
+-- BOTÃO ESQUERDO (MouseButton1) = EXCLUSIVO PARA ANDAR (Point & Click)
+-- BOTÃO DIREITO (MouseButton2) = EXCLUSIVO PARA ATAQUE BÁSICO
+local isHoldingWalk = false
+local isHoldingAttack = false
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        isHoldingWalk = true
+    elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+        isHoldingAttack = true
+        local localMouseX = mouse.X - worldContainer.AbsolutePosition.X
+        local localMouseY = mouse.Y - worldContainer.AbsolutePosition.Y
+        performBasicAttack(localMouseX, localMouseY)
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        isHoldingWalk = false
+    elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+        isHoldingAttack = false
+    end
+end)
+
+local function canMoveTo(nextGx, nextGy)
+    local checkGx = math.round(nextGx)
+    local checkGy = math.round(nextGy)
+    if isBlocked(checkGx, checkGy) then return false end
+    if skeletonData.isAlive and checkGx == skeletonData.gx and checkGy == skeletonData.gy then
+        return false
+    end
+    local fracX = nextGx - checkGx
+    local fracY = nextGy - checkGy
+    if math.abs(fracX) > 0.35 and isBlocked(checkGx + math.sign(fracX), checkGy) then return false end
+    if math.abs(fracY) > 0.35 and isBlocked(checkGx, checkGy + math.sign(fracY)) then return false end
+    return true
+end
+
+-- Loop Principal
+RunService.RenderStepped:Connect(function(dt)
+    if _G.isAnyModalOpen then
+        playerState.isMoving = false
+        cursorTile.Visible = false
+        return
+    end
+
+    if playerState.attackCooldown > 0 then
+        playerState.attackCooldown = math.max(0, playerState.attackCooldown - dt)
+    end
+
+    local localMouseX = mouse.X - worldContainer.AbsolutePosition.X
+    local localMouseY = mouse.Y - worldContainer.AbsolutePosition.Y
+    local hoverGx, hoverGy = worldToGrid(localMouseX, localMouseY)
+
+    if hoverGx >= GRID_MIN and hoverGx <= GRID_MAX and hoverGy >= GRID_MIN and hoverGy <= GRID_MAX then
+        local tileScreenX, tileScreenY = gridToScreen(hoverGx, hoverGy)
+        cursorTile.Position = UDim2.new(0, tileScreenX - HALF_W, 0, tileScreenY - HALF_H)
+        cursorTile.Visible = true
+
+        local isMobTile = skeletonData.isAlive and (hoverGx == skeletonData.gx and hoverGy == skeletonData.gy)
+        if isMobTile then
+            cursorTile.ImageColor3 = Color3.fromRGB(255, 45, 45)
+        elseif isBlocked(hoverGx, hoverGy) then
+            cursorTile.ImageColor3 = Color3.fromRGB(220, 80, 80)
+        else
+            cursorTile.ImageColor3 = Color3.fromRGB(255, 255, 255)
+        end
+
+        -- CLIQUE ESQUERDO: ANDAR
+        if isHoldingWalk and not isBlocked(hoverGx, hoverGy) then
+            playerState.targetGx = hoverGx
+            playerState.targetGy = hoverGy
+        end
+
+        -- CLIQUE DIREITO CONTÍNUO: ATACAR
+        if isHoldingAttack and playerState.attackCooldown <= 0 then
+            performBasicAttack(localMouseX, localMouseY)
+        end
+    else
+        cursorTile.Visible = false
+    end
+
+    -- Processa Movimento
+    local dX = 0
+    local dY = 0
+    local isKeyboardMoving = false
+    if UserInputService:IsKeyDown(Enum.KeyCode.W) or UserInputService:IsKeyDown(Enum.KeyCode.Up) then
+        dX = dX - 1
+        dY = dY - 1
+        isKeyboardMoving = true
+    end
+    if UserInputService:IsKeyDown(Enum.KeyCode.S) or UserInputService:IsKeyDown(Enum.KeyCode.Down) then
+        dX = dX + 1
+        dY = dY + 1
+        isKeyboardMoving = true
+    end
+    if UserInputService:IsKeyDown(Enum.KeyCode.A) or UserInputService:IsKeyDown(Enum.KeyCode.Left) then
+        dX = dX - 1
+        dY = dY + 1
+        isKeyboardMoving = true
+    end
+    if UserInputService:IsKeyDown(Enum.KeyCode.D) or UserInputService:IsKeyDown(Enum.KeyCode.Right) then
+        dX = dX + 1
+        dY = dY - 1
+        isKeyboardMoving = true
+    end
+
+    if isKeyboardMoving then
+        playerState.targetGx = playerState.gx
+        playerState.targetGy = playerState.gy
+        local len = math.sqrt(dX * dX + dY * dY)
+        if len > 0 then
+            local stepX = (dX / len) * playerState.speed * dt
+            local stepY = (dY / len) * playerState.speed * dt
+            if canMoveTo(playerState.gx + stepX, playerState.gy) then playerState.gx = playerState.gx + stepX end
+            if canMoveTo(playerState.gx, playerState.gy + stepY) then playerState.gy = playerState.gy + stepY end

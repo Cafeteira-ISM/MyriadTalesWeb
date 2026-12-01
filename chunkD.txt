@@ -1,0 +1,151 @@
+-- CUT_D
+    local proj = Instance.new("ImageLabel")
+    proj.Size = UDim2.new(0, 32, 0, 32)
+    proj.AnchorPoint = Vector2.new(0.5, 0.5)
+    proj.Position = UDim2.new(0, startWorldX, 0, startWorldY)
+    proj.BackgroundTransparency = 1
+    proj.ResampleMode = Enum.ResamplerMode.Pixelated
+    proj.ZIndex = 4000
+    proj.Parent = worldContainer
+
+    local deltaX = targetWorldX - startWorldX
+    local deltaY = targetWorldY - startWorldY
+    local distAim = math.sqrt(deltaX * deltaX + deltaY * deltaY)
+    if distAim < 5 then distAim = 5 end
+
+    local dirX = deltaX / distAim
+    local dirY = deltaY / distAim
+    local angle = math.deg(math.atan2(dirY, dirX))
+
+    if weaponType == "wooden_bow" then
+        proj.Image = Assets.Projectiles.arrow_wood
+        proj.Rotation = angle - 26.5
+    else
+        proj.Image = Assets.Projectiles.magic_orb
+        proj.Rotation = angle
+    end
+
+    local function spawnImpactEffect(hitX, hitY)
+        if weaponType == "arcane_staff" then
+            local fx = Instance.new("ImageLabel")
+            fx.Size = UDim2.new(0, 36, 0, 36)
+            fx.AnchorPoint = Vector2.new(0.5, 0.5)
+            fx.Position = UDim2.new(0, hitX, 0, hitY)
+            fx.BackgroundTransparency = 1
+            fx.Image = Assets.Projectiles.magic_impact
+            fx.ResampleMode = Enum.ResamplerMode.Pixelated
+            fx.ZIndex = 4005
+            fx.Parent = worldContainer
+
+            local burstTween = TweenService:Create(fx, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+                Size = UDim2.new(0, 56, 0, 56),
+                ImageTransparency = 1
+            })
+            burstTween:Play()
+            burstTween.Completed:Connect(function() fx:Destroy() end)
+        end
+    end
+
+    -- Balística / Física contínua com detecção de colisão no trajeto
+    local currentX = startWorldX
+    local currentY = startWorldY
+    local speed = 680 -- pixels por segundo
+    local maxRange = math.max(distAim, 650) -- viaja no mínimo até onde mirou ou até o alcance máximo
+    local traveled = 0
+    local isTerminated = false
+
+    local conn
+    conn = RunService.RenderStepped:Connect(function(dt)
+        if isTerminated then
+            conn:Disconnect()
+            return
+        end
+
+        local stepDist = speed * dt
+        currentX = currentX + dirX * stepDist
+        currentY = currentY + dirY * stepDist
+        traveled = traveled + stepDist
+        proj.Position = UDim2.new(0, currentX, 0, currentY)
+
+        -- Checagem de colisão contínua com a caixa de acerto do Esqueleto
+        if skeletonData.isAlive then
+            local skelScreenX, skelScreenY = gridToScreen(skeletonData.gx, skeletonData.gy)
+            local skelCenterY = skelScreenY - 36 -- centro do tronco do monstro
+            local distToSkel = math.sqrt((currentX - skelScreenX)^2 + (currentY - skelCenterY)^2)
+            
+            -- Raio de colisão de 34 pixels cobre o corpo inteiro da sprite 2D
+            if distToSkel <= 34 then
+                isTerminated = true
+                conn:Disconnect()
+                proj:Destroy()
+                spawnImpactEffect(currentX, currentY)
+                if onHitSkeleton then onHitSkeleton() end
+                return
+            end
+        end
+
+        -- Se atingiu o alcance máximo ou o destino final sem colidir
+        if traveled >= maxRange then
+            isTerminated = true
+            conn:Disconnect()
+            proj:Destroy()
+            spawnImpactEffect(currentX, currentY)
+        end
+    end)
+end
+
+-- AÇÃO DE ATAQUE BÁSICO (VINCULADO AO BOTÃO DIREITO DO MOUSE)
+local function performBasicAttack(targetWorldX, targetWorldY)
+    if playerState.attackCooldown > 0 then return end
+    local eqKey = _G.equippedWeaponKey or "iron_sword"
+    if eqKey == "none" then return end
+
+    playerState.attackCooldown = 0.45
+
+    -- Calcula se vira para esquerda ou direita olhando para o alvo mirado
+    local pScreenX, pScreenY = gridToScreen(playerState.gx, playerState.gy)
+    if targetWorldX < pScreenX and not playerState.facingLeft then
+        playerState.facingLeft = true
+        updateSpriteOrientation(true)
+    elseif targetWorldX > pScreenX and playerState.facingLeft then
+        playerState.facingLeft = false
+        updateSpriteOrientation(false)
+    end
+
+    -- Animação rápida de ataque no player
+    local swingTween = TweenService:Create(playerWeapon, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+        Position = UDim2.new(0.5, playerState.facingLeft and -8 or 8, 0.5, -4)
+    })
+    local returnTween = TweenService:Create(playerWeapon, TweenInfo.new(0.18), {
+        Position = UDim2.new(0.5, 0, 0.5, 0)
+    })
+    swingTween:Play()
+    swingTween.Completed:Connect(function() returnTween:Play() end)
+
+    local function applyDamageToSkeleton()
+        if not skeletonData.isAlive then return end
+        local isCrit = math.random(1, 100) <= 25
+        local dmg = math.random(18, 34) * (isCrit and 2 or 1)
+        skeletonData.hp = math.max(0, skeletonData.hp - dmg)
+
+        local skelScreenX, skelScreenY = gridToScreen(skeletonData.gx, skeletonData.gy)
+        spawnDamageNumber(skelScreenX, skelScreenY, dmg, isCrit)
+
+        local hpPct = skeletonData.hp / skeletonData.maxHp
+        TweenService:Create(hpBarFill, TweenInfo.new(0.2), { Size = UDim2.new(hpPct, 0, 1, 0) }):Play()
+
+        skelSprite.ImageColor3 = Color3.fromRGB(255, 60, 60)
+        task.delay(0.12, function()
+            if skeletonData.isAlive then
+                skelSprite.ImageColor3 = Color3.fromRGB(255, 255, 255)
+            end
+        end)
+
+        if skeletonData.hp <= 0 then
+            skeletonData.isAlive = false
+            hpBarBg.Visible = false
+            TweenService:Create(skelSprite, TweenInfo.new(0.4), { ImageTransparency = 1, Position = UDim2.new(0.5, 0, 0.5, 16) }):Play()
+            TweenService:Create(skelContactShadow, TweenInfo.new(0.4), { ImageTransparency = 1 }):Play()
+            TweenService:Create(skelSunShadow, TweenInfo.new(0.4), { ImageTransparency = 1 }):Play()
+            task.delay(0.5, function()
+                skelContainer.Visible = false

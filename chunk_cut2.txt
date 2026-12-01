@@ -1,0 +1,135 @@
+-- CUT_STEP_2
+
+local function gridToScreen(gx, gy)
+    local sx = (gx - gy) * HALF_W
+    local sy = (gx + gy) * HALF_H
+    return sx, sy
+end
+
+local function worldToGrid(wx, wy)
+    local normX = wx / HALF_W
+    local normY = wy / HALF_H
+    local gx = math.round((normY + normX) / 2)
+    local gy = math.round((normY - normX) / 2)
+    return gx, gy
+end
+
+-- Gera malha de chão
+floorsLayer:ClearAllChildren()
+for gy = GRID_MIN, GRID_MAX do
+    for gx = GRID_MIN, GRID_MAX do
+        local sx, sy = gridToScreen(gx, gy)
+        local tile = Instance.new("ImageLabel")
+        tile.Name = "Tile_" .. gx .. "_" .. gy
+        tile.Size = UDim2.new(0, TILE_WIDTH, 0, TILE_HEIGHT)
+        tile.Position = UDim2.new(0, sx - HALF_W, 0, sy - HALF_H)
+        tile.BackgroundTransparency = 1
+        tile.Image = Assets.Floors.iso_wire_128x64
+        tile.ResampleMode = Enum.ResamplerMode.Pixelated
+        tile.ZIndex = 1
+        tile.Parent = floorsLayer
+    end
+end
+
+-- Limpa entidades anteriores
+entitiesLayer:ClearAllChildren()
+
+-- Pilares de Pedra
+local obstacles = {
+    { gx = 3, gy = 1 },
+    { gx = -3, gy = 2 },
+    { gx = 1, gy = -4 },
+    { gx = -2, gy = -3 },
+    { gx = 4, gy = -2 }
+}
+
+for _, obs in ipairs(obstacles) do
+    setBlocked(obs.gx, obs.gy, true)
+    local sx, sy = gridToScreen(obs.gx, obs.gy)
+
+    local pillar = Instance.new("ImageLabel")
+    pillar.Name = "Obstacle_Pillar_" .. obs.gx .. "_" .. obs.gy
+    pillar.Size = UDim2.new(0, 128, 0, 128)
+    pillar.AnchorPoint = Vector2.new(0.5, 0.75)
+    pillar.Position = UDim2.new(0, sx, 0, sy)
+    pillar.BackgroundTransparency = 1
+    pillar.Image = Assets.Props.prop_pillar_stone
+    pillar.ResampleMode = Enum.ResamplerMode.Pixelated
+    pillar.ZIndex = math.floor(sy + 1000)
+    pillar.Parent = entitiesLayer
+end
+
+-- 2. SPAWN DO MONSTRO: ESQUELETO GUERREIRO
+local skeletonData = {
+    gx = 2,
+    gy = -1,
+    maxHp = 100,
+    hp = 100,
+    isAlive = true,
+    name = "Skeleton Warrior",
+}
+
+local skelContainer = Instance.new("Frame")
+skelContainer.Name = "Mob_Skeleton"
+skelContainer.Size = UDim2.new(0, 128, 0, 128)
+skelContainer.BackgroundTransparency = 1
+skelContainer.AnchorPoint = Vector2.new(0.5, 0.88)
+skelContainer.Parent = entitiesLayer
+
+-- CONFIGURAÇÃO DE LUZ E SOMBRA DINÂMICA (SOL FALSO & CICLO DIA/NOITE)
+local SunSettings = {
+    Angle = -145, -- Ângulo de rotação da sombra no plano (0 a 360 graus)
+    Length = 0.45, -- Altura/comprimento da sombra (0.1 a 1.2)
+    AutoCycle = true, -- Ativa ciclo de translação/dia e noite contínuo
+    CycleSpeed = 0.35, -- Velocidade da passagem do dia
+    TimeOfDay = 14, -- Hora atual (0 a 24)
+}
+_G.SunSettings = SunSettings
+
+-- Sombra do Esqueleto (Sol Falso Isométrico com Pivô no Pé)
+local skelShadowGroup = Instance.new("Frame")
+skelShadowGroup.Name = "ShadowGroup"
+skelShadowGroup.Size = UDim2.new(1, 0, 1, 0)
+skelShadowGroup.Position = UDim2.new(0.5, 0, 0.5, 0)
+skelShadowGroup.AnchorPoint = Vector2.new(0.5, 0.5)
+skelShadowGroup.BackgroundTransparency = 1
+skelShadowGroup.ZIndex = 0
+skelShadowGroup.Parent = skelContainer
+
+local skelContactShadow = Instance.new("ImageLabel")
+skelContactShadow.Name = "ContactShadow"
+skelContactShadow.Size = UDim2.new(0, 56, 0, 26)
+skelContactShadow.Position = UDim2.new(0.5, 0, 0.88, 0)
+skelContactShadow.AnchorPoint = Vector2.new(0.5, 0.5)
+skelContactShadow.BackgroundTransparency = 1
+skelContactShadow.Image = Assets.Shadows.iso_contact_shadow
+skelContactShadow.ImageColor3 = Color3.fromRGB(0, 0, 0)
+skelContactShadow.ImageTransparency = 0.35
+skelContactShadow.ZIndex = 0
+skelContactShadow.Parent = skelShadowGroup
+
+-- Holder do Pivô da Sombra Projetada: posicionado exatamente na sola dos pés (0.5, 0.88)
+local skelShadowPivot = Instance.new("Frame")
+skelShadowPivot.Name = "ShadowPivot"
+skelShadowPivot.Size = UDim2.new(0, 0, 0, 0)
+skelShadowPivot.Position = UDim2.new(0.5, 0, 0.88, 0)
+skelShadowPivot.AnchorPoint = Vector2.new(0.5, 0.5)
+skelShadowPivot.BackgroundTransparency = 1
+skelShadowPivot.ZIndex = 0
+skelShadowPivot.Parent = skelShadowGroup
+
+-- Sombra Projetada do Esqueleto: o pé da sprite (Y=0.88) está ancorado no centro do ShadowPivot
+local skelSunShadow = Instance.new("ImageLabel")
+skelSunShadow.Name = "SunShadow"
+skelSunShadow.Size = UDim2.new(0, 128, 0, 128 * SunSettings.Length)
+skelSunShadow.Position = UDim2.new(0, 0, 0, 0)
+skelSunShadow.AnchorPoint = Vector2.new(0.5, 0.88)
+skelSunShadow.BackgroundTransparency = 1
+skelSunShadow.Image = Assets.Monsters.skeleton_warrior
+skelSunShadow.ResampleMode = Enum.ResamplerMode.Pixelated
+skelSunShadow.ImageRectOffset = Vector2.new(64, 0)
+skelSunShadow.ImageRectSize = Vector2.new(-64, 64)
+skelSunShadow.ImageColor3 = Color3.fromRGB(2, 4, 8)
+skelSunShadow.ImageTransparency = 0.58
+skelSunShadow.ZIndex = 0
+skelSunShadow.Parent = skelShadowPivot

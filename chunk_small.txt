@@ -1,0 +1,24 @@
+-- CUT_HERE
+
+local player = Players.LocalPlayer
+local mouse = player:GetMouse()
+local playerGui = player:WaitForChild("PlayerGui")
+local mainGui = playerGui:WaitForChild("MainGui")
+
+local Assets = require(ReplicatedStorage.Source.Modules.AssetCatalog)
+
+local worldCanvas = mainGui:WaitForChild("WorldCanvas2D")
+local worldContainer = worldCanvas:WaitForChild("WorldContainer")
+local floorsLayer = worldContainer:WaitForChild("FloorsLayer")
+local entitiesLayer = worldContainer:WaitForChild("EntitiesLayer")
+
+-- ISOMETRIC DIMETRIC 2:1 CONSTANTS
+local TILE_WIDTH = 128
+local TILE_HEIGHT = 64
+local HALF_W = TILE_WIDTH / 2   -- 64
+local HALF_H = TILE_HEIGHT / 2  -- 32
+
+local GRID_MIN = -12
+local GRID_MAX = 12
+
+-- 1. MATRIZ DE COLISÃO EM GRADE (Blocked Cells)
